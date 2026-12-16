@@ -1,0 +1,95 @@
+ Proje Duyurusu: CI/CD ve Yapay Zekâ Destekli Yazılım Test Otomasyonu
+
+Arkadaşlar merhaba,
+
+Bu proje kapsamında, modern yazılım geliştirme süreçlerinin önemli bir parçası olan CI/CD süreçlerini uçtan uca deneyimleyebileceğimiz, test otomasyonunu uygulamalı olarak geliştirebileceğimiz bir web projesi gerçekleştireceğiz.
+Projenin temel amacı yalnızca çalışan bir yazılım geliştirmek değil; aynı zamanda yazılımın geliştirilmesinden test edilmesine, doğrulanmasından canlı ortama alınmasına kadar tüm aşamaları otomatikleştiren bir CI/CD altyapısı oluşturmaktır.
+Bu çalışmada özellikle farklı seviyelerde yazılım testlerinin geliştirilmesi, bu testlerin CI/CD pipeline'ına entegre edilmesi ve yapay zekâ destekli test süreçlerinin deneyimlenmesi hedeflenmektedir.
+
+1. Projenin Teknolojik Altyapısı
+Proje kapsamında aşağıdaki teknolojiler ve araçlardan yararlanılması planlanmaktadır:
+Java
+Web uygulaması
+JUnit
+Selenium
+Uygun bir CI/CD platformu ve otomasyon aracı
+Ücretsiz LLM servisleri veya yerel olarak çalıştırılabilen LLM modelleri
+Belirtilen teknolojiler temel önerilerdir. Projenin ihtiyaçlarına göre farklı araç ve teknolojiler de değerlendirilebilir.
+
+2. CI/CD Süreç Aşamaları
+Projenin CI/CD pipeline'ı aşağıdaki temel aşamalardan oluşacaktır. CI/CD süreci, kodun Git deposuna aktarılmasıyla başlar. Ardından build, unit test, integration test ve E2E test aşamaları gerçekleştirilir. Bu testlerin ardından AI Agent testleri uygulanır ve tüm aşamalar başarıyla tamamlandığında uygulama deploy edilir. Böylece yazılım geliştirme ve test süreçleri uçtan uca otomatikleştirilir. Bu aşamalardan herhangi birinde hata meydana gelmesi durumunda CI/CD süreci durdurulur ve proje deploy edilmez:
+
+Code Commit -> Unit Test -> Integration Test -> E2E Test -> AI Agent Test -> Deploy
+
+1. Code Commit – Kodun Versiyon Kontrol Sistemine Aktarılması
+Geliştirilen kodların versiyon kontrol sistemine (Git) aktarılmasıyla süreç başlayacaktır.
+Kod değişikliklerinin Git üzerinden yönetilmesi
+Commit ve push işlemlerinin gerçekleştirilmesi
+Yeni kod değişiklikleriyle CI/CD pipeline'ının otomatik olarak tetiklenmesi
+2. Unit Test – Birim Testleri
+Uygulamadaki bağımsız metotların ve bileşenlerin beklenen şekilde çalışıp çalışmadığı test edilecektir.
+Java sınıfları ve metotları için birim testlerinin yazılması
+JUnit kullanılarak test senaryolarının oluşturulması
+Başarılı ve başarısız test sonuçlarının raporlanması
+Test aşamasında hata oluşması durumunda pipeline'ın durdurulması
+3. Integration Test – Entegrasyon Testleri
+Uygulamanın farklı bileşenlerinin ve servislerinin birbiriyle doğru şekilde çalışıp çalışmadığı doğrulanacaktır.
+Farklı katmanlar arasındaki etkileşimlerin test edilmesi
+Veritabanı ve servis entegrasyonlarının doğrulanması
+API çağrılarının ve bileşenler arası veri akışının test edilmesi
+Entegrasyon hatalarının tespit edilmesi
+4. E2E Test – Uçtan Uca Testler
+Kullanıcı perspektifinden uygulamanın temel iş akışları test edilecektir.
+Kullanıcı senaryolarının oluşturulması
+Web arayüzü üzerinden gerçekleştirilen işlemlerin otomatik test edilmesi
+Selenium kullanılarak tarayıcı otomasyonunun sağlanması
+Kullanıcı işlemlerinin başlangıçtan sonuca kadar doğrulanması
+5. AI Agent Test – Yapay Zekâ Destekli Testler
+Projenin en dikkat çekici aşamalarından biri yapay zekâ destekli test süreçleri olacaktır.
+Bu aşamada bir AI Agent geliştirilerek yazılımın test edilmesine yönelik yapay zekâ tabanlı bir yaklaşım uygulanacaktır.
+AI Agent'ın gerçekleştirebileceği işlemlere örnekler:
+Uygulamanın fonksiyonel gereksinimlerini analiz ederek test senaryoları oluşturmak
+Mevcut test senaryolarını inceleyerek eksik test durumlarını belirlemek
+Uygulama üzerinde belirlenen senaryoları çalıştırmak
+Beklenmeyen davranışları ve potansiyel hataları tespit etmek
+Test sonuçlarını analiz ederek anlamlı raporlar üretmek
+Hata durumlarında ilgili logları inceleyerek olası hata nedenlerini değerlendirmek
+Bu kapsamda:
+Ücretsiz kullanım imkânı sunan LLM sağlayıcılarının API servislerinden yararlanılabilir.
+İhtiyaç duyulması hâlinde bilgisayarlarımızda yerel olarak çalıştırabileceğimiz LLM modelleri kullanılabilir.
+Model ve altyapı seçimi katılımcıların tercihine bırakılmıştır.
+Buradaki temel hedef, yapay zekânın yalnızca bir kod üretim aracı olarak değil, yazılım test süreçlerinde aktif rol alan bir test ajanı olarak nasıl kullanılabileceğini deneyimlemektir.6. Deploy – Uygulamanın Yayına Alınması
+Tüm test aşamalarının başarıyla tamamlanmasının ardından uygulamanın hedef ortama dağıtılması sağlanacaktır.
+Uygulamanın otomatik olarak build edilmesi
+Gerekli paketleme ve dağıtım işlemlerinin gerçekleştirilmesi
+Uygulamanın test veya canlı ortama deploy edilmesi
+Deployment işleminin başarılı olduğunun doğrulanması
+3. Projenin Nihai Hedefi
+Proje tamamlandığında aşağıdaki akışın uçtan uca otomatik olarak çalışması hedeflenmektedir:
+
+Code Commit -> Unit Test -> Integration Test -> E2E Test -> AI Agent Test -> Deploy
+
+Bu akışta herhangi bir test aşamasında başarısızlık meydana gelmesi durumunda, belirlenen kurallara göre sonraki aşamalara geçilmemesi ve ilgili hatanın raporlanması beklenmektedir.
+
+4. Proje Kapsamında Kazanılması Hedeflenen Yetkinlikler
+Bu çalışma sayesinde:
+CI/CD pipeline tasarımı ve yönetimi,
+Java ile web uygulaması geliştirme,
+JUnit ile birim test otomasyonu,
+Entegrasyon testi geliştirme,
+Selenium ile web arayüzü test otomasyonu,
+Yapay zekâ ve LLM entegrasyonu,
+AI Agent mimarisi ve geliştirilmesi,
+Test sonuçlarının raporlanması ve analiz edilmesi,
+Otomatik build, test ve deployment süreçleri
+gibi güncel yazılım geliştirme pratiklerinin uygulamalı olarak öğrenilmesi hedeflenmektedir.
+
+5. Beklentiler ve Çalışma Yaklaşımı
+Bu projede önceliğimiz yalnızca bir uygulama ortaya çıkarmak değil, yazılım geliştirme yaşam döngüsünün farklı aşamalarını birbirine entegre ederek sürdürülebilir ve otomatik bir yazılım geliştirme altyapısı oluşturmaktır.
+Katılımcıların özellikle test otomasyonu ve CI/CD süreçlerine odaklanmaları, farklı araçları araştırmaları ve yapay zekâ destekli test yaklaşımına yaratıcı fikirlerle katkıda bulunmaları beklenmektedir.
+
+HER BİR ÖĞRENCİNİN PROJESİNİ 9 ARALIK ÇARŞAMBA 23:59'A KADAR BELİRLEMESİ VE İLGİLİ BİLGİLERİNİ EKTE YER ALAN EXCEL'E GİRMESİ GEREKMEKTEDİR. BU BİLGİLER PROJENİZİN ADI, PROJENİZİN AÇIKLAMASI VE PROJENİZ İÇİN AÇTIĞINIZ GITHUB REPOSUNUN LİNKİNİ İÇERMEKTEDİR.
+
+Hep birlikte modern yazılım geliştirme süreçlerini deneyimleyebileceğimiz, teknik açıdan öğretici ve verimli bir proje gerçekleştirmek dileğiyle.
+
+Herkese şimdiden başarılar! 🚀

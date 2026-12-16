@@ -1,0 +1,291 @@
+---
+tags: [borsalig, ydg, plan]
+---
+
+# BorsaLig Web – YDG Planı
+
+> [!info] Bağlam
+> Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
+> Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
+
+**Şu an:** Faz 0
+
+**İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
+
+**Kural:** Bir faz bitmeden sonrakine geçilmez. Mobil projeye sadece 🔗 geçiş noktalarında geçilir.
+
+**Önce çalışan uygulama, sonra test:** Proje sadece testten ibaret değil. Uygulama kendi başına eksiksiz ve kullanılabilir olmalı. Flutter uygulaması da bütün özellikleri buradan alacak. Her modül aynı sırayla yazılır:
+
+```
+entity → repository → DTO → IXService + XServiceImpl (iş kuralları) → IXController + XControllerImpl → unit + integration testleri
+```
+
+Testler o modülün kodu çalışır hâle geldikten sonra, aynı fazın içinde yazılır.
+
+---
+
+## Hedef: pipeline
+
+```
+Code Commit → Build → Unit Test → Integration Test → E2E Test → AI Agent Test → Deploy
+```
+
+Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'da raporlanır.
+
+| Aşama | Hoca ne istiyor | Bizde nasıl | Faz |
+|---|---|---|---|
+| Code Commit | Git, push ile otomatik tetikleme | `main`'e push ve PR açılınca GitHub Actions | 1 |
+| Build | Otomatik derleme ve paketleme | `mvnw package`, jar bir kez üretilir | 1 |
+| Unit Test | JUnit, başarılı/başarısız raporu | JUnit 5 + Mockito, etiketsiz testler, JUnit rapor action'ı | 4–8 |
+| Integration Test | Katmanlar, veritabanı, API, veri akışı | `@Tag("integration")`, MockMvc + Testcontainers PostgreSQL | 3–8 |
+| E2E Test | Selenium ile web arayüzü | `@Tag("e2e")`, headless Chrome, `data-testid` | 9 |
+| AI Agent Test | Senaryo üretme, eksik test bulma, çalıştırma, hata tespiti, rapor, log yorumlama | `ai-agent/` ayrı Java programı, **ayrıca konuşulacak** | 10 |
+| Deploy | Paketleme, dağıtım, doğrulama | Docker → GHCR → barındırma; canlıdaki commit = test edilen commit | 1 |
+
+> [!tip] Build için öneri
+> Build ayrı bir job olur ve jar'ı artifact olarak saklar. AI ajanı ve Deploy aynı jar'ı kullanır. Böylece hocaya "test edilen jar canlıya çıkan jar'ın aynısı" diye gösterilebilir.
+
+---
+
+## Kararlar
+
+| # | Konu | Durum | Not |
+|---|---|---|---|
+| K1 | Web arayüzü | ✅ React | Vite + JavaScript, `frontend/` klasörü, Maven build'inde derlenip Spring Boot'a gömülür. Tek uygulama, tek deploy, tek JWT zinciri. |
+| K2 | AI ajanı yapısı | ✅ Araç kullanan ajan | LLM araçlarla API'yi kendisi dener, sonuca göre sonraki adımı seçer (Faz 10). LLM ve framework seçimi hâlâ açık. |
+| K3 | Barındırma servisi (Render vb.) | ⏳ | Faz 1'de |
+| K4 | Canlı PostgreSQL nerede | ⏳ | Faz 1'de |
+| K5 | Şema yönetimi: Flyway mı `ddl-auto` mu | ⏳ | Öneri: Flyway. Canlı veri korunur, şema değişikliği Git'te izlenir. |
+| K6 | DTO adlandırması (`DtoOrder` / `DtoOrderIU` gibi mi?) | ⏳ | İlk modülde netleşir |
+| K7 | Demo tarihleri | ✅ Ocak'ın ilk haftası | Web `main` dalı 2 Ocak akşamı donar (aşağıdaki takvim) |
+
+---
+
+## Takvim (hedef: demo 4–8 Ocak 2027)
+
+| Tarih               | İş                                                                                      |
+| ------------------- | --------------------------------------------------------------------------------------- |
+| 16–17 Ara (Çar–Per) | Faz 0 – İskelet düzeltmeleri                                                            |
+| 18 Ara (Cum)        | Faz 1 – Pipeline + ilk deploy                                                           |
+| 19 Ara (Cmt)        | Faz 2 – Gereksinimler → 🔗 G1: mobil PDD 01–06                                          |
+| 20 Ara (Paz)        | Faz 3 – Veri modeli                                                                     |
+| 21 Ara (Pzt)        | Faz 4 – Auth, roller, yetkiler                                                          |
+| 22 Ara (Sal)        | Faz 5 – Piyasa + simülatör                                                              |
+| 23–24 Ara           | Faz 6 – Emir ve portföy                                                                 |
+| 25 Ara              | Faz 7 – Ligler                                                                          |
+| 26 Ara              | Faz 8 – İzleme, alarm, bildirim, admin (API tamam)                                      |
+| 27–28 Ara           | Faz 9 – React arayüzü + Selenium E2E                                                    |
+| 29–30 Ara           | Faz 10 – AI test ajanı                                                                  |
+| 31 Ara              | Faz 11 – Web teslim hazırlığı → 🔗 G2: mobile geçiş                                     |
+| 1–5 Oca             | Mobil ekranlar (`borsalig-mobile` planı). 2 Oca akşamından sonra web `main`'e push yok. |
+
+> [!warning] Takvim sıkı
+> Mobile 5 gün kalıyor. Kayma olursa şu sırayla sadeleştirilir: raporlar → duyurular → izleme listesi. Pipeline, E2E ve AI ajanı kesilmez, çünkü YDG notu bunlardan gelir.
+
+---
+
+## 🔗 Mobil ile bağlantı
+
+Flutter uygulaması (`borsalig-mobile`) bu backend'in `/api/v1` API'sine canlı HTTPS adresinden JWT ile istek atar. Mobil tarafı bozmamak için kurallar [[AGENTS]] içinde ("Mobil istemci" bölümü).
+
+Geçiş noktaları (mobile sadece buralarda geçilir):
+- **G1 – Faz 2 sonu:** Gereksinimler hazır. Mobil repoda PDD temel dokümanları (01–06) yazılır. PDD "önce doküman, sonra kod" istediği için bu dokümanların backend modüllerinden önce commit'lenmesi iyi olur.
+- **G2 – Faz 11 sonu:** API Faz 8'de tamamlanır, ama bağlamın bir kez değişmesi için önce web tarafı (React, E2E, AI ajanı) bitirilir. Sonra mobil ekranlar ve servisler yazılır. Web'in kod dondurması mobil repoyu etkilemez, mobil çalışma demo gününe kadar sürebilir.
+
+Mobilin bu projeden beklediği: canlı HTTPS adres, Swagger dokümanı, değişmeyen cevap/hata formatı, her rolden demo kullanıcısı, aynı gereksinim numaraları.
+
+---
+
+## Faz 0 – İskelet düzeltmeleri
+
+> [!warning] Şu an `mvnw test` kırmızı
+> Test `com.muhammedsabri.borsalig_web` paketinde, uygulama `com.muhammedsabri.starter` paketinde. Spring test, `@SpringBootConfiguration`'ı bulamıyor (16 Ara'da çalıştırılarak doğrulandı).
+
+- [ ] Paket taraması: `@SpringBootApplication` sadece `starter` paketini tarıyor. `@ComponentScan("com.muhammedsabri")`, `@EntityScan`, `@EnableJpaRepositories` ekle. Yoksa `handler` ve ileride `controller`/`service` bean'leri hiç oluşmaz.
+- [ ] Testleri `com.muhammedsabri` altına taşı veya `@SpringBootTest(classes = BorsaligWebApplication.class)` ver
+- [ ] `contextLoads` Docker istiyor, ona `@Tag("integration")` ekle (unit aşamasında çalışmamalı)
+- [ ] Testcontainers imajı `postgres:latest` yerine sabit sürüm (`postgres:16`, CI ve canlı ile aynı)
+- [ ] `pom.xml`: groupId `com.muhammedsabri`, name/description, `<finalName>borsalig</finalName>`
+- [ ] `pom.xml`'e ekle: jjwt (api/impl/jackson), springdoc-openapi (Boot 4 uyumlu sürüm), selenium-java (test). React derleme eklentisi (`frontend-maven-plugin`) Faz 9'da eklenir.
+- [ ] `application.properties` yerine `application.yml` + profiller: `local`, `test`, `ci`, canlı için ortam değişkenleri
+- [ ] `docker-compose.yml`: yerel PostgreSQL
+- [ ] Hata yapısı #birlikte: `MessageType`'a HTTP durum kodu ekle. Handler şu an her hatada 400 dönüyor; 404/409/422 doğru dönmeli, çünkü testler ve AI ajanı doğru kodu bekler.
+- [ ] `RootEntity<T>` + `RestBaseController` (`ok(...)`). Cevap formatı bir kez belirlenir ve değişmez 🔗
+- [ ] `AppConfig`: `Clock` bean (testte sabit zaman için), `PasswordEncoder`
+- [x] `.gitignore`'a `.obsidian/`
+
+**Bitti sayılır:** unit komutu yeşil (Docker'sız), integration komutu yeşil (Docker ile), uygulama `local` profiliyle ayağa kalkıyor.
+
+---
+
+## Faz 1 – Pipeline iskeleti + ilk deploy #birlikte
+
+Riskli altyapı başa alınır. Testler henüz az, ama 6 aşama baştan uca çalışır.
+
+- [ ] K3 + K4: barındırma ve canlı veritabanı seçimi, hesaplar
+- [ ] `Dockerfile` (çok aşamalı) + `.dockerignore`
+- [ ] Surefire etiket ayrımı (unit / integration / e2e) + JUnit rapor action'ı
+- [ ] `.github/workflows/pipeline.yml`: build → unit → integration → e2e → ai-agent → deploy. E2E ve AI ajanı başta yer tutucu olur.
+- [ ] Actuator `/actuator/health` ve `/actuator/info` (commit bilgisi) açık
+- [ ] GitHub Secrets: `JWT_SECRET_CI`, `LLM_API_KEY`, `DEPLOY_HOOK_URL`, `APP_URL`
+- [ ] Deploy doğrulama: canlıdaki commit, test edilen commit ile aynı mı
+- [ ] Kırılma provası: bir unit testi bilerek boz, pipeline o aşamada dursun ve deploy olmasın, sonra geri al
+
+**Bitti sayılır:** push sonrası tüm aşamalar yeşil, canlı adreste `/actuator/health` UP ve commit eşleşiyor.
+
+---
+
+## Faz 2 – Gereksinimler 🔗
+
+Kod yazmadan önce. AI ajanı ve testler bu dosyadan beslenir.
+
+- [ ] `docs/requirements.md` #birlikte: numaralı gereksinimler (`FR-AUTH-01`, `FR-TRD-01` …), mobil `02-functional-requirements.md` ile aynı numaralar
+- [ ] Aynı dosyada 8 invariant: `INV-01` … `INV-08` ([[BorsaLig]] §12)
+- [ ] Veri modelinin (20 tablo) son kontrolü, K5 kararı
+
+**Bitti sayılır:** gereksinimler commit'lendi → 🔗 **G1**
+
+---
+
+## Faz 3 – Veri modeli
+
+- [ ] 20 entity + ilişkiler, unique kısıtlar, `portfolios` ve `holdings` için `@Version`
+- [ ] Repository'ler
+- [ ] Şema (K5'e göre Flyway migration'ları)
+- [ ] Başlangıç verisi: roller, yetkiler, `role_permissions`, piyasalar, sektörler, örnek varlıklar
+- [ ] `ci` profilinde her rolden hazır test kullanıcısı
+- [ ] Integration: kısıtlar çalışıyor (aynı lige aynı kullanıcı iki kez eklenemez vb.)
+
+---
+
+## Faz 4 – Auth, roller, yetkiler #birlikte 🔗
+
+- [ ] `JwtService`, `JwtAuthenticationFilter` (header yoksa isteği olduğu gibi geçirir)
+- [ ] `SecurityConfig`: tek JWT zinciri (`/api/**` korumalı, React'in statik dosyaları açık), `@EnableMethodSecurity`
+- [ ] `User.getAuthorities()` hem rolü hem yetki kodlarını döndürür
+- [ ] `IAuthController` / `IAuthService`: kayıt, giriş, çıkış
+- [ ] 401 ve 403 cevapları JSON ve sabit formatta (mobil bunları okuyacak)
+- [ ] springdoc: `/swagger-ui`, `/v3/api-docs`
+- [ ] Unit: `JwtService` (üretme, doğrulama, süresi dolmuş token, oynanmış token)
+- [ ] Integration: tokensız istekte 401, yetkisiz rolde 403, başarılı ve başarısız giriş
+
+**Bitti sayılır:** canlıda kayıt ve giriş çalışıyor.
+
+---
+
+## Faz 5 – Piyasalar, varlıklar, fiyat simülatörü
+
+- [ ] Piyasa, sektör ve varlık CRUD'u (Admin + Piyasa Yöneticisi), listeleme ve filtre (herkes)
+- [ ] `PriceSimulatorJob`: `simulator.enabled`, seed'li `Random`, fiyat sıfırın altına düşmez, `price_history`'ye dakikada bir yazılır
+- [ ] Piyasa saatleri (`Clock` ile), piyasa olayı, simülatörü durdurma/başlatma
+- [ ] `ITestSupportController`: fiyat ayarlama, ligi bitirme; sadece `@Profile({"test","ci"})`
+- [ ] Unit: simülatör kuralları (seed ile), piyasa açık/kapalı
+- [ ] Integration: CRUD yetkileri; test endpoint'i canlı profilinde yok
+
+---
+
+## Faz 6 – Emir ve portföy (çekirdek) #birlikte
+
+- [ ] `IOrderService`: alım/satım, komisyon, ortalama maliyet; tek transaction + optimistic locking
+- [ ] Portföy, pozisyonlar, işlem geçmişi, kâr/zarar; sahiplik kontrolü
+- [ ] Unit: yetersiz bakiye, fazla satış, komisyon, ortalama maliyet, 0/negatif miktar, kapalı piyasa. Beklenen değerler elle hesaplanır.
+- [ ] Integration: ortada hata olursa rollback, aynı anda iki satış, başkasının portföyüne erişim reddi, İzleyici emir veremez (403)
+
+**Bitti sayılır:** INV-01, 02, 03, 07, 08 testlerle korunuyor.
+
+---
+
+## Faz 7 – Ligler
+
+- [ ] Lig oluşturma, davet koduyla katılma, üye çıkarma (OWNER), her üyeye ayrı portföy, izinli piyasalar
+- [ ] Sıralama (eşitlikte önce katılan önde); lig bitişi `@Scheduled` + kazanan + bildirim
+- [ ] Unit: sıralama, lig durum kuralları
+- [ ] Integration: başlamış lige katılım yok, biten ligde emir yok, zamanlanmış bitiş
+
+**Bitti sayılır:** INV-04, 05, 06 testlerle korunuyor.
+
+---
+
+## Faz 8 – İzleme listesi, alarm, bildirim, duyuru, admin
+
+- [ ] İzleme listesi CRUD, fiyat alarmı (bir kez tetiklenir ve pasifleşir), bildirimler, duyurular
+- [ ] Admin: kullanıcı yönetimi, rol-yetki yönetimi, raporlar
+- [ ] Integration: alarm tetiklenmesi, admin yetkileri
+
+**Bitti sayılır:** tüm `/api/v1` endpoint'leri canlıda ve Swagger'da. API sözleşmesi bu noktadan sonra sadece genişler.
+
+---
+
+## Faz 9 – React arayüzü + Selenium E2E
+
+- [ ] `frontend/` iskeleti: Vite + React (JavaScript), react-router, grafik için Recharts; geliştirmede Vite proxy `/api` → `localhost:8080` (CORS gerekmez)
+- [ ] `frontend-maven-plugin`: Maven build'i React'i derleyip `static/` klasörüne koyar. `Dockerfile`'a `COPY frontend` eklenir.
+- [ ] Sayfa yenileme için API dışı adresleri `index.html`'e yönlendiren controller
+- [ ] Ortak API katmanı: token ekleme, 401'de girişe yönlendirme. JWT `localStorage`'da tutulursa XSS riski raporda belirtilir.
+- [ ] Sayfalar: giriş, kayıt, piyasalar, varlık detayı + emir, portföy, işlem geçmişi, liglerim, lig oluştur/katıl, lig detayı + sıralama, admin paneli
+- [ ] Rol bazlı menü ve butonlar (İzleyici "Al" butonunu görmez). Asıl kontrol yine backend'de.
+- [ ] Etkileşimli her elemana `data-testid`
+- [ ] E2E altyapısı: headless Chrome. Veri sonradan yüklendiği için her adımda `WebDriverWait` kullanılır. Test verisi API/SQL ile hazırlanır, fiyat test endpoint'iyle sabitlenir.
+- [ ] Senaryo: kayıt → giriş → lig oluştur → davet kodu
+- [ ] Senaryo: ikinci kullanıcı koduyla lige katılır
+- [ ] Senaryo: hisse al → portföyde görünür → bakiye düşer
+- [ ] Senaryo: fiyat değişir → sıralama güncellenir
+- [ ] Senaryo: İzleyici "Al" butonunu göremez
+
+**Bitti sayılır:** pipeline'daki E2E aşaması gerçek testlerle yeşil.
+
+---
+
+## Faz 10 – AI test ajanı #birlikte
+
+> [!important] Hocanın en çok baktığı aşama
+> Tasarım ayrıca konuşulacak, sonuç `docs/ai-agent.md`'ye yazılacak.
+>
+> **Hatırlatma:** Bu faza gelince kod yazmadan önce aşağıdaki "Konuşulacaklar" listesi kullanıcıyla tek tek konuşulur. Özellikle şunlar: tool calling destekleyen LLM, framework, araç listesi, LLM'e ulaşılamazsa deploy durmalı mı, hocanın 6 maddesinin eşlemesi.
+
+**Karar (K2): araç kullanan ajan.** LLM'e sadece "senaryo listesi yaz" denmez. Ajan uygulamayı kendisi kullanır, sonucu görür ve bir sonraki adımı buna göre seçer:
+
+```
+Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satmayı dene")
+   → araç çağırır (girisYap, emirVer, portfoyOku, fiyatAyarla …)
+   → API cevabını görür → Java invariant'ları denetler
+   → LLM sonuca göre sonraki adımı seçer … (adım sınırına kadar)
+   → ihlal varsa logu LLM yorumlar → rapor
+```
+
+- Ajan ayrı bir Java programıdır (`ai-agent/`) ve çalışan uygulamaya REST ile bağlanır.
+- Araçlar ajanın "elleri"dir: her biri bir API çağrısıdır (her rolden giriş, emir ver/iptal et, portföy oku, lig kur/katıl/bitir, fiyat ayarla).
+- **Hakem Java kodudur:** Her araç çağrısından sonra invariant'ları kod denetler. LLM yanılabilir, pipeline kararı deterministik kalır.
+- Adım ve süre sınırı olur, böylece ajan sonsuza kadar dönmez.
+
+**Konuşulacaklar:**
+- [ ] Hocanın 6 maddesi ajanın hangi parçasıyla karşılanıyor (eşleme tablosu)
+- [ ] LLM: araç çağırmayı (tool calling) desteklemeli. Ücretsiz API mi, Ollama mı? (Küçük yerel modeller araç çağırmada zayıf ve CI'da yavaş olabilir.)
+- [ ] Framework: LangChain4j (`@Tool` desteği var), Spring AI ya da düz HTTP
+- [ ] Araç listesi ve her aracın döndürdüğü bilgi
+- [ ] Pipeline'ı ne durdurur? Sadece Java'nın bulduğu invariant ihlali mi? LLM'e ulaşılamazsa deploy engellensin mi?
+- [ ] Tekrarlanabilirlik: ajan her çalışmada farklı yol izler. Öneri: sabit bir regresyon seti + ajanın serbest keşfi; ajanın izlediği adımlar rapora yazılır.
+- [ ] Eksik test analizi: test adlarındaki `FR-...` numaraları gereksinimlerle karşılaştırılır
+- [ ] Demo: unit testlerin kaçırdığı bir hatayı bilerek ekleyip ajanın yakalaması
+
+**Görevler:** konuşmadan sonra yazılacak.
+
+---
+
+## Faz 11 – Teslim ve demo
+
+- [ ] Demo verisi: her rolden kullanıcı, aktif bir lig, işlem geçmişi
+- [ ] README: canlı adres, yerelde çalıştırma, pipeline şeması, rapor ekran görüntüleri
+- [ ] Demo provası: testi boz → pipeline durur, deploy olmaz; AI ajanı eklenen hatayı yakalar
+- [ ] Kod dondurma (K7): 2 Ocak akşamından sonra `main`'e push yok, iş `gelistirme` dalında sürer
+- [ ] Yedek: Docker Compose ile yerelde tek komutla ayağa kalkma
+- [ ] Ücretsiz sunucu uyumuş olabilir, demodan önce uygulamayı bir kez aç
+
+**YDG şart kontrolü** ([[BorsaLig]] §20):
+- [ ] Test sonuçları GitHub'da okunabilir rapor olarak
+- [ ] `docs/requirements.md`, mobil ile aynı numaralar
+- [ ] AI ajanı: senaryo üretme, çalıştırma, invariant kontrolü, eksik test analizi, log yorumlama
+- [ ] AI raporu `$GITHUB_STEP_SUMMARY`'de
+- [ ] Deploy doğrulaması commit karşılaştırmasıyla
+- [ ] LLM erişim hatası için yeniden deneme ve açık hata mesajı
+- [ ] Web arayüzünde yatırımcı akışı
