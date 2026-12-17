@@ -1,0 +1,4 @@
+# GitHub Actions: DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET workflow'daki env bölümünden gelir.
+# Simülatör kapalı: fiyatı testin kendisi belirler, yoksa testler kararsız olur.
+simulator:
+  enabled: false

@@ -1,0 +1,4 @@
+# Integration ve E2E testleri. Veritabanını Testcontainers verir (@ServiceConnection).
+# Simülatör kapalı: fiyatı testin kendisi belirler.
+simulator:
+  enabled: false

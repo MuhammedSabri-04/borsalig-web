@@ -8,7 +8,7 @@ tags: [borsalig, ydg, plan]
 > Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
 > Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
 
-**Şu an:** Faz 0
+**Şu an:** Faz 1 (Faz 0 bitti, 17 Ara)
 
 **İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
 
@@ -98,20 +98,20 @@ Mobilin bu projeden beklediği: canlı HTTPS adres, Swagger dokümanı, değişm
 
 ## Faz 0 – İskelet düzeltmeleri
 
-> [!warning] Şu an `mvnw test` kırmızı
-> Test `com.muhammedsabri.borsalig_web` paketinde, uygulama `com.muhammedsabri.starter` paketinde. Spring test, `@SpringBootConfiguration`'ı bulamıyor (16 Ara'da çalıştırılarak doğrulandı).
+> [!note] Faz 0 bitti (17 Ara)
+> Unit (Docker'sız), integration (Docker ile) yeşil, uygulama `local` profiliyle ayağa kalkıyor.
 
-- [ ] Paket taraması: `@SpringBootApplication` sadece `starter` paketini tarıyor. `@ComponentScan("com.muhammedsabri")`, `@EntityScan`, `@EnableJpaRepositories` ekle. Yoksa `handler` ve ileride `controller`/`service` bean'leri hiç oluşmaz.
-- [ ] Testleri `com.muhammedsabri` altına taşı veya `@SpringBootTest(classes = BorsaligWebApplication.class)` ver
-- [ ] `contextLoads` Docker istiyor, ona `@Tag("integration")` ekle (unit aşamasında çalışmamalı)
-- [ ] Testcontainers imajı `postgres:latest` yerine sabit sürüm (`postgres:16`, CI ve canlı ile aynı)
-- [ ] `pom.xml`: groupId `com.muhammedsabri`, name/description, `<finalName>borsalig</finalName>`
-- [ ] `pom.xml`'e ekle: jjwt (api/impl/jackson), springdoc-openapi (Boot 4 uyumlu sürüm), selenium-java (test). React derleme eklentisi (`frontend-maven-plugin`) Faz 9'da eklenir.
-- [ ] `application.properties` yerine `application.yml` + profiller: `local`, `test`, `ci`, canlı için ortam değişkenleri
-- [ ] `docker-compose.yml`: yerel PostgreSQL
-- [ ] Hata yapısı #birlikte: `MessageType`'a HTTP durum kodu ekle. Handler şu an her hatada 400 dönüyor; 404/409/422 doğru dönmeli, çünkü testler ve AI ajanı doğru kodu bekler.
-- [ ] `RootEntity<T>` + `RestBaseController` (`ok(...)`). Cevap formatı bir kez belirlenir ve değişmez 🔗
-- [ ] `AppConfig`: `Clock` bean (testte sabit zaman için), `PasswordEncoder`
+- [x] Paket taraması: `@SpringBootApplication` sadece `starter` paketini tarıyor. `@ComponentScan("com.muhammedsabri")`, `@EntityScan`, `@EnableJpaRepositories` ekle. Yoksa `handler` ve ileride `controller`/`service` bean'leri hiç oluşmaz.
+- [x] Testleri `com.muhammedsabri` altına taşı veya `@SpringBootTest(classes = BorsaligWebApplication.class)` ver
+- [x] `contextLoads` Docker istiyor, ona `@Tag("integration")` ekle (unit aşamasında çalışmamalı)
+- [x] Testcontainers imajı `postgres:latest` yerine sabit sürüm (`postgres:16`, CI ve canlı ile aynı)
+- [x] `pom.xml`: groupId `com.muhammedsabri`, name/description, `<finalName>borsalig</finalName>`
+- [x] `pom.xml`'e ekle: jjwt (api/impl/jackson), springdoc-openapi (Boot 4 uyumlu sürüm), selenium-java (test). React derleme eklentisi (`frontend-maven-plugin`) Faz 9'da eklenir.
+- [x] `application.properties` yerine `application.yml` + profiller: `local`, `test`, `ci`, canlı için ortam değişkenleri
+- [x] `docker-compose.yml`: yerel PostgreSQL
+- [x] Hata yapısı #birlikte: `MessageType`'a HTTP durum kodu ekle. Handler şu an her hatada 400 dönüyor; 404/409/422 doğru dönmeli, çünkü testler ve AI ajanı doğru kodu bekler.
+- [x] `RootEntity<T>` + `RestBaseController` (`ok(...)`). Cevap formatı bir kez belirlenir ve değişmez 🔗
+- [x] `AppConfig`: `Clock` bean (testte sabit zaman için), `PasswordEncoder`
 - [x] `.gitignore`'a `.obsidian/`
 
 **Bitti sayılır:** unit komutu yeşil (Docker'sız), integration komutu yeşil (Docker ile), uygulama `local` profiliyle ayağa kalkıyor.

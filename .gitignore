@@ -34,3 +34,6 @@ build/
 
 ### Obsidian ###
 .obsidian/
+
+### Yerel gizli değerler ###
+.env

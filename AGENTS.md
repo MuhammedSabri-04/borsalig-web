@@ -25,7 +25,7 @@ Herhangi bir aşama kırılırsa pipeline durur ve deploy yapılmaz. Projenin as
 
 ## Teknoloji
 
-Java 21 · Spring Boot 4.2 · Spring Security 7.2 · Maven (wrapper) · PostgreSQL · JWT (JJWT) · springdoc-openapi · JUnit 5 + Mockito · Testcontainers 2 · Selenium (headless Chrome) · GitHub Actions · Docker
+Java 21 · Spring Boot 4.2 · Spring Security 7.2 · Maven (wrapper) · PostgreSQL 16 · JWT (JJWT) · springdoc-openapi · JUnit 5 + Mockito · Testcontainers 2 · Selenium (headless Chrome) · GitHub Actions · Docker
 
 Web arayüzü: React (Vite, JavaScript, react-router, Recharts). `frontend/` klasöründe durur. `frontend-maven-plugin` Maven build'i sırasında derleyip Spring Boot'un `static/` klasörüne koyar: tek uygulama, tek deploy, CORS yok.
 
@@ -96,9 +96,11 @@ docker compose up -d                             # yerel PostgreSQL
 cd frontend && npm run dev                       # React geliştirme, Vite proxy /api → localhost:8080
 ```
 
+**PostgreSQL sürümü her yerde `16`'dır** (Testcontainers, `docker-compose.yml`, CI servisi, canlı). `latest` etiketi kullanılmaz: test ortamı canlıdan farklı sürümde çalışırsa "testte geçti, canlıda patladı" olur. Sürüm değişirse hepsi birlikte değişir.
+
 | Profil | Veritabanı | Not |
 |---|---|---|
-| `local` | Docker Compose PostgreSQL | Geliştirme |
+| `local` | Docker Compose PostgreSQL | Geliştirme. `DB_*` ve `JWT_SECRET` proje kökündeki `.env`'den okunur (Git'e girmez, şablon: `.env.example`) |
 | `test` | Testcontainers | Integration ve E2E testleri. Simülatör kapalı. |
 | `ci` | GitHub Actions PostgreSQL servisi | AI ajanı burada çalışır. Simülatör kapalı, her rolden hazır test kullanıcısı var. |
 | (canlı) | Ortam değişkenleri | Test endpoint'leri yok |

@@ -1,0 +1,22 @@
+# Yerel geliştirme veritabanı. Başlat: docker compose up -d   Durdur: docker compose down
+# DB_USERNAME ve DB_PASSWORD proje kökündeki .env dosyasından gelir (uygulamanın local profili de aynı dosyayı okur).
+services:
+  db:
+    image: postgres:16            # Testcontainers, CI ve canlı ile aynı sürüm (AGENTS.md)
+    container_name: borsalig-db
+    environment:
+      POSTGRES_DB: borsalig       # .env'deki DB_URL'nin sonundaki veritabanı adı
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"               # bilgisayar:container
+    volumes:
+      - borsalig-data:/var/lib/postgresql/data   # container silinse de veri kalır
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d borsalig"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  borsalig-data:

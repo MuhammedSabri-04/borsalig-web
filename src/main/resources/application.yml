@@ -1,0 +1,29 @@
+# Ortak ayarlar. Canlıda profil seçilmez, değerler ortam değişkeninden gelir.
+# Değişkenlerin varsayılan değeri YOK: eksikse uygulama açılmaz (sessizce yanlış çalışmasın).
+spring:
+  application:
+    name: borsalig-web
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+jwt:
+  secret: ${JWT_SECRET}
+
+# Fiyat simülatörü canlıda ve local'de açık, test ve ci profillerinde kapalıdır.
+simulator:
+  enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  info:
+    env:
+      enabled: true
+
+# Pipeline imajı derlerken APP_COMMIT verir. /actuator/info hangi sürümün canlıda olduğunu gösterir.
+info:
+  commit: ${APP_COMMIT:local}

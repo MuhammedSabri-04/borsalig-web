@@ -1,0 +1,167 @@
+package com.muhammedsabri.handler;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.muhammedsabri.exception.BaseException;
+import com.muhammedsabri.exception.ErrorMessage;
+import com.muhammedsabri.exception.MessageType;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+
+// Unit test: Spring context yok, Docker gerekmez. Sahte bir controller her hata türünü fırlatır.
+// Beklenen HTTP kodları MessageType tanımından ve REST kurallarından gelir (404 bulunamadı, 409 çakışma, 422 iş kuralı ...).
+// Gereksinim numaraları (FR-...) Faz 2'de yazılınca test adlarına eklenecek.
+class GlobalExceptionHandlerTest {
+
+	private MockMvc mockMvc;
+
+	@BeforeEach
+	void setUp() {
+		mockMvc = MockMvcBuilders.standaloneSetup(new FakeController())
+				.setControllerAdvice(new GlobalExceptionHandler())
+				.build();
+	}
+
+	@Test
+	@DisplayName("Hata yapısı: kayıt bulunamadı 404 ve 1001 kodu döner")
+	void kayitBulunamadiDoner404() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/not-found"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.status").value(404))
+				.andExpect(jsonPath("$.exception.code").value("1001"))
+				.andExpect(jsonPath("$.exception.message").value("Kayıt bulunamadı : Hisse 99"))
+				.andExpect(jsonPath("$.exception.path").value("/fake/not-found"));
+	}
+
+	@Test
+	@DisplayName("Hata yapısı: kayıt çakışması 409 döner")
+	void cakismaDoner409() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/conflict"))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.exception.code").value("1003"));
+	}
+
+	@Test
+	@DisplayName("Hata yapısı: iş kuralı ihlali 422 döner")
+	void isKuraliIhlaliDoner422() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/business-rule"))
+				.andExpect(status().isUnprocessableEntity())
+				.andExpect(jsonPath("$.status").value(422))
+				.andExpect(jsonPath("$.exception.code").value("1004"));
+	}
+
+	@Test
+	@DisplayName("Hata yapısı: @Valid hatası 400 döner ve hatalı alanı söyler")
+	void validasyonHatasiDoner400VeAlanAdi() throws java.lang.Exception {
+		mockMvc.perform(post("/fake/validate").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.exception.code").value("1002"))
+				.andExpect(jsonPath("$.exception.message.name").exists());
+	}
+
+	@Test
+	@DisplayName("Hata yapısı: bozuk JSON gövdesi 400 döner")
+	void bozukJsonDoner400() throws java.lang.Exception {
+		mockMvc.perform(post("/fake/validate").contentType(MediaType.APPLICATION_JSON).content("{bozuk"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.exception.code").value("1002"));
+	}
+
+	@Test
+	@DisplayName("Hata yapısı: yetki reddi 500 değil 403 döner")
+	void yetkiReddiDoner403() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/denied"))
+				.andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.status").value(403))
+				.andExpect(jsonPath("$.exception.code").value("1006"));
+	}
+
+	@Test
+	@DisplayName("Hata yapısı: kimlik doğrulama hatası 500 değil 401 döner")
+	void kimlikDogrulamaHatasiDoner401() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/unauthenticated"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.status").value(401))
+				.andExpect(jsonPath("$.exception.code").value("1005"));
+	}
+
+	@Test
+	@DisplayName("Hata yapısı: beklenmeyen hata 500 döner ve iç mesajı sızdırmaz")
+	void beklenmeyenHataDoner500VeMesajiGizler() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/boom"))
+				.andExpect(status().isInternalServerError())
+				.andExpect(jsonPath("$.status").value(500))
+				.andExpect(jsonPath("$.exception.code").value("9999"))
+				.andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("gizli-ic-detay"))));
+	}
+
+	@Test
+	@DisplayName("Hata yapısı: desteklenmeyen HTTP metodu 500'e dönmez, 405 kalır")
+	void desteklenmeyenMetotKalir405() throws java.lang.Exception {
+		mockMvc.perform(post("/fake/not-found"))
+				.andExpect(status().isMethodNotAllowed())
+				.andExpect(jsonPath("$.status").value(405));
+	}
+
+	@RestController
+	static class FakeController {
+
+		record Body(@NotBlank String name) {
+		}
+
+		@GetMapping("/fake/not-found")
+		String notFound() {
+			throw new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Hisse 99"));
+		}
+
+		@GetMapping("/fake/conflict")
+		String conflict() {
+			throw new BaseException(new ErrorMessage(MessageType.CONFLICT, null));
+		}
+
+		@GetMapping("/fake/business-rule")
+		String businessRule() {
+			throw new BaseException(new ErrorMessage(MessageType.BUSINESS_RULE, null));
+		}
+
+		@PostMapping("/fake/validate")
+		String validate(@Valid @RequestBody Body body) {
+			return body.name();
+		}
+
+		@GetMapping("/fake/denied")
+		String denied() {
+			throw new AccessDeniedException("yetki yok");
+		}
+
+		@GetMapping("/fake/unauthenticated")
+		String unauthenticated() {
+			throw new BadCredentialsException("kimlik yok");
+		}
+
+		@GetMapping("/fake/boom")
+		String boom() {
+			throw new IllegalStateException("gizli-ic-detay");
+		}
+	}
+}

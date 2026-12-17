@@ -1,8 +1,6 @@
-package com.muhammedsabri.borsalig_web;
+package com.muhammedsabri.starter;
 
 import org.springframework.boot.SpringApplication;
-
-import com.muhammedsabri.starter.BorsaligWebApplication;
 
 public class TestBorsaligWebApplication {
 

@@ -1,0 +1,6 @@
+# Geliştirme: docker compose up -d ile açılan PostgreSQL.
+# DB_URL, DB_USERNAME, DB_PASSWORD, JWT_SECRET proje kökündeki .env dosyasından okunur (.env Git'e girmez).
+# .env yoksa .env.example'ı kopyala.
+spring:
+  config:
+    import: optional:file:.env[.properties]
