@@ -102,13 +102,14 @@ jobs:
           echo "⚠️ AI test ajanı henüz yok (Faz 10)." >> "$GITHUB_STEP_SUMMARY"
 
   # Sadece main'e push'ta çalışır, PR'da atlanır.
-  # Şu an imajı GHCR'a yükler. Render'ı tetikleme ve canlı doğrulama Render servisi kurulunca eklenecek.
+  # İmajı GHCR'a yükler, Render'a yayınlatır, canlıdaki commit'in test edilen commit olduğunu doğrular.
   deploy:
-    name: 6 - Deploy (imaj)
+    name: 6 - Deploy
     needs: ai-agent-test
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    concurrency: canli-deploy    # iki deploy aynı anda çalışmaz
     permissions:
       contents: read
       packages: write             # GHCR'a imaj yükleme izni, sadece bu aşamada var
@@ -131,3 +132,29 @@ jobs:
         run: |
           docker push "$IMAGE"
           echo "📦 İmaj yüklendi: \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Render'a bu imajı yayınlat
+        env:
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+        run: |
+          [ -n "$DEPLOY_HOOK_URL" ] || { echo "::error::DEPLOY_HOOK_URL secret'ı tanımlı değil"; exit 1; }
+          # imgURL içinde / ve : karakterleri URL için kodlanır (%2F, %3A)
+          IMG_URL=$(echo "$IMAGE" | sed 's|/|%2F|g; s|:|%3A|g')
+          curl -sSf -o /dev/null -X POST "${DEPLOY_HOOK_URL}&imgURL=${IMG_URL}"
+      - name: Canlıyı doğrula (commit eşleşiyor mu, health UP mı)
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          [ -n "$APP_URL" ] || { echo "::error::APP_URL secret'ı tanımlı değil"; exit 1; }
+          BITIS=$((SECONDS + 900))     # en fazla 15 dakika bekle
+          while [ $SECONDS -lt $BITIS ]; do
+            CANLI=$(curl -s --max-time 20 "$APP_URL/actuator/info" | grep -o '"commit":"[^"]*"' | cut -d'"' -f4 || true)
+            SAGLIK=$(curl -s --max-time 20 "$APP_URL/actuator/health" | grep -o '"status":"[^"]*"' | cut -d'"' -f4 || true)
+            echo "canlı commit: ${CANLI:-cevap yok} | health: ${SAGLIK:-cevap yok}"
+            if [ "$CANLI" = "$GITHUB_SHA" ] && [ "$SAGLIK" = "UP" ]; then
+              echo "✅ Canlıdaki sürüm doğrulandı: \`$CANLI\`" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::15 dakikada doğrulanamadı. Beklenen commit $GITHUB_SHA, canlıdaki ${CANLI:-cevap yok}, health ${SAGLIK:-cevap yok}"
+          exit 1
