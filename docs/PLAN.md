@@ -8,7 +8,7 @@ tags: [borsalig, ydg, plan]
 > Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
 > Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
 
-**Şu an:** Faz 1 (Faz 0 bitti, 17 Ara)
+**Şu an:** Faz 2 (Faz 1 bitti, 20 Ara)
 
 **İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
 
@@ -126,11 +126,11 @@ Riskli altyapı başa alınır. Testler henüz az, ama 6 aşama baştan uca çal
 - [x] K3 + K4: barındırma ve canlı veritabanı seçimi, hesaplar
 - [x] `Dockerfile` (hazır jar'ı kopyalar, K8) + `.dockerignore`
 - [x] Surefire etiket ayrımı (unit / integration / e2e) + JUnit rapor action'ı
-- [ ] `.github/workflows/pipeline.yml`: build → unit → integration → e2e → ai-agent → deploy. E2E ve AI ajanı başta yer tutucu olur.
+- [x] `.github/workflows/pipeline.yml`: build → unit → integration → e2e → ai-agent → deploy. E2E ve AI ajanı başta yer tutucu olur.
 - [x] Actuator `/actuator/health` ve `/actuator/info` (commit bilgisi) açık
 - [x] GitHub Secrets: `DEPLOY_HOOK_URL`, `APP_URL` (`JWT_SECRET_CI` ve `LLM_API_KEY` Faz 10'da eklenecek, AI ajanı kullanacak)
-- [ ] Deploy doğrulama: canlıdaki commit, test edilen commit ile aynı mı
-- [ ] Kırılma provası: bir unit testi bilerek boz, pipeline o aşamada dursun ve deploy olmasın, sonra geri al
+- [x] Deploy doğrulama: canlıdaki commit, test edilen commit ile aynı mı
+- [x] Kırılma provası: bir unit testi bilerek boz, pipeline o aşamada dursun ve deploy olmasın, sonra geri al
 
 **Bitti sayılır:** push sonrası tüm aşamalar yeşil, canlı adreste `/actuator/health` UP ve commit eşleşiyor.
 
