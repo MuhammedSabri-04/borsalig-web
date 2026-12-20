@@ -49,15 +49,16 @@ Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'
 
 ## Kararlar
 
-| # | Konu | Durum | Not |
-|---|---|---|---|
-| K1 | Web arayüzü | ✅ React | Vite + JavaScript, `frontend/` klasörü, Maven build'inde derlenip Spring Boot'a gömülür. Tek uygulama, tek deploy, tek JWT zinciri. |
-| K2 | AI ajanı yapısı | ✅ Araç kullanan ajan | LLM araçlarla API'yi kendisi dener, sonuca göre sonraki adımı seçer (Faz 10). LLM ve framework seçimi hâlâ açık. |
-| K3 | Barındırma servisi (Render vb.) | ⏳ | Faz 1'de |
-| K4 | Canlı PostgreSQL nerede | ⏳ | Faz 1'de |
-| K5 | Şema yönetimi: Flyway mı `ddl-auto` mu | ⏳ | Öneri: Flyway. Canlı veri korunur, şema değişikliği Git'te izlenir. |
-| K6 | DTO adlandırması (`DtoOrder` / `DtoOrderIU` gibi mi?) | ⏳ | İlk modülde netleşir |
-| K7 | Demo tarihleri | ✅ Ocak'ın ilk haftası | Web `main` dalı 2 Ocak akşamı donar (aşağıdaki takvim) |
+| #   | Konu                                                  | Durum                  | Not                                                                                                                                                                                |
+| --- | ----------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| K1  | Web arayüzü                                           | ✅ React                | Vite + JavaScript, `frontend/` klasörü, Maven build'inde derlenip Spring Boot'a gömülür. Tek uygulama, tek deploy, tek JWT zinciri.                                                |
+| K2  | AI ajanı yapısı                                       | ✅ Araç kullanan ajan   | LLM araçlarla API'yi kendisi dener, sonuca göre sonraki adımı seçer (Faz 10). LLM ve framework seçimi hâlâ açık.                                                                   |
+| K3  | Barındırma servisi                                    | ✅ Render               | Ücretsiz plan (512 MB RAM), Frankfurt. 15 dk istek gelmezse uyur. Yerelde 0.1 CPU ile açılış yaklaşık 4 dk sürdü, gerçek süre ilk deployda ölçülür; demodan en az 15 dk önce adres açılır, sürekli ping atan servis kurulmaz (Neon kotası).                              |
+| K4  | Canlı PostgreSQL nerede                               | ✅ Neon                 | Postgres 16, Frankfurt, pooling kapalı (HikariCP var). Kota 100 CU-saat/ay, 0.25 CU ile yaklaşık 400 saat. Render Postgres elendi: ücretsiz veritabanının süresi 30 günde doluyor. |
+| K5  | Şema yönetimi: Flyway mı `ddl-auto` mu                | ⏳                      | Öneri: Flyway. Canlı veri korunur, şema değişikliği Git'te izlenir.                                                                                                                |
+| K6  | DTO adlandırması (`DtoOrder` / `DtoOrderIU` gibi mi?) | ⏳                      | İlk modülde netleşir                                                                                                                                                               |
+| K7  | Demo tarihleri                                        | ✅ Ocak'ın ilk haftası  | Web `main` dalı 2 Ocak akşamı donar (aşağıdaki takvim)                                                                                                                             |
+| K8  | Docker imajında jar                                   | ✅ Hazır jar kopyalanır | Jar pipeline'ın Build aşamasında bir kez üretilir, Dockerfile onu kopyalar. Test edilen jar = canlıdaki jar. `BorsaLig.md`'deki çok aşamalı taslak geçersiz.                       |
 
 ---
 
@@ -122,11 +123,11 @@ Mobilin bu projeden beklediği: canlı HTTPS adres, Swagger dokümanı, değişm
 
 Riskli altyapı başa alınır. Testler henüz az, ama 6 aşama baştan uca çalışır.
 
-- [ ] K3 + K4: barındırma ve canlı veritabanı seçimi, hesaplar
-- [ ] `Dockerfile` (çok aşamalı) + `.dockerignore`
+- [x] K3 + K4: barındırma ve canlı veritabanı seçimi, hesaplar
+- [x] `Dockerfile` (hazır jar'ı kopyalar, K8) + `.dockerignore`
 - [ ] Surefire etiket ayrımı (unit / integration / e2e) + JUnit rapor action'ı
 - [ ] `.github/workflows/pipeline.yml`: build → unit → integration → e2e → ai-agent → deploy. E2E ve AI ajanı başta yer tutucu olur.
-- [ ] Actuator `/actuator/health` ve `/actuator/info` (commit bilgisi) açık
+- [x] Actuator `/actuator/health` ve `/actuator/info` (commit bilgisi) açık
 - [ ] GitHub Secrets: `JWT_SECRET_CI`, `LLM_API_KEY`, `DEPLOY_HOOK_URL`, `APP_URL`
 - [ ] Deploy doğrulama: canlıdaki commit, test edilen commit ile aynı mı
 - [ ] Kırılma provası: bir unit testi bilerek boz, pipeline o aşamada dursun ve deploy olmasın, sonra geri al

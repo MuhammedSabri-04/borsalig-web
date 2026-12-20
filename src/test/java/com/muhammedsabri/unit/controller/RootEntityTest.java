@@ -1,4 +1,4 @@
-package com.muhammedsabri.controller;
+package com.muhammedsabri.unit.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -13,6 +13,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.muhammedsabri.controller.RestBaseController;
+import com.muhammedsabri.controller.RootEntity;
 
 // Unit test: Spring context yok. RootEntity'nin JSON şekli mobil ile sözleşmedir; bu test onu kilitler.
 // Gereksinim numaraları (FR-...) Faz 2'de yazılınca test adlarına eklenecek.

@@ -1,4 +1,4 @@
-package com.muhammedsabri.config;
+package com.muhammedsabri.unit.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -13,6 +13,8 @@ import java.time.ZoneId;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
+import com.muhammedsabri.config.AppConfig;
 
 // Unit test: Spring context yok. Beklenen değerler elle hesaplandı.
 // Gereksinim numaraları (FR-...) Faz 2'de yazılınca test adlarına eklenecek.

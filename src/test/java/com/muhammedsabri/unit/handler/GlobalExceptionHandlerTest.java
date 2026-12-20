@@ -1,4 +1,4 @@
-package com.muhammedsabri.handler;
+package com.muhammedsabri.unit.handler;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.muhammedsabri.exception.BaseException;
 import com.muhammedsabri.exception.ErrorMessage;
 import com.muhammedsabri.exception.MessageType;
+import com.muhammedsabri.handler.GlobalExceptionHandler;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;

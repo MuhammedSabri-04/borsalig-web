@@ -1,0 +1,4 @@
+# Docker'a sadece jar gider. Önce her şeyi dışla, sonra gerekeni geri al.
+# Böylece .env (şifreler), .git ve kaynak kod imaja giremez.
+*
+!target/borsalig.jar
