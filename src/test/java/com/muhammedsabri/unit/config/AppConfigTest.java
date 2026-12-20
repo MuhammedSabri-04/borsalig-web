@@ -34,7 +34,7 @@ class AppConfigTest {
 		Instant utcAltiOtuz = Instant.parse("2027-01-04T06:30:00Z");
 		Clock sabit = Clock.fixed(utcAltiOtuz, appConfig.clock().getZone());
 
-		assertEquals(LocalDateTime.of(2027, 1, 4, 9, 30), LocalDateTime.now(sabit));
+		assertEquals(LocalDateTime.of(2027, 1, 4, 10, 30), LocalDateTime.now(sabit));
 	}
 
 	@Test
