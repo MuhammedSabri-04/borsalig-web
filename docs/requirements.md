@@ -89,11 +89,11 @@ Kayıt, giriş, çıkış, kimlik doğrulaması (JWT) ve kullanıcının kendi p
 | FR-AUTH-08 | Tokensız istek korunan endpoint'e ulaşamaz | — | `/api/**` altında, girişsiz olanlar dışındaki her endpoint `Authorization` başlığı olmadan 401 döner, `ApiError` formatında | — |
 | FR-AUTH-09 | İmzası bozuk (oynanmış) token reddedilir | — | Token'ın tek bir karakteri değiştirilince 401 | — |
 | FR-AUTH-10 | Süresi dolmuş token reddedilir | — | `expiresAt`'tan 1 saniye sonra (Clock) aynı token 401 alır | — |
-| FR-AUTH-11 | Pasifleştirilen veya silinen kullanıcının token'ı hemen geçersiz olur | — | Admin kullanıcıyı pasifleştirdikten sonra o kullanıcının elindeki token'la attığı bir sonraki istek 401 alır; yeniden giriş de 401 (FR-AUTH-07) | B3 |
+| FR-AUTH-11 | Pasifleştirilen veya silinen kullanıcının token'ı hemen geçersiz olur | — | Admin kullanıcıyı pasifleştirdikten sonra o kullanıcının elindeki token'la attığı bir sonraki istek 401 alır; yeniden giriş de 401 (FR-AUTH-07). Pasifleştirmede bu 401'in mesajı hesabın pasif olduğunu söyler (FR-AUTH-07 ile aynı mesaj), böylece istemci kullanıcıya neden çıkış yapıldığını gösterir. Silinen kullanıcının token'ı genel 401 mesajı alır | B3, B18 |
 | FR-AUTH-12 | Kullanıcı kendi bilgilerini okur | Giriş yapmış herkes | `GET /users/me` 200, FR-AUTH-05'teki `user` nesnesi. `permissions` veritabanındaki güncel listedir, token'daki değil | B2, B3 |
 | FR-AUTH-13 | Kullanıcı görünen adını değiştirir | Giriş yapmış herkes | `PUT /users/me` 200, yeni ad `GET /users/me`'de görünür. Görünen ad kuralı FR-AUTH-04 ile aynıdır, aykırıysa 400. İstekteki `email` ve `role` alanları yok sayılır | B2 |
 | FR-AUTH-14 | Kullanıcı eski şifresini doğrulayarak şifresini değiştirir | Giriş yapmış herkes | `PUT /users/me/password` 200. Sonraki girişte yeni şifre çalışır, eski şifre 401. Eski şifre yanlışsa 422 (401 değil: 401 mobilde oturumu kapatır, M5). Yeni şifre FR-AUTH-04 kuralına aykırıysa 400 | B2 |
-| FR-AUTH-15 | Çıkış yapılır | Giriş yapmış herkes | `POST /auth/logout` 200. Token istemcide silinir. Sunucuda oturum olmadığı için token süresi dolana kadar geçerli kalır (S7) | — |
+| FR-AUTH-15 | Çıkış yapılır | Giriş yapmış herkes | `POST /auth/logout` 200. Token istemcide silinir. Sunucuda oturum olmadığı için token süresi dolana kadar geçerli kalır (S7). Tokensız `POST /auth/logout` 401 (NFR-SEC-03) | B18 |
 
 ## Kullanıcı yönetimi (USR)
 
@@ -357,11 +357,12 @@ Bu tablolarda "Yetki" sütununun yerinde "Doğrulama" sütunu durur: gereksinimi
 |---|---|---|---|---|
 | NFR-SEC-01 | Şifreler BCrypt ile saklanır | Integration | Kayıttan sonra veritabanındaki `password_hash` düz şifreye eşit değildir ve `$2` ile başlar. Hiçbir API cevabı şifre veya hash içermez | FR-USR-01 |
 | NFR-SEC-02 | Şifre, JWT secret ve API anahtarı koda ya da yml dosyasına yazılmaz | Kod incelemesi | Değerler ortam değişkeninden okunur (`JWT_SECRET`, `DB_PASSWORD`, `LLM_API_KEY`). Yerelde `.env` (Git'e girmez), CI'da GitHub Secrets, canlıda Render ortam değişkenleri | — |
-| NFR-SEC-03 | `/api/**` JWT ile korunur, açık adresler bellidir | Integration | Tokensız erişilebilenler sadece şunlar: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `/actuator/health`, `/actuator/info`, Swagger (`/swagger-ui/**`, `/v3/api-docs/**`) ve React'in statik dosyaları. Geri kalan her `/api/**` adresi tokensız 401 (FR-AUTH-08) | — |
+| NFR-SEC-03 | `/api/**` JWT ile korunur, açık adresler bellidir | Integration | Tokensız erişilebilenler sadece şunlar: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `/actuator/health`, `/actuator/info`, Swagger (`/swagger-ui/**`, `/v3/api-docs/**`) ve React'in statik dosyaları. Geri kalan her `/api/**` adresi tokensız 401 (FR-AUTH-08); `/api/v1/auth/**` toptan açılmaz, `logout` korumalıdır | B18 |
 | NFR-SEC-04 | Test endpoint'leri sadece `test` ve `ci` profilinde vardır | Integration | Canlı profilde `/api/test/**` adreslerinin controller'ı hiç oluşmaz; geçerli bir token'la istek 404. `test` profilinde aynı istek 200 | FR-LGE-19 |
 | NFR-SEC-05 | Yetki kontrolü backend'de yapılır | Integration, AI ajanı | Her "yetkisi olmayan kullanıcı" FR'si (FR-TRD-17, FR-USR-08 …) arayüzden bağımsız, doğrudan API'ye atılan istekle 403 döner. Butonu gizlemek yeterli sayılmaz | INV-08 |
 | NFR-SEC-06 | CORS açılmaz | Integration | Başka bir origin'den gelen preflight (`OPTIONS`) isteğine `Access-Control-Allow-Origin` başlığı dönmez. React aynı adresten sunulur, mobil uygulama CORS'a takılmaz | — |
 | NFR-SEC-07 | Hata cevapları iç ayrıntı sızdırmaz | Integration | 500 cevabında Java sınıf adı, stack trace ve SQL metni bulunmaz, genel bir mesaj döner. Ayrıntı sadece sunucu logunda kalır | — |
+| NFR-SEC-08 | Yetki kontrolü rol adına değil yetki koduna bakar | Integration | Adres seviyesinde rol kuralı yoktur (`/api/v1/admin/**` için `hasRole` gibi). Her endpoint kendi kodunu `@PreAuthorize("hasAuthority('…')")` ile ister. Örnek: Admin Yatırımcı rolüne `REPORT_READ` verince Yatırımcının aynı token'la `GET /admin/reports` isteği 200, kod geri alınınca 403 (FR-ROLE-04) | FR-ROLE-04, INV-08, B18 |
 
 ### API sözleşmesi (API)
 
@@ -517,7 +518,7 @@ Denetimlerde kullanılan alanlar: portföy `cashBalance`, `reservedCash`, `avail
 2. Yetki kodu gerektiren her endpoint, o koda sahip olmayan rolün token'ıyla 403 (rol-yetki tablosuna göre)
 3. Bir rolden yetki kodu çıkarılınca o roldeki kullanıcının aynı token'la isteği 403, geri eklenince 200 (FR-ROLE-04)
 
-**Koruyan gereksinimler:** FR-USR-04, 08 · FR-ROLE-04, 06 · FR-MKT-13 · FR-SIM-11 · FR-TRD-17 · FR-PRT-08 · FR-LGE-20 · FR-WCH-08 · FR-ALR-09 · FR-ANN-05 · FR-RPT-04 · NFR-SEC-05
+**Koruyan gereksinimler:** FR-USR-04, 08 · FR-ROLE-04, 06 · FR-MKT-13 · FR-SIM-11 · FR-TRD-17 · FR-PRT-08 · FR-LGE-20 · FR-WCH-08 · FR-ALR-09 · FR-ANN-05 · FR-RPT-04 · NFR-SEC-05, 08
 
 **Testler:** Integration (yetkisiz rolde 403) Faz 4'te başlar, her modül kendi fazında ekler; INV-08'in emir kısmı Faz 6'da. AI ajanı: her rolle bütün yönetim ve emir endpoint'lerini deneme, yetki değişikliğinin hemen etkili olması.
 
@@ -534,7 +535,7 @@ Her invariant'ı koruyan gereksinimler. Bu tablo FR tablolarının "İlgili" sü
 | INV-05 | FR-LGE-12, 13, 14, 16, 23 | 7 |
 | INV-06 | FR-SIM-01 · FR-TRD-10, 13, 20, 21, 24 · FR-LGE-18, 25 | 6, 7 |
 | INV-07 | FR-TRD-16, 18, 22 · FR-PRT-06, 07 · FR-WCH-07 · FR-ALR-08 · FR-NTF-02 | 6, 8 |
-| INV-08 | FR-USR-04, 08 · FR-ROLE-04, 06 · FR-MKT-13 · FR-SIM-11 · FR-TRD-17 · FR-PRT-08 · FR-LGE-20 · FR-WCH-08 · FR-ALR-09 · FR-ANN-05 · FR-RPT-04 · NFR-SEC-05 | 4–8 |
+| INV-08 | FR-USR-04, 08 · FR-ROLE-04, 06 · FR-MKT-13 · FR-SIM-11 · FR-TRD-17 · FR-PRT-08 · FR-LGE-20 · FR-WCH-08 · FR-ALR-09 · FR-ANN-05 · FR-RPT-04 · NFR-SEC-05, 08 | 4–8 |
 
 ## Kapsam dışı
 

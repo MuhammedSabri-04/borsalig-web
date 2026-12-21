@@ -202,7 +202,7 @@ giriş, kayıt, piyasalar, varlık detayı + emir verme, portföy, işlem geçmi
 
 ### Uygulama şekli
 - `User.getAuthorities()` hem rolü (`ROLE_ADMIN` gibi) hem de rolün yetki kodlarını döndürür.
-- Kaba kontroller `hasRole(...)`, işlem bazlı kontroller `@PreAuthorize("hasAuthority('ORDER_CREATE')")` ile yapılır.
+- Kontroller yetki koduyla yapılır: `@PreAuthorize("hasAuthority('ORDER_CREATE')")`. Adres seviyesinde rol kuralı (`hasRole`) yazılmaz, yoksa admin'in rol yetkilerini değiştirmesi işe yaramaz (NFR-SEC-08, mobil B18).
 - Yetki kodu örnekleri: `USER_READ`, `USER_CREATE`, `USER_UPDATE`, `USER_DELETE`, `ROLE_MANAGE`, `MARKET_MANAGE`, `INSTRUMENT_CREATE`, `INSTRUMENT_UPDATE`, `INSTRUMENT_DELETE`, `MARKET_EVENT_TRIGGER`, `ANNOUNCEMENT_CREATE`, `ORDER_CREATE`, `ORDER_CANCEL`, `PORTFOLIO_READ`, `LEAGUE_CREATE`, `LEAGUE_JOIN`, `LEAGUE_READ`, `WATCHLIST_MANAGE`, `ALERT_MANAGE`, `REPORT_READ`
 - Roller `role_permissions` tablosuyla yetkilere bağlanır, admin bunu ekrandan değiştirir (merkezi rol-yetki yönetimi).
 - **Sahiplik kontrolü:** Kullanıcı sadece kendi emrini iptal edebilir, sadece kendi portföyünü görebilir.
@@ -435,7 +435,7 @@ public class TestSupportController {
 
 ## 15. Güvenlik yapılandırması
 
-### Thymeleaf seçilirse: iki zincir
+### Thymeleaf seçilirse: iki zincir (seçilmedi: PLAN.md K1 React; bu kod güncellenmedi)
 
 ```java
 @Configuration
@@ -497,9 +497,10 @@ public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Excepti
         .csrf(csrf -> csrf.disable())
         .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
         .authorizeHttpRequests(auth -> auth
-            .requestMatchers("/api/v1/auth/**", "/actuator/health", "/actuator/info").permitAll()
-            .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "MARKET_MANAGER")
-            .requestMatchers("/api/**").authenticated()
+            .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
+            .requestMatchers("/actuator/health", "/actuator/info",
+                             "/swagger-ui/**", "/v3/api-docs/**").permitAll()
+            .requestMatchers("/api/**").authenticated()   // rol kuralı yok, yetki @PreAuthorize ile (NFR-SEC-08)
             .anyRequest().permitAll())   // React'in statik dosyaları
         .authenticationProvider(authenticationProvider)
         .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
@@ -508,6 +509,8 @@ public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Excepti
 ```
 
 ### Ortak notlar
+- Tokensız açık adresler sadece NFR-SEC-03'tekilerdir; `logout` korumalıdır (mobil B18).
+- Pasifleştirilen kullanıcının token'ıyla gelen istek 401 alır ve mesaj hesabın pasif olduğunu söyler (FR-AUTH-11).
 - JWT secret ve veritabanı şifresi koda yazılmaz, ortam değişkeninden okunur.
 - `ci` profilinde açılışta her rolden hazır test kullanıcıları oluşturulur (`data.sql` veya `CommandLineRunner`).
 - `JwtAuthenticationFilter` `@Component` olduğu için tüm isteklere de uygulanır; `Authorization` header yoksa isteği olduğu gibi geçirmeli.

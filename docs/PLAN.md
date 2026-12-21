@@ -102,25 +102,26 @@ Mobilin bu projeden beklediği: canlı HTTPS adres, Swagger dokümanı, değişm
 
 Mobil repodaki `docs/PLAN.md` "Backend istekleri" tablosundan alındı (G1, 21 Ara). Her istek bir gereksinim numarasına bağlandı, iş ilgili fazda yapılır. Hepsi en geç Faz 8'de bitmeli (web `main` 2 Ocak'ta donuyor).
 
-| #   | İstek (kısa)                                                          | Karşılayan gereksinim                                | Faz                      |
-| --- | --------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------ |
-| B1  | Login cevabı: `token`, `expiresAt`, `user{…, permissions[]}`, 24 saat | FR-AUTH-01, 05                                       | 4                        |
-| B2  | `GET/PUT /users/me`, `PUT /users/me/password`                         | FR-AUTH-12, 13, 14                                   | 4                        |
-| B3  | Yetkiler her istekte veritabanından, değişiklik hemen etkili          | FR-AUTH-11, 12 · FR-USR-04 · FR-ROLE-04              | 4                        |
-| B4  | Kayıtta rol her zaman Yatırımcı                                       | FR-AUTH-02                                           | 4                        |
-| B5  | `GET /leagues?scope=all\|mine`                                        | FR-LGE-10                                            | 7                        |
-| B6  | Duyuru `POST/PUT/DELETE`, `ANNOUNCEMENT_*` yetkileri                  | FR-ANN-02, 03, 04                                    | 8                        |
-| B7  | `GET /admin/reports` alanları                                         | FR-RPT-01, 02                                        | 8                        |
-| B8  | Bildirim okundu, hepsini okundu, okunmamış sayısı                     | FR-NTF-01…04                                         | 8                        |
-| B9  | Sabit sayfa formatı                                                   | NFR-API-04                                           | 5 (ilk liste endpoint'i) |
-| B10 | Validasyon hatasında alan bazlı liste                                 | NFR-API-05 · FR-AUTH-04                              | 4                        |
-| B11 | Portföyde hesaplanmış alanlar                                         | FR-PRT-03, 04, 05                                    | 6                        |
-| B12 | `GET /instruments/{id}/prices?limit=`                                 | FR-MKT-05 · FR-SIM-06                                | 5                        |
-| B13 | `GET /admin/simulator`                                                | FR-SIM-10                                            | 5                        |
-| B14 | Kayma sırası mobil API'lerini kesmesin                                | Süreç: yukarıdaki "Takvim sıkı" notu                 | —                        |
-| B15 | Web `docs/prompts/` ve AGENTS.md kuralı                               | Süreç: K9, `docs/prompts/README.md`                  | ✅ Faz 2                  |
-| B16 | Faz 3 ve 4 prompt'ları mobil 04 ve 06'yı referans verir               | Süreç: `docs/prompts/README.md` "Mobil ile bağlantı" | 3, 4                     |
-| B17 | Portföy listesinde `leagueStatus` ve `leftAt` (emir verilebilir mi); ayrılan üyenin ligi ve portföyü listede kalır (G1'de mobilden, 21 Ara) | FR-PRT-02 · FR-LGE-10, 23, 25 | 6, 7 |
+| #   | İstek (kısa)                                                                                                                                | Karşılayan gereksinim                                | Faz                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------ |
+| B1  | Login cevabı: `token`, `expiresAt`, `user{…, permissions[]}`, 24 saat                                                                       | FR-AUTH-01, 05                                       | 4                        |
+| B2  | `GET/PUT /users/me`, `PUT /users/me/password`                                                                                               | FR-AUTH-12, 13, 14                                   | 4                        |
+| B3  | Yetkiler her istekte veritabanından, değişiklik hemen etkili                                                                                | FR-AUTH-11, 12 · FR-USR-04 · FR-ROLE-04              | 4                        |
+| B4  | Kayıtta rol her zaman Yatırımcı                                                                                                             | FR-AUTH-02                                           | 4                        |
+| B5  | `GET /leagues?scope=all\|mine`                                                                                                              | FR-LGE-10                                            | 7                        |
+| B6  | Duyuru `POST/PUT/DELETE`, `ANNOUNCEMENT_*` yetkileri                                                                                        | FR-ANN-02, 03, 04                                    | 8                        |
+| B7  | `GET /admin/reports` alanları                                                                                                               | FR-RPT-01, 02                                        | 8                        |
+| B8  | Bildirim okundu, hepsini okundu, okunmamış sayısı                                                                                           | FR-NTF-01…04                                         | 8                        |
+| B9  | Sabit sayfa formatı                                                                                                                         | NFR-API-04                                           | 5 (ilk liste endpoint'i) |
+| B10 | Validasyon hatasında alan bazlı liste                                                                                                       | NFR-API-05 · FR-AUTH-04                              | 4                        |
+| B11 | Portföyde hesaplanmış alanlar                                                                                                               | FR-PRT-03, 04, 05                                    | 6                        |
+| B12 | `GET /instruments/{id}/prices?limit=`                                                                                                       | FR-MKT-05 · FR-SIM-06                                | 5                        |
+| B13 | `GET /admin/simulator`                                                                                                                      | FR-SIM-10                                            | 5                        |
+| B14 | Kayma sırası mobil API'lerini kesmesin                                                                                                      | Süreç: yukarıdaki "Takvim sıkı" notu                 | —                        |
+| B15 | Web `docs/prompts/` ve AGENTS.md kuralı                                                                                                     | Süreç: K9, `docs/prompts/README.md`                  | ✅ Faz 2                  |
+| B16 | Faz 3 ve 4 prompt'ları mobil 04 ve 06'yı referans verir                                                                                     | Süreç: `docs/prompts/README.md` "Mobil ile bağlantı" | 3, 4                     |
+| B17 | Portföy listesinde `leagueStatus` ve `leftAt` (emir verilebilir mi); ayrılan üyenin ligi ve portföyü listede kalır (G1'de mobilden, 21 Ara) | FR-PRT-02 · FR-LGE-10, 23, 25                        | 6, 7                     |
+| B18 | Güvenlik taslağı (§15) düzeltmesi: adreste rol kuralı yok, yetki koduna bakılır; sadece register ve login açık; pasifleştirilen kullanıcının 401'inde "hesabınız pasif" mesajı (mobil 06'dan, 21 Ara) | NFR-SEC-03, 08 · FR-AUTH-11, 15 | 4 |
 
 ---
 
@@ -196,7 +197,7 @@ Kod yazmadan önce. AI ajanı ve testler bu dosyadan beslenir.
 ## Faz 4 – Auth, roller, yetkiler #birlikte 🔗
 
 - [ ] `JwtService`, `JwtAuthenticationFilter` (header yoksa isteği olduğu gibi geçirir)
-- [ ] `SecurityConfig`: tek JWT zinciri (`/api/**` korumalı, React'in statik dosyaları açık), `@EnableMethodSecurity`
+- [ ] `SecurityConfig`: tek JWT zinciri (`/api/**` korumalı, React'in statik dosyaları açık), `@EnableMethodSecurity`. Açık olan sadece `register` ve `login`; adreste rol kuralı yok, her endpoint yetki koduna bakar (B18)
 - [ ] `User.getAuthorities()` hem rolü hem yetki kodlarını döndürür
 - [ ] `IAuthController` / `IAuthService`: kayıt, giriş, çıkış
 - [ ] 401 ve 403 cevapları JSON ve sabit formatta (mobil bunları okuyacak)
