@@ -224,7 +224,7 @@ Kullanıcının kişisel portföyü ve her lig için ayrı portföyü. Portföy 
 | No | Gereksinim | Yetki | Kabul kriteri | İlgili |
 |---|---|---|---|---|
 | FR-PRT-01 | Her kullanıcının bir kişisel portföyü vardır | — (kayıt) | Kayıtta (FR-AUTH-01, FR-USR-03) `leagueId`'si boş bir portföy 100.000 nakitle açılır (S12). Kullanıcının ikinci bir kişisel portföyü olmaz | — |
-| FR-PRT-02 | Kullanıcı portföylerini listeler | `PORTFOLIO_READ` | 200. Kişisel portföy ve üye olduğu her ligin portföyü; her birinde `id`, `leagueId`, lig adı (kişiselde boş), `cashBalance`, `totalValue`. `leagueId` verilirse sadece o ligin portföyü döner | — |
+| FR-PRT-02 | Kullanıcı portföylerini listeler | `PORTFOLIO_READ` | 200. Kişisel portföy ve üye olduğu her ligin portföyü; her birinde `id`, `leagueId`, lig adı, `leagueStatus` (FR-LGE-25), `leftAt` (kullanıcı ligden ayrıldıysa ayrılma zamanı, yoksa boş), `cashBalance`, `totalValue`; kişisel portföyde lig alanları boştur. `leagueId` verilirse sadece o ligin portföyü döner. Süren ligden ayrılan üyenin portföyü listede kalır, `leftAt` dolu olarak (FR-LGE-23). Bu iki alanla istemci emir verilebilirliğini gösterir: kişisel portföy, ya da `leagueStatus` = `ACTIVE` ve `leftAt` boş | B11, B17 |
 | FR-PRT-03 | Kullanıcı bir portföyün detayını görür | `PORTFOLIO_READ` + sahiplik | 200. Portföyde `cashBalance` (bloke dahil nakit), `reservedCash`, `availableCash`, `holdingsValue`, `totalValue`, `startingBalance`, `profitLoss`. Her pozisyonda varlık, `quantity`, `reservedQuantity`, `availableQuantity`, `avgCost`, `currentPrice`, `marketValue`, `profitLoss`, `profitLossPercent` | B11 |
 | FR-PRT-04 | Portföy değerleri güncel fiyatla hesaplanır | `PORTFOLIO_READ` + sahiplik | `marketValue` = adet × güncel fiyat; pozisyon `profitLoss` = (güncel fiyat − ortalama maliyet) × adet; `profitLossPercent` = (güncel − ortalama) / ortalama × 100, 2 hane; `holdingsValue` = Σ `marketValue`; `totalValue` = `cashBalance` + `holdingsValue` (bloke nakit dahil); portföy `profitLoss` = `totalValue` − `startingBalance`. Örnek: başlangıç 10.000, nakit 8.998, 10 adet ortalama 100, güncel fiyat 110 → `marketValue` 1.100, pozisyon K/Z +100 (+%10,00), `totalValue` 10.098, portföy K/Z +98 | INV-03, B11 |
 | FR-PRT-05 | Bloke tutarlar portföyde ayrıca gösterilir | `PORTFOLIO_READ` + sahiplik | `availableCash` = `cashBalance` − `reservedCash`, `availableQuantity` = `quantity` − `reservedQuantity`. Örnek: nakit 1.000, 501 bloke (FR-TRD-25) → `availableCash` 499, `totalValue` yine 1.000 + `holdingsValue` | INV-01, INV-02, INV-03 |
@@ -251,7 +251,7 @@ Arkadaşlar arası yatırım ligi: bir Yatırımcı ligi kurar, diğerleri davet
 | FR-LGE-07 | OWNER lig başlamadan ayarları düzenler | `LEAGUE_CREATE` + OWNER | `PENDING` ligde ad, başlangıç ve bitiş zamanı, izinli piyasalar 200 ile değişir; FR-LGE-02 kuralları geçerlidir. `startingBalance` oluşturulduktan sonra değişmez (öneri): istekte farklıysa 422. Böylece herkes aynı bakiyeyle başlar | INV-04 |
 | FR-LGE-08 | OWNER olmayan üye ligi düzenleyemez, lig başladıktan sonra kimse düzenleyemez | `LEAGUE_CREATE` + OWNER | OWNER olmayan kullanıcının düzenleme isteği 403. Lig `ACTIVE` veya `FINISHED` iken OWNER'ın isteği de 422 | — |
 | FR-LGE-09 | OWNER lig başlamadan üye çıkarır | `LEAGUE_CREATE` + OWNER | `PENDING` ligde 200; üyelik ve o üyenin bu ligdeki portföyü silinir. OWNER kendini çıkaramaz (422). OWNER olmayan 403. Lig başladıktan sonra 422 | — |
-| FR-LGE-10 | Kullanıcı liglerini veya bütün ligleri listeler | `LEAGUE_READ` | 200, sayfalı. `scope=mine` (varsayılan) üyesi olduğu ligleri, `scope=all` bütün ligleri döner. Her ligde `id`, `name`, `status`, `startAt`, `endAt`, `startingBalance`, üye sayısı. İzleyici üye olamadığı için `scope=mine` boş liste döner | B5, B9 |
+| FR-LGE-10 | Kullanıcı liglerini veya bütün ligleri listeler | `LEAGUE_READ` | 200, sayfalı. `scope=mine` (varsayılan) üyesi olduğu ligleri, `scope=all` bütün ligleri döner. Her ligde `id`, `name`, `status` (FR-LGE-25), `startAt`, `endAt`, `startingBalance`, üye sayısı; `scope=mine`'da ayrıca kullanıcının `leftAt`'ı. Süren ligden ayrılan kullanıcının ligi `scope=mine`'da kalır, `leftAt` dolu olarak (öneri); başlamamış ligden ayrılanınki kalmaz (üyelik silindi, FR-LGE-22). İzleyici üye olamadığı için `scope=mine` boş liste döner | B5, B9, B17 |
 | FR-LGE-11 | Kullanıcı bir ligin detayını görür | `LEAGUE_READ` | 200: ad, durum, tarihler, başlangıç bakiyesi, izinli piyasalar, OWNER, üyeler. `inviteCode` sadece lig üyelerine görünür, üye olmayana alan boş döner (öneri). Lig yoksa 404 | — |
 | FR-LGE-12 | Sıralama toplam varlığa göre büyükten küçüğe dizilir, eşitlikte önce katılan öndedir | `LEAGUE_READ` | 200. Her satırda `rank`, `userId`, `displayName`, `totalValue`, `profitLoss`, `joinedAt`. `totalValue` = nakit (bloke dahil) + Σ adet × güncel fiyat (FR-PRT-04). Sıra numaraları 1'den başlar ve tekrarlanmaz. Örnek: A 105.000 (katılım 10:00), B 105.000 (katılım 09:00), C 98.000 → 1. B, 2. A, 3. C | INV-03, INV-05 |
 | FR-LGE-13 | Sıralama güncel fiyatla hesaplanır | `LEAGUE_READ` | Fiyat değişince bir sonraki istekte sıralama değişir. Örnek: A'nın 100 adet X'i var, B'nin nakdi var ve ikisinin toplamı eşit; X'in fiyatı 1 artınca A, B'nin önüne geçer | INV-05 |
@@ -264,8 +264,9 @@ Arkadaşlar arası yatırım ligi: bir Yatırımcı ligi kurar, diğerleri davet
 | FR-LGE-20 | Lig kurma ve katılma yetkisi olmayan kullanıcı bu işlemleri yapamaz | — | İzleyici, Admin ve Piyasa Yöneticisi token'larıyla lig kurma ve katılma 403 | INV-08 |
 | FR-LGE-21 | OWNER başlamamış ligi siler | `LEAGUE_CREATE` + OWNER | `PENDING` ligde 200; lig, üyelikler ve o ligin portföyleri silinir, sonra detay 404. `ACTIVE` veya `FINISHED` lig silinemez (422). OWNER olmayan 403 | — |
 | FR-LGE-22 | Üye başlamamış ligden ayrılır | `LEAGUE_JOIN` + üyelik | `PENDING` ligde 200; üyelik ve o üyenin bu ligdeki portföyü silinir, üye sayısı 1 azalır | — |
-| FR-LGE-23 | Üye süren ligden ayrılır (öneri) | `LEAGUE_JOIN` + üyelik | `ACTIVE` ligde 200. Üye sıralamadan çıkar, o ligdeki bekleyen emirleri iptal edilir (blokaj çözülür). Portföyü ve işlem geçmişi silinmez, kullanıcı okuyabilir ama yeni emir veremez (422). Tekrar katılamaz (FR-LGE-05) | INV-05 |
+| FR-LGE-23 | Üye süren ligden ayrılır (öneri) | `LEAGUE_JOIN` + üyelik | `ACTIVE` ligde 200. Üye sıralamadan çıkar, o ligdeki bekleyen emirleri iptal edilir (blokaj çözülür). Portföyü ve işlem geçmişi silinmez, kullanıcı okuyabilir ama yeni emir veremez (422). Tekrar katılamaz (FR-LGE-05). Lig ve portföy, `leftAt` dolu olarak kullanıcının listelerinde kalır (FR-PRT-02, FR-LGE-10) | INV-05, B17 |
 | FR-LGE-24 | OWNER ve biten ligin üyesi ayrılamaz (öneri) | `LEAGUE_JOIN` + üyelik | OWNER'ın ayrılma isteği 422 (ligi silmesi gerekir, FR-LGE-21). `FINISHED` ligden ayrılma 422. Üye olmayan kullanıcının isteği 404 | — |
+| FR-LGE-25 | API'de gösterilen lig durumu saate göre hesaplanır (öneri) | — | Bütün cevaplarda (`status`, `leagueStatus`) durum o anki saate (Clock) göre verilir: `startAt` gelmediyse `PENDING`, `endAt` geçtiyse bitiş görevi henüz çalışmamış olsa da `FINISHED`. Böylece istemcinin gösterdiği durum FR-LGE-18 ile çelişmez. Örnek: `endAt` 18:00, görev 18:01'de çalışacak → 18:00:30'da liste `FINISHED` gösterir ve emir 422 | INV-06, B17 |
 
 ## İzleme listesi (WCH)
 
@@ -490,7 +491,7 @@ Denetimlerde kullanılan alanlar: portföy `cashBalance`, `reservedCash`, `avail
 3. Lig bittikten sonra o ligin portföylerinde `PENDING` emir kalmaz, hepsi `CANCELLED` olur (FR-TRD-24)
 4. Piyasa kapalıyken verilen emir `PENDING` olur, `FILLED` olmaz; piyasa açılıp bekleyen emirler işletilince (NFR-TST-03) `FILLED` veya `REJECTED` olur
 
-**Koruyan gereksinimler:** FR-SIM-01 · FR-TRD-10, 13, 20, 21, 24 · FR-LGE-18
+**Koruyan gereksinimler:** FR-SIM-01 · FR-TRD-10, 13, 20, 21, 24 · FR-LGE-18, 25
 
 **Testler:** Kapalı piyasa ve kuyruk Faz 6'da, biten lig Faz 7'de (unit ve integration). AI ajanı: saati değiştirip (NFR-TST-02) kapalı piyasaya emir, ligi bitirip (FR-LGE-19) emir verme.
 
@@ -531,7 +532,7 @@ Her invariant'ı koruyan gereksinimler. Bu tablo FR tablolarının "İlgili" sü
 | INV-03 | FR-TRD-02, 04, 05 · FR-PRT-04, 05 · FR-LGE-12 | 6, 7 |
 | INV-04 | FR-TRD-14 · FR-LGE-01, 03, 05, 07, 14 | 7 |
 | INV-05 | FR-LGE-12, 13, 14, 16, 23 | 7 |
-| INV-06 | FR-SIM-01 · FR-TRD-10, 13, 20, 21, 24 · FR-LGE-18 | 6, 7 |
+| INV-06 | FR-SIM-01 · FR-TRD-10, 13, 20, 21, 24 · FR-LGE-18, 25 | 6, 7 |
 | INV-07 | FR-TRD-16, 18, 22 · FR-PRT-06, 07 · FR-WCH-07 · FR-ALR-08 · FR-NTF-02 | 6, 8 |
 | INV-08 | FR-USR-04, 08 · FR-ROLE-04, 06 · FR-MKT-13 · FR-SIM-11 · FR-TRD-17 · FR-PRT-08 · FR-LGE-20 · FR-WCH-08 · FR-ALR-09 · FR-ANN-05 · FR-RPT-04 · NFR-SEC-05 | 4–8 |
 

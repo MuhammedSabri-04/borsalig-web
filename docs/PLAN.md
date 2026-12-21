@@ -93,7 +93,7 @@ Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'
 Flutter uygulaması (`borsalig-mobile`) bu backend'in `/api/v1` API'sine canlı HTTPS adresinden JWT ile istek atar. Mobil tarafı bozmamak için kurallar [[AGENTS]] içinde ("Mobil istemci" bölümü).
 
 Geçiş noktaları (mobile sadece buralarda geçilir):
-- **G1 – Faz 2 sonu:** Gereksinimler hazır. Mobil repoda PDD temel dokümanları (01–06) yazılır. PDD "önce doküman, sonra kod" istediği için bu dokümanların backend modüllerinden önce commit'lenmesi iyi olur.
+- **G1 – Faz 2 sonu:** Gereksinimler hazır. Mobil repoda PDD temel dokümanları yazılır. PDD "önce doküman, sonra kod" istediği için bu dokümanların backend modüllerinden önce commit'lenmesi iyi olur. **21 Ara kararı (takvim 2 gün geride):** G1'de 01, 02, 03, 04, 06 ve 08'in iskeleti yazılır; 04 ve 06 web Faz 3 ve 4'ün referansı olduğu için önce gelir. 05 (UI/UX) ve 07 (API) G2'nin başına kalır, mobil kod G2'de başladığı için kural bozulmaz.
 - **G2 – Faz 11 sonu:** API Faz 8'de tamamlanır, ama bağlamın bir kez değişmesi için önce web tarafı (React, E2E, AI ajanı) bitirilir. Sonra mobil ekranlar ve servisler yazılır. Web'in kod dondurması mobil repoyu etkilemez, mobil çalışma demo gününe kadar sürebilir.
 
 Mobilin bu projeden beklediği: canlı HTTPS adres, Swagger dokümanı, değişmeyen cevap/hata formatı, her rolden demo kullanıcısı, aynı gereksinim numaraları.
@@ -102,24 +102,25 @@ Mobilin bu projeden beklediği: canlı HTTPS adres, Swagger dokümanı, değişm
 
 Mobil repodaki `docs/PLAN.md` "Backend istekleri" tablosundan alındı (G1, 21 Ara). Her istek bir gereksinim numarasına bağlandı, iş ilgili fazda yapılır. Hepsi en geç Faz 8'de bitmeli (web `main` 2 Ocak'ta donuyor).
 
-| # | İstek (kısa) | Karşılayan gereksinim | Faz |
-|---|---|---|---|
-| B1 | Login cevabı: `token`, `expiresAt`, `user{…, permissions[]}`, 24 saat | FR-AUTH-01, 05 | 4 |
-| B2 | `GET/PUT /users/me`, `PUT /users/me/password` | FR-AUTH-12, 13, 14 | 4 |
-| B3 | Yetkiler her istekte veritabanından, değişiklik hemen etkili | FR-AUTH-11, 12 · FR-USR-04 · FR-ROLE-04 | 4 |
-| B4 | Kayıtta rol her zaman Yatırımcı | FR-AUTH-02 | 4 |
-| B5 | `GET /leagues?scope=all\|mine` | FR-LGE-10 | 7 |
-| B6 | Duyuru `POST/PUT/DELETE`, `ANNOUNCEMENT_*` yetkileri | FR-ANN-02, 03, 04 | 8 |
-| B7 | `GET /admin/reports` alanları | FR-RPT-01, 02 | 8 |
-| B8 | Bildirim okundu, hepsini okundu, okunmamış sayısı | FR-NTF-01…04 | 8 |
-| B9 | Sabit sayfa formatı | NFR-API-04 | 5 (ilk liste endpoint'i) |
-| B10 | Validasyon hatasında alan bazlı liste | NFR-API-05 · FR-AUTH-04 | 4 |
-| B11 | Portföyde hesaplanmış alanlar | FR-PRT-03, 04, 05 | 6 |
-| B12 | `GET /instruments/{id}/prices?limit=` | FR-MKT-05 · FR-SIM-06 | 5 |
-| B13 | `GET /admin/simulator` | FR-SIM-10 | 5 |
-| B14 | Kayma sırası mobil API'lerini kesmesin | Süreç: yukarıdaki "Takvim sıkı" notu | — |
-| B15 | Web `docs/prompts/` ve AGENTS.md kuralı | Süreç: K9, `docs/prompts/README.md` | ✅ Faz 2 |
-| B16 | Faz 3 ve 4 prompt'ları mobil 04 ve 06'yı referans verir | Süreç: `docs/prompts/README.md` "Mobil ile bağlantı" | 3, 4 |
+| #   | İstek (kısa)                                                          | Karşılayan gereksinim                                | Faz                      |
+| --- | --------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------ |
+| B1  | Login cevabı: `token`, `expiresAt`, `user{…, permissions[]}`, 24 saat | FR-AUTH-01, 05                                       | 4                        |
+| B2  | `GET/PUT /users/me`, `PUT /users/me/password`                         | FR-AUTH-12, 13, 14                                   | 4                        |
+| B3  | Yetkiler her istekte veritabanından, değişiklik hemen etkili          | FR-AUTH-11, 12 · FR-USR-04 · FR-ROLE-04              | 4                        |
+| B4  | Kayıtta rol her zaman Yatırımcı                                       | FR-AUTH-02                                           | 4                        |
+| B5  | `GET /leagues?scope=all\|mine`                                        | FR-LGE-10                                            | 7                        |
+| B6  | Duyuru `POST/PUT/DELETE`, `ANNOUNCEMENT_*` yetkileri                  | FR-ANN-02, 03, 04                                    | 8                        |
+| B7  | `GET /admin/reports` alanları                                         | FR-RPT-01, 02                                        | 8                        |
+| B8  | Bildirim okundu, hepsini okundu, okunmamış sayısı                     | FR-NTF-01…04                                         | 8                        |
+| B9  | Sabit sayfa formatı                                                   | NFR-API-04                                           | 5 (ilk liste endpoint'i) |
+| B10 | Validasyon hatasında alan bazlı liste                                 | NFR-API-05 · FR-AUTH-04                              | 4                        |
+| B11 | Portföyde hesaplanmış alanlar                                         | FR-PRT-03, 04, 05                                    | 6                        |
+| B12 | `GET /instruments/{id}/prices?limit=`                                 | FR-MKT-05 · FR-SIM-06                                | 5                        |
+| B13 | `GET /admin/simulator`                                                | FR-SIM-10                                            | 5                        |
+| B14 | Kayma sırası mobil API'lerini kesmesin                                | Süreç: yukarıdaki "Takvim sıkı" notu                 | —                        |
+| B15 | Web `docs/prompts/` ve AGENTS.md kuralı                               | Süreç: K9, `docs/prompts/README.md`                  | ✅ Faz 2                  |
+| B16 | Faz 3 ve 4 prompt'ları mobil 04 ve 06'yı referans verir               | Süreç: `docs/prompts/README.md` "Mobil ile bağlantı" | 3, 4                     |
+| B17 | Portföy listesinde `leagueStatus` ve `leftAt` (emir verilebilir mi); ayrılan üyenin ligi ve portföyü listede kalır (G1'de mobilden, 21 Ara) | FR-PRT-02 · FR-LGE-10, 23, 25 | 6, 7 |
 
 ---
 
