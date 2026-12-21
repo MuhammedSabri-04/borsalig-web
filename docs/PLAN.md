@@ -17,10 +17,10 @@ tags: [borsalig, ydg, plan]
 **Önce çalışan uygulama, sonra test:** Proje sadece testten ibaret değil. Uygulama kendi başına eksiksiz ve kullanılabilir olmalı. Flutter uygulaması da bütün özellikleri buradan alacak. Her modül aynı sırayla yazılır:
 
 ```
-entity → repository → DTO → IXService + XServiceImpl (iş kuralları) → IXController + XControllerImpl → unit + integration testleri
+prompt dokümanı (docs/prompts/) → entity → repository → DTO → IXService + XServiceImpl (iş kuralları) → IXController + XControllerImpl → unit + integration testleri → kullanım kaydı
 ```
 
-Testler o modülün kodu çalışır hâle geldikten sonra, aynı fazın içinde yazılır.
+Testler o modülün kodu çalışır hâle geldikten sonra, aynı fazın içinde yazılır. Prompt dokümanı koddan önce yazılır ve commit'lenir (K9).
 
 ---
 
@@ -59,6 +59,7 @@ Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'
 | K6  | DTO adlandırması (`DtoOrder` / `DtoOrderIU` gibi mi?) | ⏳                      | İlk modülde netleşir                                                                                                                                                               |
 | K7  | Demo tarihleri                                        | ✅ Ocak'ın ilk haftası  | Web `main` dalı 2 Ocak akşamı donar (aşağıdaki takvim)                                                                                                                             |
 | K8  | Docker imajında jar                                   | ✅ Hazır jar kopyalanır | Jar pipeline'ın Build aşamasında bir kez üretilir, Dockerfile onu kopyalar. Test edilen jar = canlıdaki jar. `BorsaLig.md`'deki çok aşamalı taslak geçersiz.                       |
+| K9  | Backend prompt dokümanları (PDD)                      | ✅ Hocanın örneği + ekler | `docs/prompts/`, kurallar `README.md`'de. Hocanın şablonu (`P-x.y`, `AC-x.y`) + gereksinim numaraları, referans dokümanlar, doğrulama, kullanım kaydı. Koddan prompt'a `// P-x.y` atfı. `BorsaLig.md` §19'daki prompt şablonunun yerine geçer (mobil M14'teki "aynı şablon" mobil tarafa G1'de bildirilecek). 🔗 |
 
 ---
 
@@ -140,6 +141,9 @@ Riskli altyapı başa alınır. Testler henüz az, ama 6 aşama baştan uca çal
 
 Kod yazmadan önce. AI ajanı ve testler bu dosyadan beslenir.
 
+- [x] `docs/prompts/` açıldı, kurallar ve şablon `README.md`'de (K9, mobil B15)
+- [ ] `docs/prompts/03-gereksinimler.md`: `requirements.md`'yi yazdıran prompt, kullanım kaydıyla (prompt yazıldı 21 Ara, kullanım kaydı bekliyor)
+- [ ] `docs/prompts/01-iskelet.md`, `02-pipeline-ve-deploy.md`: Faz 0–1 için geriye dönük kayıt, başında "sonradan yazıldı" notu
 - [ ] `docs/requirements.md` #birlikte: numaralı gereksinimler (`FR-AUTH-01`, `FR-TRD-01` …), mobil `02-functional-requirements.md` ile aynı numaralar
 - [ ] Aynı dosyada 8 invariant: `INV-01` … `INV-08` ([[BorsaLig]] §12)
 - [ ] Veri modelinin (20 tablo) son kontrolü, K5 kararı

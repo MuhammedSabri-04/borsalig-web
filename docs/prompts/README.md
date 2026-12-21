@@ -1,0 +1,158 @@
+---
+tags: [borsalig, ydg, pdd, prompts]
+---
+
+# Prompt dokümanları (PDD) – borsalig-web
+
+Backend'i, web arayüzünü, testleri ve AI test ajanını yapay zekâya yazdırırken kullanılan prompt'lar bu klasörde durur. Yapı hocanın mobil örneğinden alındı (`C:\Projects\MobilGelistirme\flutter_pdd\flutter_pdd\prompts`): aynı başlıklar, aynı `P-x.y` / `AC-x.y` numaraları, koddan prompt'a atıf. Backend için gereken ekler: gereksinim numaraları, referans dokümanlar, API ve yetki ayrıntıları, doğrulama komutları ve kullanım kaydı.
+
+**Kaynak sırası:** `docs/requirements.md` (ne yapılacak) → bu klasördeki prompt (nasıl yaptırılacak) → kod → test. Kod değişecekse önce ilgili prompt güncellenir, sonra kod. Prompt ile kodun gerçek durumu tutarlı kalır.
+
+## Yöntem
+
+1. **Gereksinim:** Modülün `FR-...` ve `INV-...` numaraları `docs/requirements.md`'de hazırdır.
+2. **Prompt dosyasını yaz:** Kod yazılmadan önce. Kullanıcı inceler ve onaylar. Doküman commit'i kod commit'inden önce gider, Git geçmişi bunun kanıtıdır.
+3. **Üret:** `P-x.y` prompt'ları sırayla yapay zekâya verilir. Her prompt tek bir sorumluluğa odaklanır (entity, repository, DTO, servis, controller, test).
+4. **Doğrula:** "Doğrulama" bölümündeki komutlar çalıştırılır, kabul kriterleri tek tek kontrol edilir.
+5. **Kaydet:** "Kullanım kaydı"na satır eklenir: hangi prompt, ne zaman, hangi model, ne çıktı, elle ne düzeltildi, hangi commit.
+6. **İzlenebilirlik:** Aşağıdaki tablo, Java sınıflarının başındaki `// P-x.y` yorumu ve test adlarındaki `FR-...` numarası birlikte "gereksinim → prompt → kod → test" zincirini kurar.
+
+## Dosya adı ve numaralar
+
+- Dosya: `NN-modul-adi.md`. `NN` yapım sırasıdır (aşağıdaki tablo).
+- Prompt: `P-7.2` (07 numaralı dosyanın 2. prompt'u). Kabul kriteri: `AC-7.2`.
+- Commit'lenmiş bir dosyanın adı ve içindeki `P` / `AC` numaraları **değişmez**. Mobil repo bunlara atıf yapar. Sonradan eklenen prompt sona eklenir (`P-7.5`), mantıken arada olsa bile. Kalkan prompt silinmez, başına "İptal:" yazılır.
+- Numaralarda düz tire (`-`) kullanılır. Hocanın örneğindeki bölünmez tire (`‑`) `grep` ile aranamaz.
+
+## Şablon
+
+| Başlık | İçerik | Hocanın örneğinde |
+|---|---|---|
+| **Amaç** | Kümenin tek cümlelik hedefi | var |
+| **Bağlam** | Önceki prompt kümelerinden ve mevcut koddan gelen bağımlılıklar | var |
+| **Gereksinimler** | Bu kümenin karşıladığı `FR-...` ve `INV-...` numaraları | eklendi |
+| **Referans dokümanlar** | Prompt'la birlikte yapay zekâya verilen dosyalar ve bölümler | eklendi |
+| **Promptlar** | `P-x.y`, kopyala-yapıştır hazır `text` blokları | var |
+| **Kabul kriterleri** | `AC-x.y`, ölçülebilir maddeler, her biri ilgili `FR` / `INV` ile | var, FR bağlantısı eklendi |
+| **Kapsam dışı** | Bilerek yapılmayanlar | var |
+| **Çıktılar** | Üretilen veya değişen dosyalar ve test sınıfları | var |
+| **Doğrulama** | Çalıştırılan komutlar ve sonucu | örnekte ayrı dosyada (11) |
+| **Kullanım kaydı** | Prompt'ların ne zaman, hangi modelle kullanıldığı ve sonucu | eklendi |
+
+Boş şablon:
+
+````markdown
+# NN – Modül adı
+
+**Amaç:** <tek cümle>
+
+**Bağlam:** <önceki kümeler: P-4.x entity'leri, P-5.x güvenlik …>
+
+**Gereksinimler:** FR-XXX-01 … FR-XXX-08 · INV-01, INV-02
+
+**Referans dokümanlar:** `AGENTS.md`, `docs/requirements.md` (<bölüm>), `BorsaLig.md` §<n>, <mobil 04/06 gerekiyorsa>
+
+## Promptlar
+
+### P-N.1 – <tek sorumluluk>
+```text
+<yapay zekâya aynen verilecek metin>
+```
+
+## Kabul kriterleri
+- **AC-N.1** (FR-XXX-01) <ölçülebilir sonuç: HTTP kodu, veritabanındaki durum, hesaplanan değer>
+
+## Kapsam dışı
+- <…>
+
+## Çıktılar
+<dosyalar ve test sınıfları>
+
+## Doğrulama
+| Komut | Sonuç |
+|---|---|
+| `./mvnw test "-DexcludedGroups=integration,e2e"` | |
+
+## Kullanım kaydı
+| Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
+|---|---|---|---|---|---|
+````
+
+## Prompt yazma kuralları
+
+Backend prompt'u örnekteki ekran prompt'larından daha fazla bilgi taşır. Bir `P-x.y` şunları açıkça söyler (ilgisiz olanlar atlanır):
+
+- **Nereye:** paket ve sınıf adı; controller ve service için `I` ön ekli arayüz + `impl/` sınıfı.
+- **Sözleşme:** endpoint, HTTP metodu, istek ve cevap DTO'larının alanları, yetki kodu (`@PreAuthorize("hasAuthority('ORDER_CREATE')")`), sahiplik kontrolü.
+- **İş kuralları:** gereksinim numarasıyla. Kural kırılınca hangi `MessageType` ve HTTP kodu döner.
+- **Teknik şartlar:** transaction sınırı, `@Version`, `Clock`, `BigDecimal` yuvarlama, profil (`@Profile`).
+- **Test:** hangi `FR` / `INV`, hangi tür (unit / integration / e2e), elle hesaplanmış beklenen değerler.
+- **Sınır:** "Yalnızca şu dosyaları üret veya değiştir." Mevcut davranışı bozmaz.
+- **Mobil etkisi 🔗:** `/api/v1` cevabına alan ekleniyorsa yazılır. Mevcut alan değişmez.
+
+Kabul kriterleri ölçülebilir olur. "Doğru çalışır" yazılmaz, "422 döner ve nakit değişmez" yazılır. Teknik kriterler (komut yeşil, Swagger'da görünür) `FR` numarası olmadan da yazılabilir.
+
+Bir görevin ana prompt'u tam metin olarak yazılır. Sonradan verilen küçük düzeltme istekleri kullanım kaydında tek satırla geçer (mobil M15 ile aynı).
+
+## Genel sistem bağlamı
+
+Her prompt'un başına eklenir. Kısa bir özettir, çelişirse `AGENTS.md` geçerlidir.
+
+```text
+Sen deneyimli bir Java / Spring Boot geliştiricisisin. Proje: "BorsaLig" (sanal bakiyeyle hisse alım-satımı ve yatırım ligleri), repo: borsalig-web.
+- Java 21, Spring Boot 4.2, Spring Security 7.2, PostgreSQL 16, Maven wrapper. Boot 4.2'de değişen API'ler için AGENTS.md "Bilinen tuzaklar" bölümüne uy; emin olmadığın import'u tahmin etme.
+- Paketler com.muhammedsabri altında: config, jwt, controller, service, repository, model, dto, exception, handler, scheduled.
+- Her controller ve service için I ön ekli arayüz ve impl/ altında implementasyon. Spring anotasyonları impl sınıfında. Bağımlılıklar arayüz tipinden, constructor ile alınır.
+- Controller cevabı RootEntity<T> ile sarar ve RestBaseController'ı extend eder. İş kuralı hatası: throw new BaseException(new ErrorMessage(MessageType.X, detay)).
+- Para ve fiyat BigDecimal, zaman LocalDateTime.now(clock).
+- /api/v1 altındaki mevcut endpoint'ler ve JSON alanları değiştirilmez veya silinmez (Flutter istemcisi kullanıyor), sadece yeni alan veya endpoint eklenir.
+- Testler: unit etiketsiz ve Mockito ile; integration @Tag("integration") + Testcontainers PostgreSQL; e2e @Tag("e2e"). Test adı veya @DisplayName gereksinim numarasını içerir. Beklenen değerler gereksinimden ve elle hesaptan gelir, kodun bugünkü çıktısından kopyalanmaz.
+- Şifre, JWT secret ve API anahtarı koda veya yml'e yazılmaz, ortam değişkeninden okunur.
+- Kod İngilizce; hata mesajları, arayüz metinleri ve dokümanlar Türkçe.
+- Yalnızca istenen dosyaları üret, mevcut davranışı bozma. Ürettiğin her sınıfın ilk satırına hangi prompt'tan geldiğini yaz: // P-x.y – kısa açıklama
+```
+
+## Koda ve teste atıf
+
+- **Java sınıfı:** ilk satır `// P-7.3 – Emir servisi`. Sınıf birden çok prompt'tan geliyorsa hepsi yazılır (`// P-7.3 – Emir servisi, P-7.6 – iptal`). Gerekirse metodun üstüne de yazılır.
+- **React bileşeni:** aynı şekilde ilk satırda `// P-11.x`.
+- **Test:** adında `FR-...` numarası olur (`AGENTS.md` kuralı). `AC` numarası test adına yazılmaz, çünkü AI ajanının eksik test analizi ve mobilin izlenebilirlik tablosu `FR` numarasına bakar. `AC` ile `FR` arasındaki bağ prompt dosyasında durur.
+
+## Kalite kapısı
+
+Bir prompt kümesi şu koşullarda bitmiş sayılır:
+
+1. `./mvnw test "-DexcludedGroups=integration,e2e"` yeşil
+2. `./mvnw test "-Dgroups=integration"` yeşil (Docker açık)
+3. Push sonrası pipeline baştan sona yeşil
+4. Bütün `AC` maddeleri kontrol edildi, "Doğrulama" tablosu dolu
+5. Kullanım kaydı ve aşağıdaki izlenebilirlik tablosu güncel
+
+## Bu klasöre girmeyenler
+
+- AI test ajanının çalışırken LLM'e gönderdiği prompt'lar (senaryo üretme, log yorumlama) ajanın kendi kodunda durur ve `docs/ai-agent.md`'de anlatılır. Bu klasör geliştirme prompt'larını tutar. Ajanı yazdıran prompt'lar `13-ai-test-ajani.md`'dedir.
+
+## Mobil ile bağlantı 🔗
+
+- Mobil `08-traceability.md` ve mobil prompt dosyaları bu klasöre `borsalig-web: docs/prompts/07-emir-ve-portfoy.md (P-7.3)` biçiminde atıf yapar. Dosya adları ve numaralar bu yüzden sabittir.
+- `04-veri-modeli.md` ve `05-kimlik-dogrulama-ve-yetki.md` mobil `04-database-design.md` ile `06-authentication-authorization.md`'yi referans doküman olarak verir (mobil B16, M17).
+
+## Prompt kümeleri ve izlenebilirlik
+
+| # | Prompt kümesi | Faz | Gereksinimler | Üretilen dosyalar | Testler | Durum |
+|---|---|---|---|---|---|---|
+| 01 | İskelet düzeltmeleri | 0 | — | — | — | ⏳ geriye dönük yazılacak, başında "sonradan yazıldı" notu |
+| 02 | Pipeline ve deploy | 1 | — | — | — | ⏳ geriye dönük yazılacak, başında "sonradan yazıldı" notu |
+| [03](03-gereksinimler.md) | Gereksinimler | 2 | — (gereksinimleri üretir) | `docs/requirements.md`, `docs/PLAN.md` | — | ✏️ prompt yazıldı, henüz kullanılmadı |
+| 04 | Veri modeli | 3 | | | | ⏳ |
+| 05 | Kimlik doğrulama ve yetki | 4 | | | | ⏳ |
+| 06 | Piyasa, varlık ve fiyat simülatörü | 5 | | | | ⏳ |
+| 07 | Emir ve portföy | 6 | | | | ⏳ |
+| 08 | Ligler | 7 | | | | ⏳ |
+| 09 | İzleme listesi, alarm, bildirim | 8 | | | | ⏳ |
+| 10 | Duyuru, yönetim ve raporlar | 8 | | | | ⏳ |
+| 11 | React arayüzü | 9 | | | | ⏳ |
+| 12 | Selenium E2E testleri | 9 | | | | ⏳ |
+| 13 | AI test ajanı | 10 | | | | ⏳ |
+
+Liste büyürse yeni küme sona eklenir (`14-...`).

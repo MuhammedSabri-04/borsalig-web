@@ -8,8 +8,10 @@
 1. `docs/PLAN.md`'de "Şu an" satırına ve sıradaki işaretsiz göreve bak. Kullanıcı başka bir şey istemedikçe oradan devam et.
 2. Görev `#birlikte` ise kod yazmadan önce 3-5 maddelik bir plan sun ve onay al.
    - **Faz 10'a (AI ajanı) gelindiğinde:** Kod yazmadan önce `PLAN.md` Faz 10'daki "Konuşulacaklar" listesini kullanıcıya hatırlat ve tek tek konuş. Kararları `docs/ai-agent.md`'ye yaz.
-3. Görev bitince ilgili testleri çalıştır ve sonucu olduğu gibi söyle. `PLAN.md`'de kutuyu işaretle, faz bittiyse "Şu an" satırını güncelle.
-4. Commit ve push sadece kullanıcı isteyince yapılır. Commit mesajları Türkçe ve kısa olur (mevcut geçmiş gibi).
+3. **Prompt dokümanı (PDD):** Görev kod üretiyorsa önce `docs/prompts/README.md`'yi ve ilgili `NN-modul.md` dosyasını oku. Dosya yoksa ya da göreve ait prompt eksikse kodu yazmadan önce prompt'u şablona göre yaz ve kullanıcıya onaylat. Sonra kodu o prompt'a göre üret. İş sırasında prompt'tan sapman gerekirse önce prompt'u güncelle.
+4. Görev bitince ilgili testleri çalıştır ve sonucu olduğu gibi söyle. Prompt dosyasının "Doğrulama" ve "Kullanım kaydı" bölümlerini doldur (model: o oturumdaki model adı). `PLAN.md`'de kutuyu işaretle, faz bittiyse "Şu an" satırını güncelle.
+5. Commit ve push sadece kullanıcı isteyince yapılır. Commit mesajları Türkçe ve kısa olur (mevcut geçmiş gibi). PDD için prompt dokümanının kod commit'inden önce ayrı commit'lenmesini öner ("önce doküman, sonra kod").
+6. Her fazın sonunda o fazda çıkan "hoca sorarsa" sorularını `docs/hoca-sorulari.md`'ye ekle (kısa cevap + gerekirse "Detay"). Değişen veya yer tutucu olmaktan çıkan kısımların eski cevaplarını da güncelle. Kullanıcı sunuma bu dosyadan çalışıyor, bu yüzden sadece gerçekten yapılmış ve doğrulanmış şeyler yazılır.
 
 ### Docker ve pipeline adımları birlikte, açıklayarak yapılır
 Kullanıcı demoda hocanın sorularına cevap verebilmek için Docker ve CI/CD'yi öğrenerek ilerlemek istiyor. Docker ile ilgili her iş (Dockerfile, `docker-compose.yml`, imaj çekme, container oluşturma, Testcontainers, GitHub Actions workflow'u, deploy) `#birlikte` gibi yürür:

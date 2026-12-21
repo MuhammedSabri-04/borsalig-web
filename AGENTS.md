@@ -20,6 +20,7 @@ Herhangi bir aşama kırılırsa pipeline durur ve deploy yapılmaz. Projenin as
 | `BorsaLig.md` | Bütün kararlar: veri modeli, roller, API taslağı, iş kuralları, pipeline taslağı. Uzun bir dosya, sadece ilgili bölümü oku. |
 | `YDG.txt` | Hocanın ödev metni |
 | `docs/requirements.md` | Numaralı gereksinimler ve invariant'lar (Faz 2'de yazılacak) |
+| `docs/prompts/` | PDD prompt dokümanları. Kurallar, şablon ve izlenebilirlik tablosu `docs/prompts/README.md`'de |
 
 `BorsaLig.md`'deki bir kararı değiştirmen gerekiyorsa önce kullanıcıya sor. Sonradan verilen kararlar `PLAN.md`'deki "Kararlar" tablosundadır. İki dosya çelişirse `PLAN.md` geçerlidir (ör. web arayüzü React oldu).
 
@@ -134,6 +135,16 @@ cd frontend && npm run dev                       # React geliştirme, Vite proxy
 - Yetki kontrolü backend'de yapılır (`@PreAuthorize`, sahiplik kontrolü). Mobilin butonu gizlemesi yetmez.
 - Native mobil uygulama CORS'a takılmaz. Gerekmedikçe CORS açılmaz.
 - Gereksinim numaraları mobil `02-functional-requirements.md` ile aynıdır. Mobilin izlenebilirlik tablosu `borsalig-web: OrderServiceImpl#buy` gibi sınıf ve metot adlarına atıf yapar. Bu adlar değişirse kullanıcıya söyle.
+
+## PDD: prompt dokümanları 🔗
+
+Mobil ders PDD istiyor ve mobil repo backend prompt'larına bu repodan atıf yapıyor. Bu yüzden backend de prompt dokümanlarıyla yazılır. Format hocanın örneğine göre seçildi, kurallar `docs/prompts/README.md`'de.
+
+- Bir modülün kodundan önce `docs/prompts/NN-modul.md` yazılır ve kullanıcı onaylar. Kod o dosyadaki `P-x.y` prompt'larıyla üretilir.
+- Kod değişecekse önce ilgili prompt güncellenir. Prompt dokümanı kodun gerçek durumuyla tutarlı kalır.
+- Üretilen her Java sınıfının (ve React bileşeninin) ilk satırında `// P-x.y – kısa açıklama` yorumu bulunur.
+- İş bitince dosyadaki "Doğrulama" ve "Kullanım kaydı" bölümleri, ayrıca `README.md`'deki izlenebilirlik tablosu doldurulur.
+- Commit'lenmiş dosya adları ve `P` / `AC` numaraları değişmez. Yeni prompt sona eklenir.
 
 ## Kesin kurallar
 
