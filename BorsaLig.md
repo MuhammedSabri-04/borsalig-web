@@ -305,9 +305,11 @@ POST   /api/test/leagues/{id}/finish
 
 ### Emirler
 - Miktar en az 1 ve tam sayı. Başlangıçta sadece piyasa emri (MARKET).
-- Piyasa kapalıysa emir verilemez.
-- **Alım:** nakit ≥ adet × fiyat + komisyon
-- **Satım:** eldeki adet ≥ satılmak istenen adet
+- Piyasa kapalıyken verilen emir bekler (PENDING). Piyasa açılınca bekleyen emirler verilme sırasına göre o anki fiyattan gerçekleşir, kurallar o anda yeniden denetlenir. Bekleyen emir iptal edilebilir. (Karar 21 Ara, `docs/PLAN.md` K10.)
+- İş kuralı nedeniyle reddedilen emir `REJECTED` durumuyla ve ret nedeniyle saklanır, kullanıcı emir geçmişinde görür.
+- Bekleyen alım emri tutarı kadar nakdi, bekleyen satış emri adedi kadar pozisyonu bloke eder (bankalardaki gibi). Yeni emirler kullanılabilir nakit (nakit − bloke) ve kullanılabilir adetle (adet − bloke) denetlenir. Blokaj emir gerçekleşince, reddedilince veya iptal edilince çözülür. Lig bitince o ligin bekleyen emirleri iptal edilir.
+- **Alım:** kullanılabilir nakit ≥ adet × fiyat + komisyon
+- **Satım:** kullanılabilir adet ≥ satılmak istenen adet
 - Komisyon = işlem tutarı × piyasanın komisyon oranı
 - Ortalama maliyet: yeni ortalama = (eski adet × eski ortalama + yeni adet × fiyat) / toplam adet. Satışta değişmez. Adet 0 olursa pozisyon silinir.
 - Tüm adımlar tek transaction'da. Eşzamanlı emirlere karşı optimistic locking.
@@ -329,7 +331,7 @@ Fiyat koşulu sağlanınca alarm bir kez tetiklenir, bildirim oluşturur ve pasi
 3. Toplam varlık = nakit + hisselerin güncel değeri.
 4. Ligdeki herkes aynı bakiyeyle başlar.
 5. Lig sıralaması toplam varlığa göre doğru dizilir.
-6. Biten ligde ve kapalı piyasada işlem yapılamaz.
+6. Biten ligde işlem yapılamaz. Kapalı piyasada işlem gerçekleşmez: emir kuyrukta bekler, piyasa açılınca gerçekleşir (K10).
 7. Kullanıcı başkasının portföyünü göremez ve değiştiremez.
 8. Yetkisi olmayan rol (ör. İzleyici) emir veremez; backend 403 döner.
 

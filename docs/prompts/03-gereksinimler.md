@@ -32,6 +32,14 @@
 - **Mobil istekleri:** B1–B13 gereksinim olarak girer, "İlgili" sütununda B numarasıyla gösterilir. B14–B16 süreçle ilgili, `PLAN.md`'ye gider.
 - **K5:** Flyway. P-3.8 bunu `PLAN.md`'ye yazar.
 
+**P-3.1 sonrasında verilen kararlar** (21 Ara, açık sorular S1–S4):
+- **S1 → K10:** Kapalı piyasada verilen emir reddedilmez, `PENDING` olarak kuyruğa alınır. Piyasa açılınca verilme sırasına göre o anki fiyattan gerçekleşir, kurallar yeniden denetlenir. Bekleyen emir iptal edilebilir. INV-06'nın anlamı buna göre değişti (`BorsaLig.md` §12 güncellendi).
+- **S2:** Para 2 hane `HALF_UP`, fiyat 4 hane.
+- **S3:** Başlamamış ligde emir verilemez (FR-TRD-14) kesinleşti.
+- **S4:** İş kuralı nedeniyle reddedilen emir `REJECTED` durumu ve ret nedeniyle saklanır.
+- **S5:** Bekleyen emir nakdi veya adedi bloke eder. Kullanılabilir nakit = nakit − bloke nakit, kullanılabilir adet = adet − bloke adet. Toplam varlık bloke dahil nakitle hesaplanır.
+- **S6:** Lig bitince o ligin bekleyen emirleri iptal edilir (FR-TRD-24).
+
 ## Promptlar
 
 ### P-3.1 – Dosya iskeleti ve emir modülü (TRD)
@@ -140,8 +148,9 @@ SIM – fiyat simülatörü ve piyasa saatleri:
 PRT – portföy ve işlem geçmişi (PORTFOLIO_READ + sahiplik):
 - Kişisel portföy (leagueId yok) ve lig portföyü.
 - Cevapta hesaplanmış alanlar bulunur, mobil bu hesapları kendisi yapmaz (B11):
-  - nakit ve toplam değer
-  - her pozisyon için adet, ortalama maliyet, güncel fiyat, güncel değer, kâr/zarar ve yüzdesi
+  - nakit, bloke nakit, kullanılabilir nakit ve toplam değer (S5)
+  - her pozisyon için adet, bloke adet, kullanılabilir adet, ortalama maliyet, güncel fiyat, güncel değer, kâr/zarar ve yüzdesi
+  - toplam değerde bloke nakit de sayılır (kullanıcının parasıdır)
 - Toplam değer = nakit + Σ adet × güncel fiyat (INV-03). Bir sayısal örnek ver.
 - Başkasının portföyüne erişim 403 alır (INV-07).
 - İşlem geçmişi (trades).
@@ -252,7 +261,7 @@ Bitince özetle, sonra dur.
 
 ### P-3.7 – Invariant'lar
 ```text
-docs/requirements.md'de "Invariant'lar" bölümünü yaz. BorsaLig.md §12'deki 8 invariant aynı sırayla INV-01 … INV-08 olur, anlamları değişmez.
+docs/requirements.md'de "Invariant'lar" bölümünü yaz. BorsaLig.md §12'deki 8 invariant aynı sırayla INV-01 … INV-08 olur, anlamları değişmez. INV-06'nın K10'a göre güncellenmiş hâlini kullan: kapalı piyasada emir verilebilir ama işlem (trade) gerçekleşmez, emir kuyrukta bekler. INV-01 ve INV-02'nin denetimine blokajı da ekle: 0 ≤ bloke nakit ≤ nakit, 0 ≤ bloke adet ≤ adet; bloke nakit, o portföyün PENDING alım emirlerinin blokajlarının toplamına eşittir.
 
 Her invariant için:
 - Tanım: tek cümle.
@@ -275,7 +284,7 @@ docs/requirements.md'yi kaynaklarla karşılaştır ve sonucu kullanıcıya rapo
    - §12'deki her kural
    - mobil B1–B13
    Eksikleri listele ve dosyaya ekle.
-2. Veri modeli: Her FR'nin ihtiyaç duyduğu tablo ve alan BorsaLig.md §9'daki 20 tabloda var mı? Eksikler için öneriyi şu tabloyla ver: | Eksik | Hangi FR | Öneri |. Olası eksik örnekleri: duyurunun güncellenme zamanı, emir durum değerleri, kullanıcının pasif olması, simülatör durumunun nerede tutulduğu. Kullanıcı onaylarsa BorsaLig.md §9'u güncelle. Tablo sayısı 15'in altına düşmemeli (mobil ödev şartı).
+2. Veri modeli: Her FR'nin ihtiyaç duyduğu tablo ve alan BorsaLig.md §9'daki 20 tabloda var mı? Eksikler için öneriyi şu tabloyla ver: | Eksik | Hangi FR | Öneri |. Olası eksik örnekleri: duyurunun güncellenme zamanı, emir durum değerleri (PENDING, FILLED, REJECTED, CANCELLED), emrin ret nedeni, blokaj alanları (portföyde bloke nakit, pozisyonda bloke adet, emirde bloke tutar), kullanıcının pasif olması, simülatör durumunun nerede tutulduğu. Kullanıcı onaylarsa BorsaLig.md §9'u güncelle. Tablo sayısı 15'in altına düşmemeli (mobil ödev şartı).
 3. K5: docs/PLAN.md Kararlar tablosunda K5'i "✅ Flyway" yap. Nota şunları yaz: canlı veri korunur; şema değişikliği Git'te SQL dosyası olarak izlenir; testlerde ddl-auto=validate kullanıldığı için entity ile şema uyuşmazsa test kırılır.
 4. docs/PLAN.md'ye "Mobil backend istekleri" bölümü ekle: B1–B16'nın her biri için karşılayan FR/NFR numarası ve yapılacağı faz. B14–B16 süreç maddeleridir; B15 ve B16 için docs/prompts/README.md'ye atıf yap.
 5. "Açık sorular"daki her maddeyi kullanıcıya tek tek sor. Cevaplanan maddenin ilgili satırını güncelle ve maddeyi "Kapandı (tarih)" olarak işaretle.
@@ -319,7 +328,7 @@ grep -cE "^\| N?FR-" $f                                                     # 2 
 grep -oE "INV-0[1-8]" $f | sort -u | wc -l                                  # 3 invariant sayısı
 for i in $(seq 1 13); do grep -qE "\bB$i\b" $f || echo "B$i eksik"; done    # 4 mobil istekleri
 grep -n -i "doğru çalış" $f                                                 # 5 ölçülemez ifade
-grep -n "FR-MOB" $f                                                         # 6 mobile özel numara
+grep -nE "^\| N?FR-MOB" $f                                                  # 6 mobile özel numara (sadece tablo satırları)
 ```
 
 | # | Kontrol | Beklenen | Sonuç |
@@ -335,3 +344,6 @@ grep -n "FR-MOB" $f                                                         # 6 
 
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
+| 21 Ara | P-3.1 | Claude Opus 5.5 (Claude Code, VS Code) | `requirements.md` iskeleti, rol-yetki tablosu, ortak HTTP kuralları, FR-TRD-01…19, açık sorular S1–S4. Başarı kodu mevcut `RestBaseController.ok()`'tan okundu (200) | 6. doğrulama komutu açıklama satırını yakalıyordu, tablo satırlarıyla sınırlandı | |
+| 21 Ara | P-3.1 (düzeltme) | Claude Opus 5.5 (Claude Code, VS Code) | Kullanıcının S1–S4 cevaplarıyla güncellendi: emir kuyruğu (FR-TRD-10, yeni FR-TRD-20…24), `REJECTED` saklanıyor, ortak kurala istisna eklendi. S5 ve S6 eklendi. `BorsaLig.md` §12 ve `PLAN.md` K10 güncellendi | Kararlar kullanıcıdan | |
+| 21 Ara | P-3.1 (düzeltme) | Claude Opus 5.5 (Claude Code, VS Code) | S5 (blokaj) ve S6 işlendi: FR-TRD-25…27 eklendi, FR-TRD-01, 07, 10, 21, 22, 24 blokaja göre güncellendi. P-3.3, P-3.7, P-3.8 metinlerine blokaj eklendi | Kararlar kullanıcıdan | |
