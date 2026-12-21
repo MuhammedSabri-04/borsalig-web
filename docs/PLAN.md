@@ -100,7 +100,7 @@ Mobilin bu projeden beklediği: canlı HTTPS adres, Swagger dokümanı, değişm
 
 ### Mobil backend istekleri (B1–B16)
 
-Mobil repodaki `docs/PLAN.md` "Backend istekleri" tablosundan alındı (G1, 21 Ara). Her istek bir gereksinim numarasına bağlandı, iş ilgili fazda yapılır. Hepsi en geç Faz 8'de bitmeli (web `main` 2 Ocak'ta donuyor).
+Mobil repodaki `docs/PLAN.md` "Backend istekleri" tablosundan alındı (G1, 21 Ara). Her istek bir gereksinim numarasına bağlandı, iş ilgili fazda yapılır. Hepsi en geç Faz 8'de bitmeli (web `main` 2 Ocak'ta donuyor). **Yeni istek akışı:** mobil oturum ihtiyacı mobil `PLAN.md` "Backend istekleri" listesine sıradaki B numarasıyla yazar → web oturumunda gereksinime işlenir (`requirements.md`, `03-gereksinimler.md` kullanım kaydı) ve bu tabloya satır eklenir → mobil tabloda "eşlendi" yapılır. Mobil web dosyalarına dokunmaz.
 
 | #   | İstek (kısa)                                                                                                                                | Karşılayan gereksinim                                | Faz                      |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------ |
@@ -122,6 +122,7 @@ Mobil repodaki `docs/PLAN.md` "Backend istekleri" tablosundan alındı (G1, 21 A
 | B16 | Faz 3 ve 4 prompt'ları mobil 04 ve 06'yı referans verir                                                                                     | Süreç: `docs/prompts/README.md` "Mobil ile bağlantı" | 3, 4                     |
 | B17 | Portföy listesinde `leagueStatus` ve `leftAt` (emir verilebilir mi); ayrılan üyenin ligi ve portföyü listede kalır (G1'de mobilden, 21 Ara) | FR-PRT-02 · FR-LGE-10, 23, 25                        | 6, 7                     |
 | B18 | Güvenlik taslağı (§15) düzeltmesi: adreste rol kuralı yok, yetki koduna bakılır; sadece register ve login açık; pasifleştirilen kullanıcının 401'inde "hesabınız pasif" mesajı (mobil 06'dan, 21 Ara) | NFR-SEC-03, 08 · FR-AUTH-11, 15 | 4 |
+| B19 | Varlık yönetimi listesinde pasif varlıklar: `GET /instruments?includeInactive=true` (sadece `INSTRUMENT_UPDATE`/`INSTRUMENT_DELETE` olana etkili), cevapta `active` (mobil 16'dan, 21 Ara) | FR-MKT-03 | 5 |
 
 ---
 
