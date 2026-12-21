@@ -8,7 +8,7 @@ tags: [borsalig, ydg, plan]
 > Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
 > Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
 
-**Şu an:** Faz 2 (Faz 1 bitti, 20 Ara)
+**Şu an:** Faz 2 (gereksinimler bitti 21 Ara; kalan: 01–02 geriye dönük prompt kaydı, `hoca-sorulari.md`, 🔗 G1)
 
 **İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
 
@@ -55,7 +55,7 @@ Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'
 | K2  | AI ajanı yapısı                                       | ✅ Araç kullanan ajan   | LLM araçlarla API'yi kendisi dener, sonuca göre sonraki adımı seçer (Faz 10). LLM ve framework seçimi hâlâ açık.                                                                   |
 | K3  | Barındırma servisi                                    | ✅ Render | Canlı: `https://borsalig.onrender.com`. Ücretsiz plan (512 MB RAM), Frankfurt. 15 dk istek gelmezse uyur. Canlıda ölçülen açılış yaklaşık 2 dk (20 Ara); demodan en az 10 dk önce adres açılır, sürekli ping atan servis kurulmaz (Neon kotası).                              |
 | K4  | Canlı PostgreSQL nerede                               | ✅ Neon                 | Postgres 16, Frankfurt, pooling kapalı (HikariCP var). Kota 100 CU-saat/ay, 0.25 CU ile yaklaşık 400 saat. Render Postgres elendi: ücretsiz veritabanının süresi 30 günde doluyor. |
-| K5  | Şema yönetimi: Flyway mı `ddl-auto` mu                | ⏳                      | Öneri: Flyway. Canlı veri korunur, şema değişikliği Git'te izlenir.                                                                                                                |
+| K5  | Şema yönetimi: Flyway mı `ddl-auto` mu                | ✅ Flyway               | 21 Ara. Canlı (Neon) veri korunur; her şema değişikliği Git'te bir SQL dosyası (`db/migration/V1__...sql`) olarak izlenir; testlerde `ddl-auto=validate`, entity ile şema uyuşmazsa test kırılır. Kişisel portföy için kısmi unique index gibi kısıtlar SQL'de açıkça yazılır. |
 | K6  | DTO adlandırması (`DtoOrder` / `DtoOrderIU` gibi mi?) | ⏳                      | İlk modülde netleşir                                                                                                                                                               |
 | K7  | Demo tarihleri                                        | ✅ Ocak'ın ilk haftası  | Web `main` dalı 2 Ocak akşamı donar (aşağıdaki takvim)                                                                                                                             |
 | K8  | Docker imajında jar                                   | ✅ Hazır jar kopyalanır | Jar pipeline'ın Build aşamasında bir kez üretilir, Dockerfile onu kopyalar. Test edilen jar = canlıdaki jar. `BorsaLig.md`'deki çok aşamalı taslak geçersiz.                       |
@@ -84,6 +84,7 @@ Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'
 
 > [!warning] Takvim sıkı
 > Mobile 5 gün kalıyor. Kayma olursa şu sırayla sadeleştirilir: raporlar → duyurular → izleme listesi. Pipeline, E2E ve AI ajanı kesilmez, çünkü YDG notu bunlardan gelir.
+> **Mobil B14:** Sadeleştirme sadece web arayüzünü (React sayfaları) etkiler. Raporlar, duyurular ve izleme listesinin API'leri kesilmez, çünkü mobil ekranlar onları kullanıyor.
 
 ---
 
@@ -96,6 +97,29 @@ Geçiş noktaları (mobile sadece buralarda geçilir):
 - **G2 – Faz 11 sonu:** API Faz 8'de tamamlanır, ama bağlamın bir kez değişmesi için önce web tarafı (React, E2E, AI ajanı) bitirilir. Sonra mobil ekranlar ve servisler yazılır. Web'in kod dondurması mobil repoyu etkilemez, mobil çalışma demo gününe kadar sürebilir.
 
 Mobilin bu projeden beklediği: canlı HTTPS adres, Swagger dokümanı, değişmeyen cevap/hata formatı, her rolden demo kullanıcısı, aynı gereksinim numaraları.
+
+### Mobil backend istekleri (B1–B16)
+
+Mobil repodaki `docs/PLAN.md` "Backend istekleri" tablosundan alındı (G1, 21 Ara). Her istek bir gereksinim numarasına bağlandı, iş ilgili fazda yapılır. Hepsi en geç Faz 8'de bitmeli (web `main` 2 Ocak'ta donuyor).
+
+| # | İstek (kısa) | Karşılayan gereksinim | Faz |
+|---|---|---|---|
+| B1 | Login cevabı: `token`, `expiresAt`, `user{…, permissions[]}`, 24 saat | FR-AUTH-01, 05 | 4 |
+| B2 | `GET/PUT /users/me`, `PUT /users/me/password` | FR-AUTH-12, 13, 14 | 4 |
+| B3 | Yetkiler her istekte veritabanından, değişiklik hemen etkili | FR-AUTH-11, 12 · FR-USR-04 · FR-ROLE-04 | 4 |
+| B4 | Kayıtta rol her zaman Yatırımcı | FR-AUTH-02 | 4 |
+| B5 | `GET /leagues?scope=all\|mine` | FR-LGE-10 | 7 |
+| B6 | Duyuru `POST/PUT/DELETE`, `ANNOUNCEMENT_*` yetkileri | FR-ANN-02, 03, 04 | 8 |
+| B7 | `GET /admin/reports` alanları | FR-RPT-01, 02 | 8 |
+| B8 | Bildirim okundu, hepsini okundu, okunmamış sayısı | FR-NTF-01…04 | 8 |
+| B9 | Sabit sayfa formatı | NFR-API-04 | 5 (ilk liste endpoint'i) |
+| B10 | Validasyon hatasında alan bazlı liste | NFR-API-05 · FR-AUTH-04 | 4 |
+| B11 | Portföyde hesaplanmış alanlar | FR-PRT-03, 04, 05 | 6 |
+| B12 | `GET /instruments/{id}/prices?limit=` | FR-MKT-05 · FR-SIM-06 | 5 |
+| B13 | `GET /admin/simulator` | FR-SIM-10 | 5 |
+| B14 | Kayma sırası mobil API'lerini kesmesin | Süreç: yukarıdaki "Takvim sıkı" notu | — |
+| B15 | Web `docs/prompts/` ve AGENTS.md kuralı | Süreç: K9, `docs/prompts/README.md` | ✅ Faz 2 |
+| B16 | Faz 3 ve 4 prompt'ları mobil 04 ve 06'yı referans verir | Süreç: `docs/prompts/README.md` "Mobil ile bağlantı" | 3, 4 |
 
 ---
 
@@ -143,11 +167,11 @@ Riskli altyapı başa alınır. Testler henüz az, ama 6 aşama baştan uca çal
 Kod yazmadan önce. AI ajanı ve testler bu dosyadan beslenir.
 
 - [x] `docs/prompts/` açıldı, kurallar ve şablon `README.md`'de (K9, mobil B15)
-- [ ] `docs/prompts/03-gereksinimler.md`: `requirements.md`'yi yazdıran prompt, kullanım kaydıyla (prompt yazıldı 21 Ara, kullanım kaydı bekliyor)
+- [x] `docs/prompts/03-gereksinimler.md`: `requirements.md`'yi yazdıran prompt, kullanım kaydıyla
 - [ ] `docs/prompts/01-iskelet.md`, `02-pipeline-ve-deploy.md`: Faz 0–1 için geriye dönük kayıt, başında "sonradan yazıldı" notu
-- [ ] `docs/requirements.md` #birlikte: numaralı gereksinimler (`FR-AUTH-01`, `FR-TRD-01` …), mobil `02-functional-requirements.md` ile aynı numaralar
-- [ ] Aynı dosyada 8 invariant: `INV-01` … `INV-08` ([[BorsaLig]] §12)
-- [ ] Veri modelinin (20 tablo) son kontrolü, K5 kararı
+- [x] `docs/requirements.md` #birlikte: numaralı gereksinimler (`FR-AUTH-01`, `FR-TRD-01` …), mobil `02-functional-requirements.md` ile aynı numaralar
+- [x] Aynı dosyada 8 invariant: `INV-01` … `INV-08` ([[BorsaLig]] §12)
+- [x] Veri modelinin (20 tablo) son kontrolü, K5 kararı (`BorsaLig.md` §9 ve §11 güncellendi)
 
 **Bitti sayılır:** gereksinimler commit'lendi → 🔗 **G1**
 

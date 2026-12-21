@@ -219,22 +219,22 @@ giriş, kayıt, piyasalar, varlık detayı + emir verme, portföy, işlem geçmi
 | 2 | roles | name |
 | 3 | permissions | code, description |
 | 4 | role_permissions | role_id, permission_id |
-| 5 | markets | code (BIST, NASDAQ, CRYPTO, FX), name, currency, open_time, close_time, commission_rate, active |
+| 5 | markets | code (BIST, NASDAQ, CRYPTO, FX), name, currency (sadece bilgi, kur dönüşümü yok), open_time, close_time, commission_rate, weekend_open, active |
 | 6 | sectors | name |
 | 7 | instruments | market_id, sector_id, symbol, name, current_price, active |
 | 8 | price_history | instrument_id, price, recorded_at |
-| 9 | leagues | name, owner_id, starting_balance, start_at, end_at, status, invite_code |
+| 9 | leagues | name, owner_id, starting_balance, start_at, end_at, status (PENDING/ACTIVE/FINISHED), invite_code, winner_id |
 | 10 | league_markets | league_id, market_id (ligde izin verilen piyasalar) |
-| 11 | league_members | league_id, user_id, role (OWNER/MEMBER), joined_at |
-| 12 | portfolios | user_id, league_id (null ise kişisel portföy), cash_balance, version |
-| 13 | holdings | portfolio_id, instrument_id, quantity, avg_cost, version |
-| 14 | orders | portfolio_id, instrument_id, side (BUY/SELL), type (MARKET), quantity, status, created_at |
+| 11 | league_members | league_id, user_id, role (OWNER/MEMBER), joined_at, final_value (bitişteki toplam varlık), left_at (süren ligden ayrıldıysa) |
+| 12 | portfolios | user_id, league_id (null ise kişisel portföy), cash_balance, reserved_cash, starting_balance, version |
+| 13 | holdings | portfolio_id, instrument_id, quantity, reserved_quantity, avg_cost, version |
+| 14 | orders | portfolio_id, instrument_id, side (BUY/SELL), type (MARKET), quantity, status (PENDING/FILLED/REJECTED/CANCELLED), reserved_amount, reject_reason, created_at, version |
 | 15 | trades | order_id, price, quantity, commission, executed_at |
 | 16 | watchlists | user_id, name |
 | 17 | watchlist_items | watchlist_id, instrument_id |
-| 18 | price_alerts | user_id, instrument_id, condition (ABOVE/BELOW), target_price, active, triggered_at |
-| 19 | notifications | user_id, type, title, body, is_read, created_at |
-| 20 | announcements | author_id, title, body, published_at |
+| 18 | price_alerts | user_id, instrument_id, condition (ABOVE/BELOW), target_price, active, created_at, triggered_at |
+| 19 | notifications | user_id, type (PRICE_ALERT/LEAGUE_FINISHED/ORDER_FILLED/ORDER_REJECTED), title, body, is_read, created_at |
+| 20 | announcements | author_id, title, body, published_at, updated_at |
 
 ### İsteğe bağlı (zaman kalırsa)
 - `refresh_tokens` (refresh token ile oturum yenileme)
@@ -242,6 +242,8 @@ giriş, kayıt, piyasalar, varlık detayı + emir verme, portföy, işlem geçmi
 - `league_snapshots` (günlük sıralama geçmişi ve grafiği)
 
 **Veri bütünlüğü:** foreign key'ler, unique kısıtlar (aynı ligde aynı kullanıcı bir kez, aynı izleme listesinde aynı varlık bir kez), al-sat işlemleri tek transaction'da, `version` alanlarıyla optimistic locking (`@Version`).
+
+**Benzersizlik kuralları (21 Ara, `docs/requirements.md`):** `users.email` (büyük/küçük harf duyarsız), `markets.code`, `sectors.name`, `instruments.symbol`, `leagues.invite_code`, `league_members (league_id, user_id)`, `watchlists (user_id, name)`, `watchlist_items (watchlist_id, instrument_id)`, kullanıcı başına tek kişisel portföy (`portfolios (user_id)` için `league_id IS NULL` kısmi unique index; Flyway ile SQL'de yazılır, K5). Para 2 hane, fiyat 4 hane. Simülatör durumu ve test saati bellekte tutulur, tablo yoktur.
 
 ---
 
@@ -274,29 +276,40 @@ giriş, kayıt, piyasalar, varlık detayı + emir verme, portföy, işlem geçmi
 
 ## 11. API taslağı
 
+Kesin liste ve kabul kriterleri `docs/requirements.md`'de (her modülün "API:" satırı). Aşağıdaki özet 21 Ara kararlarıyla güncellendi.
+
 ```
 POST   /api/v1/auth/register | /login | /logout
-GET    /api/v1/markets
-GET    /api/v1/instruments?market=&sector=&q=
-GET    /api/v1/instruments/{id} | /instruments/{id}/prices
-GET    /api/v1/portfolios?leagueId=
-POST   /api/v1/orders
-POST   /api/v1/orders/{id}/cancel
+GET    /api/v1/users/me | PUT /api/v1/users/me | PUT /api/v1/users/me/password
+GET    /api/v1/markets | /api/v1/sectors
+GET    /api/v1/instruments?market=&sector=&q=&page=&size=
+GET    /api/v1/instruments/{id} | /instruments/{id}/prices?limit=
+GET    /api/v1/portfolios?leagueId= | /portfolios/{id} | /portfolios/{id}/trades
+POST   /api/v1/orders                            (piyasa kapalıysa PENDING, K10)
+POST   /api/v1/orders/{id}/cancel                (sadece PENDING emir)
 GET    /api/v1/orders?portfolioId=
-GET    /api/v1/leagues | POST /api/v1/leagues
-GET    /api/v1/leagues/{id} | /leagues/{id}/ranking
+GET    /api/v1/leagues?scope=mine|all | POST /api/v1/leagues
+GET    /api/v1/leagues/{id} | PUT /api/v1/leagues/{id} | DELETE /api/v1/leagues/{id}
+GET    /api/v1/leagues/{id}/ranking
 POST   /api/v1/leagues/join                      (davet kodu ile)
+POST   /api/v1/leagues/{id}/leave
 DELETE /api/v1/leagues/{id}/members/{userId}
-CRUD   /api/v1/watchlists, /api/v1/alerts
-GET    /api/v1/notifications | /api/v1/announcements
-CRUD   /api/v1/admin/users, /admin/roles, /admin/permissions
-CRUD   /api/v1/admin/markets, /admin/instruments
+CRUD   /api/v1/watchlists (+ /watchlists/{id}/items)
+GET    /api/v1/alerts | POST /api/v1/alerts | DELETE /api/v1/alerts/{id}
+GET    /api/v1/notifications | PUT /notifications/{id}/read | PUT /notifications/read-all | GET /notifications/unread-count
+GET    /api/v1/announcements | POST | PUT /{id} | DELETE /{id}
+CRUD   /api/v1/admin/users                       (rol değiştirme, pasifleştirme dahil)
+GET    /api/v1/admin/roles | /admin/permissions | PUT /admin/roles/{id}/permissions   (roller sabit, S9)
+CRUD   /api/v1/admin/markets, /admin/sectors, /admin/instruments
 POST   /api/v1/admin/market-events | /admin/simulator/pause | /admin/simulator/resume
+GET    /api/v1/admin/simulator
 GET    /api/v1/admin/reports
 
 # Sadece test/ci profilinde:
 POST   /api/test/prices/{symbol}?price=
 POST   /api/test/leagues/{id}/finish
+POST   /api/test/clock?now=                      (uygulamanın saatini ayarlar)
+POST   /api/test/orders/process-pending          (bekleyen emirleri hemen işletir)
 ```
 
 ---

@@ -331,14 +331,43 @@ grep -n -i "doğru çalış" $f                                                 
 grep -nE "^\| N?FR-MOB" $f                                                  # 6 mobile özel numara (sadece tablo satırları)
 ```
 
+7 numaralı kontrol (Python, `python - docs/requirements.md < betik` veya betiği dosyaya kaydedip çalıştır):
+
+```python
+import re,sys
+s=open(sys.argv[1],encoding='utf-8').read()
+rel={}
+for l in s.split('\n'):
+    r=re.match(r'^\| (N?FR-[A-Z]+-\d{2}) \|',l)
+    if not r or r.group(1)=='NFR-CI-06': continue
+    last=[c.strip() for c in l.strip().strip('|').split('|')][-1]
+    for i in set(re.findall(r'INV-0[1-8]',last)): rel.setdefault(i,set()).add(r.group(1))
+tab={}
+part=s.split('### Kapsama tablosu')[1]
+for l in part.split('\n'):
+    r=re.match(r'^\| (INV-0[1-8]) \| ([^|]+) \|',l)
+    if not r: continue
+    ids=set()
+    for grp in r.group(2).split('·'):
+        grp=grp.strip(); m=re.match(r'(N?FR-[A-Z]+)-(.*)',grp)
+        for n in re.findall(r'\d{2}',m.group(2)): ids.add(f'{m.group(1)}-{n}')
+    tab[r.group(1)]=ids
+ok=True
+for k in sorted(set(rel)|set(tab)):
+    a,b=rel.get(k,set()),tab.get(k,set())
+    if a!=b: ok=False; print(k,'sadece İlgili:',sorted(a-b),'sadece tablo:',sorted(b-a))
+print('tutarlı' if ok else 'TUTARSIZ')
+```
+
 | # | Kontrol | Beklenen | Sonuç |
 |---|---|---|---|
-| 1 | Tekrarlanan numara yok | Boş çıktı | |
-| 2 | Gereksinim sayısı | Bilgi için | |
-| 3 | 8 invariant | `8` | |
-| 4 | B1–B13 eksiksiz | Boş çıktı | |
-| 5 | Ölçülemez ifade yok | Boş çıktı | |
-| 6 | Mobile özel numara yok | Boş çıktı | |
+| 1 | Tekrarlanan numara yok | Boş çıktı | ✅ Boş (21 Ara) |
+| 2 | Gereksinim sayısı | Bilgi için | 176: 145 FR, 31 NFR |
+| 3 | 8 invariant | `8` | ✅ 8 |
+| 4 | B1–B13 eksiksiz | Boş çıktı | ✅ Boş |
+| 5 | Ölçülemez ifade yok | Boş çıktı | ✅ Boş |
+| 6 | Mobile özel numara yok | Boş çıktı | ✅ Boş |
+| 7 | Kapsama tablosu FR'lerin "İlgili" sütunuyla tutarlı | `tutarlı` | ✅ tutarlı |
 
 ## Kullanım kaydı
 
@@ -346,4 +375,15 @@ grep -nE "^\| N?FR-MOB" $f                                                  # 6 
 |---|---|---|---|---|---|
 | 21 Ara | P-3.1 | Claude Opus 5.5 (Claude Code, VS Code) | `requirements.md` iskeleti, rol-yetki tablosu, ortak HTTP kuralları, FR-TRD-01…19, açık sorular S1–S4. Başarı kodu mevcut `RestBaseController.ok()`'tan okundu (200) | 6. doğrulama komutu açıklama satırını yakalıyordu, tablo satırlarıyla sınırlandı | |
 | 21 Ara | P-3.1 (düzeltme) | Claude Opus 5.5 (Claude Code, VS Code) | Kullanıcının S1–S4 cevaplarıyla güncellendi: emir kuyruğu (FR-TRD-10, yeni FR-TRD-20…24), `REJECTED` saklanıyor, ortak kurala istisna eklendi. S5 ve S6 eklendi. `BorsaLig.md` §12 ve `PLAN.md` K10 güncellendi | Kararlar kullanıcıdan | |
-| 21 Ara | P-3.1 (düzeltme) | Claude Opus 5.5 (Claude Code, VS Code) | S5 (blokaj) ve S6 işlendi: FR-TRD-25…27 eklendi, FR-TRD-01, 07, 10, 21, 22, 24 blokaja göre güncellendi. P-3.3, P-3.7, P-3.8 metinlerine blokaj eklendi | Kararlar kullanıcıdan | |
+| 21 Ara | P-3.1 (düzeltme) | Claude Opus 5.5 (Claude Code, VS Code) | S5 (blokaj) ve S6 işlendi: FR-TRD-25…27 eklendi, FR-TRD-01, 07, 10, 21, 22, 24 blokaja göre güncellendi. P-3.3, P-3.7, P-3.8 metinlerine blokaj eklendi | Kararlar kullanıcıdan | `a98a365` |
+| 21 Ara | P-3.2 | Claude Opus 5.5 (Claude Code, VS Code) | FR-AUTH-01…15, FR-USR-01…08, FR-ROLE-01…06; açık sorular S7 (çıkış), S8 (silme), S9 (roller sabit mi). Modüller dosyada TRD'nin önüne kondu | FR-AUTH-08/09'daki yanlış INV-08 bağı kaldırıldı (401, INV-08 ise 403 ile ilgili) | |
+| 21 Ara | P-3.2 (düzeltme) | Claude Opus 5.5 (Claude Code, VS Code) | S7–S9 kapandı (öneriler kabul), AUTH/USR/ROLE'deki "(öneri)" işaretleri kaldırıldı | Kararlar kullanıcıdan | |
+| 21 Ara | P-3.3 | Claude Opus 5.5 (Claude Code, VS Code) | FR-MKT-01…13, FR-SIM-01…11, FR-PRT-01…08; açık sorular S10 (para birimi), S11 (hafta sonu), S12 (kişisel portföy bakiyesi). Pasif piyasa ve sektör yönetimi kaynaklarda yoktu, eklendi | FR-SIM-03 ve FR-PRT-01'deki yanlış INV-01 bağları kaldırıldı | |
+| 21 Ara | P-3.3 (düzeltme) | Claude Opus 5.5 (Claude Code, VS Code) | S10–S12 kapandı (öneriler kabul): tek sanal para birimi, hafta sonu kuralı FR-SIM-01'e (`weekendOpen`), kişisel portföy 100.000 | Kararlar kullanıcıdan | |
+| 21 Ara | P-3.4 | Claude Opus 5.5 (Claude Code, VS Code) | FR-LGE-01…20, lig durumları (PENDING/ACTIVE/FINISHED), açık soru S13 (lig silme, üyenin ayrılması). Veri modeline yeni alan gerekiyor: üyenin bitişteki toplam değeri (FR-LGE-16) | — | |
+| 21 Ara | P-3.4 (düzeltme) | Claude Opus 5.5 (Claude Code, VS Code) | S13 kapandı: OWNER başlamamış ligi siler (FR-LGE-21); kullanıcının kararıyla üye ligden ayrılabilir (FR-LGE-22…24, süren ve biten lig ayrıntısı öneri) | Ayrılma kararı kullanıcıdan, ayrıntısı öneri | |
+| 21 Ara | P-3.5 | Claude Opus 5.5 (Claude Code, VS Code) | FR-WCH-01…08, FR-ALR-01…09, FR-NTF-01…06, FR-ANN-01…05, FR-RPT-01…04. B1–B13'ün hepsi artık karşılanıyor. Bildirim türleri tanımlandı, bekleyen emir sonucu için bildirim önerildi (FR-NTF-06) | FR-ANN-04'teki olmayan detay endpoint'ine atıf düzeltildi | |
+| 21 Ara | P-3.6 | Claude Opus 5.5 (Claude Code, VS Code) | NFR-SEC-01…07, NFR-API-01…08, NFR-TST-01…08, NFR-CI-01…08; açık soru S14 (LLM'e ulaşılamazsa deploy, Faz 10'a bırakıldı). `ApiError` alanları ve pipeline tetikleyicileri mevcut koddan okundu. Kuyruk kararı yüzünden iki yeni test endpoint'i önerildi: saat ayarlama ve bekleyen emirleri işletme (NFR-TST-02, 03) | — | |
+| 21 Ara | P-3.7 | Claude Opus 5.5 (Claude Code, VS Code) | INV-01…08: tanım, API üzerinden adım adım denetim, koruyan FR'ler, testler ve faz; kapsama tablosu. Nakit ve adet korunumu (işlem geçmişinden yeniden hesap) denetime eklendi | Kapsama çıkarımında 3 eksik bağ bulundu ve FR tablolarında düzeltildi (FR-LGE-12 → INV-03, FR-PRT-05 → INV-03, FR-TRD-21 → INV-06). Ajan blokaj toplamını denetleyebilsin diye FR-TRD-18'e `reservedAmount` eklendi. Tutarlılık kontrolü (7) yazıldı | |
+| 21 Ara | P-3.8 (1, 3, 4, 6) | Claude Opus 5.5 (Claude Code, VS Code) | Kapsama: §11'deki 27 endpoint'in ve §8 matrisinin hepsi karşılanıyor, B1–B13 tamam. §12'deki "tek transaction" kuralına numara verildi (FR-TRD-28). K5 = Flyway, B1–B16 eşlemesi ve B14 notu `PLAN.md`'ye yazıldı. 7 kontrolün hepsi geçti | — | |
+| 21 Ara | P-3.8 (2) | Claude Opus 5.5 (Claude Code, VS Code) | Veri modeli kontrolü: 20 tablo korunarak 9 tabloya alan eklendi (blokaj, kuyruk, ret nedeni, lig bitişi ve ayrılma, hafta sonu), benzersizlik kuralları yazıldı. Kullanıcı onayıyla `BorsaLig.md` §9 ve §11 (API taslağı) güncellendi. Açık soru kalmadı, S14 Faz 10'a bırakıldı | Onay kullanıcıdan | |

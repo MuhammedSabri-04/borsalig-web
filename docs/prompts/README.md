@@ -143,7 +143,7 @@ Bir prompt kümesi şu koşullarda bitmiş sayılır:
 |---|---|---|---|---|---|---|
 | 01 | İskelet düzeltmeleri | 0 | — | — | — | ⏳ geriye dönük yazılacak, başında "sonradan yazıldı" notu |
 | 02 | Pipeline ve deploy | 1 | — | — | — | ⏳ geriye dönük yazılacak, başında "sonradan yazıldı" notu |
-| [03](03-gereksinimler.md) | Gereksinimler | 2 | — (gereksinimleri üretir) | `docs/requirements.md`, `docs/PLAN.md` | — | ✏️ prompt yazıldı, henüz kullanılmadı |
+| [03](03-gereksinimler.md) | Gereksinimler | 2 | — (gereksinimleri üretir) | `docs/requirements.md`, `docs/PLAN.md`, `BorsaLig.md` §9, §11, §12 | — (7 doküman kontrolü) | ✅ 21 Ara |
 | 04 | Veri modeli | 3 | | | | ⏳ |
 | 05 | Kimlik doğrulama ve yetki | 4 | | | | ⏳ |
 | 06 | Piyasa, varlık ve fiyat simülatörü | 5 | | | | ⏳ |
