@@ -8,7 +8,7 @@ tags: [borsalig, ydg, plan]
 > Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
 > Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
 
-**Şu an:** Faz 2 (gereksinimler bitti 21 Ara; kalan: 01–02 geriye dönük prompt kaydı, `hoca-sorulari.md`, 🔗 G1)
+**Şu an:** Faz 3 (Faz 2 bitti 21 Ara). Önce 🔗 G1: mobil repoda Faz 1 (PDD 01–06)
 
 **İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
 
@@ -168,12 +168,16 @@ Kod yazmadan önce. AI ajanı ve testler bu dosyadan beslenir.
 
 - [x] `docs/prompts/` açıldı, kurallar ve şablon `README.md`'de (K9, mobil B15)
 - [x] `docs/prompts/03-gereksinimler.md`: `requirements.md`'yi yazdıran prompt, kullanım kaydıyla
-- [ ] `docs/prompts/01-iskelet.md`, `02-pipeline-ve-deploy.md`: Faz 0–1 için geriye dönük kayıt, başında "sonradan yazıldı" notu
+- [x] `docs/prompts/01-iskelet.md`, `02-pipeline-ve-deploy.md`: Faz 0–1 için geriye dönük kayıt, başında "sonradan yazıldı" notu
+- [x] `docs/hoca-sorulari.md`: Faz 2 soruları
 - [x] `docs/requirements.md` #birlikte: numaralı gereksinimler (`FR-AUTH-01`, `FR-TRD-01` …), mobil `02-functional-requirements.md` ile aynı numaralar
 - [x] Aynı dosyada 8 invariant: `INV-01` … `INV-08` ([[BorsaLig]] §12)
 - [x] Veri modelinin (20 tablo) son kontrolü, K5 kararı (`BorsaLig.md` §9 ve §11 güncellendi)
 
 **Bitti sayılır:** gereksinimler commit'lendi → 🔗 **G1**
+
+> [!note] Faz 2 bitti (21 Ara)
+> `docs/requirements.md`: 145 FR, 31 NFR, 8 invariant, 7 doküman kontrolü yeşil. Yeni kararlar: K5 Flyway, K9 prompt dokümanları, K10 emir kuyruğu ve blokaj. Takvimde 2 gün gerideyiz (Faz 2'nin hedefi 19 Ara'ydı).
 
 ---
 

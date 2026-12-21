@@ -1,0 +1,230 @@
+---
+tags: [borsalig, ydg, sunum]
+---
+
+# Hoca sorarsa – YDG sunum çalışması
+
+Her soruda önce söylenecek kısa cevap, gerekirse altında "Detay" var. Detay, hoca üstelerse diye.
+
+**Kapsam:** Faz 1 (Docker, pipeline, deploy) ve Faz 2 (gereksinimler, PDD). Son güncelleme: 21 Aralık 2026.
+
+> [!note] Faz 2'de kod yazılmadı
+> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Kuyruk, blokaj, test saati gibi kurallar `docs/requirements.md`'de yazılı ama henüz kodlanmadı (Faz 6–10). Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
+
+## Önce bunları bil
+
+```
+push → 1 Build → 2 Unit Test → 3 Integration Test → 4 E2E → 5 AI Agent → 6 Deploy → canlı doğrulama
+```
+
+- 4 ve 5 şu an **yer tutucu**, hiçbir şey test etmiyor. E2E Faz 9'da, AI ajanı Faz 10'da yazılacak. Yazılınca bu dosya güncellenmeli.
+- Canlı adres: https://borsalig.onrender.com/actuator/health
+- **Demodan en az 10 dakika önce canlı adresi aç.** Uygulama 15 dakika kullanılmazsa uyuyor, uyanması yaklaşık 2 dakika sürüyor.
+
+### Gösterilecek ekranlar
+
+| Ne | Nerede |
+|---|---|
+| Baştan sona yeşil pipeline | [Faz 1'in son çalışması](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/50650497920) |
+| Test kırılınca duran pipeline | [Kırılma provası](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/50650074952) |
+| Canlıda hangi sürüm var | https://borsalig.onrender.com/actuator/info |
+
+---
+
+## Pipeline
+
+### Bir aşama kırılınca pipeline nasıl duruyor?
+"Maven hata koduyla bitiyor, o job kırmızı oluyor. Sonraki job `needs` ile ona bağlı olduğu için hiç başlamıyor."
+
+### Test kırılırsa canlıya ne olur?
+"Bunu denedik: bir unit testi bilerek bozduk. Sonraki dört aşama atlandı, canlıdaki sürüm değişmedi."
+
+Detay: 17 testten 16'sı geçti, 1'i kırıldı. Bozuk commit'in Docker imajı hiç üretilmedi. Kırmızı çalışmayı göster.
+
+### Neden önce unit, sonra integration, sonra E2E?
+"Hızlıdan yavaşa gidiyoruz. Basit bir hata, yavaş testler hiç başlamadan unit testte yakalanıyor."
+
+### Testlerin gerçekten çalıştığını nereden biliyorsunuz?
+"Hiç test bulunmazsa aşama kırılıyor. Ayrıca rapor kaç testin çalıştığını gösteriyor."
+
+Detay: Maven normalde 0 test çalışsa da başarılı sayıyor. Etiketi yanlış yazsak pipeline boşuna yeşil yanardı. Bunu `-DfailIfNoTests=true` engelliyor.
+
+### Unit ve integration testleri nasıl ayrılıyor?
+"JUnit etiketleriyle. Integration testlerinde `@Tag("integration")` var, unit testler etiketsiz. Her aşama Maven'a hangi etiketi çalıştıracağını söylüyor."
+
+Detay: Klasörler (`unit/`, `integration/`) sadece düzen için, pipeline klasöre değil etikete bakıyor.
+
+### Pipeline'da hata olunca ne yapıyorsunuz?
+"Kırmızı job'ı, içinde kırmızı adımı açıp logun sonunu okuyoruz. Hangi aşamada kırıldığı, sorunun yerini baştan daraltıyor."
+
+### Hiç gerçek bir sorun yaşadınız mı?
+"Evet, ilk deploy'da imajı GitHub'ın imaj deposuna yüklerken `denied` hatası aldık. Testler geçmişti, sadece yükleme adımı kırılmıştı. Paketin izinlerini kontrol ettik, doğruydu. Aşamayı tekrar çalıştırınca geçti ve bir daha olmadı."
+
+Detay: En olası neden, paket ilk kez oluşurken yazma yetkisinin henüz yerine oturmamış olması. Kesin kanıtımız yok, öyle söyle.
+
+---
+
+## Docker
+
+### İmaj ile container arasındaki fark ne?
+"İmaj değişmeyen paket: Java ve bizim jar. Container o imajın çalışan hâli."
+
+### Dockerfile neden çok aşamalı değil?
+"Çok aşamalı yapı, Maven gibi derleme araçları son imaja girmesin diye kullanılır. Bizde derlemeyi pipeline'ın Build aşaması yapıyor, Dockerfile hazır jar'ı kopyalıyor. Maven imaja zaten girmiyor."
+
+### Test edilen jar, canlıya çıkan jar'ın aynısı mı?
+"Canlıya çıkan jar, Build aşamasında bir kez üretilen jar. Deploy yeniden derlemiyor, saklanan dosyayı kullanıyor."
+
+Detay: Unit ve integration testleri jar dosyasını değil, aynı commit'in kodunu çalıştırır. Jar'ın kendisini AI ajanı aşaması deneyecek (Faz 10). Hoca üstelerse bu ayrımı açıkça söyle.
+
+### Aynı imaj hem yerelde hem canlıda nasıl çalışıyor?
+"İmaj değişmiyor, sadece dışarıdan verilen ortam değişkenleri değişiyor. Yerelde `DB_URL` Docker'daki veritabanını, canlıda Neon'u gösteriyor."
+
+### Container'lar birbirini nasıl buluyor?
+"Aynı Docker ağındalar. Docker servis adını (`db`) doğru container'ın adresine çeviriyor."
+
+Detay: Container içinde `localhost` bilgisayar değil, container'ın kendisidir. `localhost:5432` yazınca bağlantı reddedildi, `db:5432` çalıştı.
+
+### Uygulama container'da hangi kullanıcıyla çalışıyor?
+"Root değil, yetkisi kısıtlı bir kullanıcıyla. Biri uygulamayı ele geçirse bile container içinde tam yetkili olmuyor."
+
+### `.dockerignore` ne işe yarıyor?
+"Docker'a sadece jar gidiyor, kalan her şey dışarıda. Böylece `.env`'deki şifreler yanlışlıkla imaja giremiyor."
+
+### Neden `latest` etiketi kullanmadınız?
+"`latest` sürekli değişir, hangi sürüm olduğu belli olmaz. İmajları commit numarasıyla etiketliyoruz. Canlıda neyin çalıştığını biliyoruz, sorun çıkarsa önceki imaja dönebiliyoruz."
+
+Detay: PostgreSQL'de de aynı mantıkla her yerde sürüm 16 sabit.
+
+---
+
+## Deploy
+
+### Deploy nasıl oluyor?
+"Testler geçince pipeline imajı üretip GitHub'ın imaj deposuna (GHCR) yüklüyor, sonra Render'a 'bu commit'in imajını yayınla' isteği atıyor."
+
+### Deploy'un başarılı olduğunu nereden biliyorsunuz?
+"Pipeline canlı adrese çalışan commit'i soruyor. Test edilen commit değilse veya uygulama `UP` değilse aşama kırmızı oluyor."
+
+Detay: 15 saniyede bir, en fazla 15 dakika soruyor. İkisine birden bakıyor, çünkü yeni sürüm hazır olana kadar eski sürüm de `UP` cevabı verir.
+
+### Deploy'u neden Render kendisi yapmıyor?
+"Deploy kararını pipeline veriyor. Render'ı repoya bağlasaydık testler kırılsa bile kodu yayınlayabilirdi."
+
+### Yeni sürüm açılmazsa ne olur?
+"Render eski sürümü yayında tutuyor. Pipeline da beklediği commit'i göremediği için kırmızı oluyor."
+
+### Test kırılsa da biri elle deploy edemez mi?
+"Render hesabına erişimi olan teknik olarak edebilir. Ama normal yolumuz pipeline ve orada testler geçmeden Deploy aşaması çalışmıyor."
+
+### Pull request açılınca da deploy oluyor mu?
+"Hayır. PR'da testler çalışıyor, Deploy sadece `main`'e push'ta çalışıyor."
+
+### Pipeline imaj deposuna hangi yetkiyle yazıyor?
+"GitHub'ın her çalışmada ürettiği geçici token ile. Yazma izni sadece Deploy aşamasında var, bunun için kalıcı bir şifre saklamıyoruz."
+
+---
+
+## Veritabanı ve mimari
+
+### Veritabanı neden uygulamadan ayrı?
+"Uygulama container'ı her deploy'da silinip yenileniyor, veri ise kalıcı olmalı. Yerelde bunu Docker volume ile, canlıda yönetilen PostgreSQL (Neon) ile sağlıyoruz."
+
+### Canlıda veritabanını neden kendi container'ınızda çalıştırmadınız?
+"Olurdu, ama kalıcı diski olan bir sunucu gerekirdi. Render'ın ücretsiz planında kalıcı disk yok, veri silinirdi. Neon'da disk ve bakım onların işi."
+
+### Testler canlı veritabanını bozmaz mı?
+"Canlıya hiç bağlanmıyorlar. Integration testleri her çalışmada geçici bir PostgreSQL container'ı açıyor (Testcontainers), bitince siliyor."
+
+### Testlerde neden H2 gibi bellek içi bir veritabanı değil de gerçek PostgreSQL var?
+"Canlıdakiyle aynı sürümü, PostgreSQL 16'yı kullanıyoruz. Farklı veritabanıyla test etsek 'testte geçti, canlıda patladı' durumu olabilirdi."
+
+### Mobil uygulama neden doğrudan veritabanına bağlanmıyor?
+"Bağlansaydı veritabanı şifresi telefondaki uygulamanın içinde olurdu ve oradan çıkarılabilirdi. Ayrıca bakiye ve yetki kontrolleri atlanabilirdi. Bütün kurallar backend'de."
+
+---
+
+## Güvenlik
+
+### Canlı veritabanı şifresi nerede duruyor?
+"Render'ın ortam değişkenlerinde. Kodda, Docker imajında ve pipeline'da yok."
+
+### Actuator'ı açmak güvenlik açığı değil mi?
+"Sadece iki adres açık: `health` ve `info`. Biri ayakta mı diye bakıyor, öbürü commit numarasını gösteriyor. Ortam değişkenlerini gösteren `/env` gibi adresler yayında değil, güvenlik kuralı da onları engelliyor."
+
+### Pipeline'ın okuması için neden bu iki adres herkese açık?
+"Pipeline giriş yapmadan sürümü doğruluyor. Gösterdikleri bilgi gizli değil, repo da zaten herkese açık."
+
+### 401 ile 403 arasındaki fark ne?
+"401: kim olduğunu bilmiyorum, giriş yap. 403: kim olduğunu biliyorum ama yetkin yok."
+
+### Yeni bir endpoint yazıp güvenliğini unutursanız?
+"Varsayılan kural kapalı: açıkça izin vermediğimiz her adres giriş istiyor. Bunu koruyan bir integration testimiz var."
+
+---
+
+## Gereksinimler ve PDD (Faz 2)
+
+### PDD nedir, sizde nasıl uygulanıyor?
+"Yapay zekâya rastgele komut vermek yerine önce gereksinimleri ve prompt'ları dokümana yazıyoruz, kodu o prompt'larla ürettiriyoruz. Her prompt'un ne zaman, hangi modelle kullanıldığı kayıtlı."
+
+Detay: Sıra `requirements.md` → `docs/prompts/NN-modul.md` → kod → test. Prompt dosyalarının formatı hocanın örneğinden (`P-x.y`, `AC-x.y`); backend için gereksinim numarası, doğrulama komutları ve kullanım kaydı eklendi. Java sınıflarının ilk satırında `// P-x.y` yorumu olacak. Git geçmişinde prompt commit'i koddan önce geliyor.
+
+### Faz 0 ve 1'in prompt dosyaları neden "sonradan yazıldı" diyor?
+"O işleri PDD kurallarını koymadan önce yaptık. Dosyaları uydurma bir tarihle değil, geriye dönük yazıldığını açıkça belirterek ekledik. Git geçmişi gerçek sırayı gösteriyor."
+
+### Gereksinim numaraları neden önemli?
+"Her testin adında gereksinim numarası var. AI ajanı numarası hiçbir testte geçmeyen gereksinimi 'testi eksik' diye raporluyor. Mobil projedeki izlenebilirlik tablosu da aynı numaraları kullanıyor."
+
+Detay: 145 fonksiyonel (FR), 31 fonksiyonel olmayan (NFR) gereksinim, 8 invariant. Numara bir kez verilince değişmez, kalkan gereksinim silinmez, "iptal" yazılır.
+
+### Gereksinim ile invariant arasındaki fark ne?
+"Gereksinim tek bir isteğin ne yapacağını söyler: 'yetersiz bakiyeyle alım 422 döner'. Invariant ise hangi istek gelirse gelsin hep doğru kalması gereken durumdur: 'nakit hiçbir zaman eksiye düşmez'."
+
+Detay: Tek tek bütün testler geçse bile, aynı anda gelen iki emir bakiyeyi eksiye düşürebilir. Bunu ancak invariant denetimi yakalar.
+
+### AI ajanı bir hatayı nasıl anlayacak? LLM yanılmaz mı?
+"Hata kararını LLM değil Java kodu veriyor. LLM ne deneyeceğini seçiyor, her adımdan sonra Java invariant'ları kontrol ediyor. Pipeline'ı durdurma kararı deterministik."
+
+Detay: Örnek denetim: ajan işlem geçmişinden nakdi yeniden hesaplıyor (başlangıç − alımlar ve komisyonlar + satımlar). Portföydeki nakitle tutmuyorsa kodda hata var demektir. (Faz 10'da yazılacak.)
+
+### Kapalı piyasada emir neden reddedilmiyor?
+"Gerçek borsadaki gibi: emir bekleyen olarak kuyruğa giriyor, piyasa açılınca verilme sırasına göre o anki fiyattan gerçekleşiyor. Bekleyen emir iptal edilebiliyor."
+
+Detay: Fiyat bu arada değişebildiği için kurallar gerçekleşme anında yeniden denetleniyor; para yetmezse emir "reddedildi" olur. Reddedilen emirler de saklanıyor, kullanıcı geçmişinde görüyor (Midas'taki gibi).
+
+### Blokaj ne demek?
+"Bekleyen alım emri, tutarı kadar parayı bloke ediyor, bankalardaki gibi. Yeni emirler 'kullanılabilir nakit' ile denetleniyor. Böylece aynı parayla iki bekleyen alım verilemiyor."
+
+Detay: Bloke para yine kullanıcının, toplam varlıkta ve lig sıralamasında sayılıyor.
+
+### Test hangi saatte çalışırsa çalışsın sonuç nasıl aynı kalıyor?
+"Testlerde zaman ve fiyat sabit. Simülatör kapalı, fiyatı test belirliyor. Saat de `Clock` üzerinden okunuyor, testte istediğimiz ana ayarlanıyor."
+
+Detay: Pipeline gece çalışırsa BIST kapalı olurdu ve emir testleri farklı sonuç verirdi. Bu yüzden sadece test ve ci profilinde saati ayarlayan bir test endpoint'i planlandı; canlıda bu endpoint yok.
+
+### Başkasının portföyünü isteyince neden 404 değil 403?
+"Tek bir kural seçtik: kayıt başkasınınsa 403. Testler ve AI ajanı tek bir kod bekliyor."
+
+Detay: 404 dönmek kaydın var olup olmadığını da gizlerdi. Bunu bilerek seçtik, gereksinimlerin "Ortak kabul kuralları"nda yazılı.
+
+### Şema yönetiminde neden Flyway?
+"Canlı veritabanında gerçek veri olacak. Flyway'de her şema değişikliği Git'te bir SQL dosyası, `ddl-auto=update` ise ne yapacağı tam belli olmayan değişiklikler yapabilir ve sütun silemez."
+
+Detay: Testlerde `ddl-auto=validate`: entity ile şema uyuşmazsa test kırılır. (Faz 3'te kurulacak.)
+
+---
+
+## Cevaplamadan önce kendini dene
+
+Cevapları kapatıp şunları sesli anlat:
+
+1. Push'tan canlıya kadar olan altı aşamayı sırayla say.
+2. Test kırılınca neyin çalışmadığını ve bunu nasıl kanıtladığımızı anlat.
+3. Canlıdaki sürümün doğru olduğunu pipeline nasıl anlıyor?
+4. Veritabanı neden uygulamanın container'ında değil?
+5. Şifreler nerede duruyor, nerede durmuyor?
+6. PDD'de bir modülün sırası ne (gereksinim → … → test)?
+7. Gereksinim ile invariant farkını bir örnekle anlat.
+8. Kapalı piyasaya verilen emre ne olur, blokaj neden var?
+9. AI ajanında hatayı kim buluyor, LLM mi Java mı?

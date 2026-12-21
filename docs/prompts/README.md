@@ -141,8 +141,8 @@ Bir prompt kümesi şu koşullarda bitmiş sayılır:
 
 | # | Prompt kümesi | Faz | Gereksinimler | Üretilen dosyalar | Testler | Durum |
 |---|---|---|---|---|---|---|
-| 01 | İskelet düzeltmeleri | 0 | — | — | — | ⏳ geriye dönük yazılacak, başında "sonradan yazıldı" notu |
-| 02 | Pipeline ve deploy | 1 | — | — | — | ⏳ geriye dönük yazılacak, başında "sonradan yazıldı" notu |
+| [01](01-iskelet.md) | İskelet düzeltmeleri | 0 | NFR-API-01, 02 · NFR-TST-05 · NFR-SEC-02 | `starter`, `config/AppConfig`, `controller/RootEntity`, `handler/*`, profiller | `AppConfigTest`, `RootEntityTest`, `GlobalExceptionHandlerTest`, `BorsaligWebApplicationTests` | ✅ geriye dönük (21 Ara) |
+| [02](02-pipeline-ve-deploy.md) | Pipeline ve deploy | 1 | NFR-CI-01…05 · NFR-SEC-03 | `Dockerfile`, `pipeline.yml`, `config/SecurityConfig` | `SecurityConfigTest` | ✅ geriye dönük (21 Ara) |
 | [03](03-gereksinimler.md) | Gereksinimler | 2 | — (gereksinimleri üretir) | `docs/requirements.md`, `docs/PLAN.md`, `BorsaLig.md` §9, §11, §12 | — (7 doküman kontrolü) | ✅ 21 Ara |
 | 04 | Veri modeli | 3 | | | | ⏳ |
 | 05 | Kimlik doğrulama ve yetki | 4 | | | | ⏳ |
