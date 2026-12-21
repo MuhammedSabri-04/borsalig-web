@@ -8,7 +8,7 @@ tags: [borsalig, ydg, plan]
 > Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
 > Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
 
-**Şu an:** Faz 3 (Faz 2 bitti 21 Ara). Önce 🔗 G1: mobil repoda Faz 1 (PDD 01–06)
+**Şu an:** Faz 4 (Faz 3 bitti 21 Ara)
 
 **İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
 
@@ -186,12 +186,15 @@ Kod yazmadan önce. AI ajanı ve testler bu dosyadan beslenir.
 
 ## Faz 3 – Veri modeli
 
-- [ ] 20 entity + ilişkiler, unique kısıtlar, `portfolios` ve `holdings` için `@Version`
-- [ ] Repository'ler
-- [ ] Şema (K5'e göre Flyway migration'ları)
-- [ ] Başlangıç verisi: roller, yetkiler, `role_permissions`, piyasalar, sektörler, örnek varlıklar
-- [ ] `ci` profilinde her rolden hazır test kullanıcısı
-- [ ] Integration: kısıtlar çalışıyor (aynı lige aynı kullanıcı iki kez eklenemez vb.)
+> [!note] Faz 3 bitti (21 Ara)
+> Prompt: `docs/prompts/04-veri-modeli.md` (mobil 04'ü uygular). Unit 17, integration 32 test yeşil; `local` profilinde Flyway V1 ve V2 uygulandı. Push edilmedi.
+
+- [x] 20 tablo + ilişkiler, unique kısıtlar, `portfolios`, `holdings` ve `orders` için `@Version` (17 entity + 3 `@ManyToMany` bağlantı tablosu)
+- [x] Repository'ler
+- [x] Şema (K5'e göre Flyway migration'ları)
+- [x] Başlangıç verisi: roller, yetkiler, `role_permissions`, piyasalar, sektörler, örnek varlıklar
+- [x] `ci` profilinde her rolden hazır test kullanıcısı (şifre `TEST_USER_PASSWORD`; pipeline'a Faz 10'da eklenir)
+- [x] Integration: kısıtlar çalışıyor (aynı lige aynı kullanıcı iki kez eklenemez vb.)
 
 ---
 

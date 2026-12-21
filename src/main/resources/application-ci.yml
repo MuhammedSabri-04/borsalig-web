@@ -2,3 +2,8 @@
 # Simülatör kapalı: fiyatı testin kendisi belirler, yoksa testler kararsız olur.
 simulator:
   enabled: false
+
+# Her rolden hazır test kullanıcısı (NFR-TST-06), CiTestUserInitializer açılışta oluşturur.
+# Şifre ortam değişkeninden gelir ve varsayılanı yoktur: eksikse uygulama açılmaz.
+test-users:
+  password: ${TEST_USER_PASSWORD}

@@ -7,6 +7,12 @@ spring:
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  # Şemayı sadece Flyway kurar (db/migration). Hibernate tablo oluşturmaz, sadece entity'lerin
+  # şemayla uyuştuğunu denetler; uyuşmazsa uygulama ve testler açılmaz (K5).
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
 
 # Render portu PORT değişkeniyle bildirir, yerelde 8080.
 server:

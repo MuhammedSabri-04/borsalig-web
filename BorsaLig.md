@@ -212,6 +212,9 @@ giriş, kayıt, piyasalar, varlık detayı + emir verme, portföy, işlem geçmi
 
 ## 9. Veri modeli (taslak)
 
+> [!note] Kesin tipler ve kısıtlar: mobil `docs/prompts/04-database-design.md`
+> Kolon tipleri, CHECK'ler, ON DELETE kuralları, index'ler ve başlangıç verisi orada. Web tarafı onu `docs/prompts/04-veri-modeli.md` ve `db/migration/` ile uyguluyor (21 Ara). Şema değişirse önce mobil 04 ve bu bölüm güncellenir.
+
 ### Çekirdek: 20 tablo
 | # | Tablo | Amaç ve önemli alanlar |
 |---|---|---|

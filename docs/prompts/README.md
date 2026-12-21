@@ -144,7 +144,7 @@ Bir prompt kümesi şu koşullarda bitmiş sayılır:
 | [01](01-iskelet.md) | İskelet düzeltmeleri | 0 | NFR-API-01, 02 · NFR-TST-05 · NFR-SEC-02 | `starter`, `config/AppConfig`, `controller/RootEntity`, `handler/*`, profiller | `AppConfigTest`, `RootEntityTest`, `GlobalExceptionHandlerTest`, `BorsaligWebApplicationTests` | ✅ geriye dönük (21 Ara) |
 | [02](02-pipeline-ve-deploy.md) | Pipeline ve deploy | 1 | NFR-CI-01…05 · NFR-SEC-03 | `Dockerfile`, `pipeline.yml`, `config/SecurityConfig` | `SecurityConfigTest` | ✅ geriye dönük (21 Ara) |
 | [03](03-gereksinimler.md) | Gereksinimler | 2 | — (gereksinimleri üretir) | `docs/requirements.md`, `docs/PLAN.md`, `BorsaLig.md` §9, §11, §12 | — (7 doküman kontrolü) | ✅ 21 Ara |
-| 04 | Veri modeli | 3 | | | | ⏳ |
+| [04](04-veri-modeli.md) | Veri modeli | 3 | FR-AUTH-03 · FR-ROLE-01, 02 · FR-MKT-06, 10 · FR-PRT-01, 07 · FR-LGE-01, 06, 21 · FR-TRD-01, 19, 25 · FR-WCH-01, 05 · NFR-TST-05, 06 · INV-01, 02 | `db/migration/V1__schema.sql`, `V2__seed.sql`, `model/*`, `repository/*`, `config/CiTestUserInitializer` | `SeedDataTest`, `ConstraintTest`, `OptimisticLockTest`, `CiTestUserInitializerTest` | ✅ 21 Ara |
 | 05 | Kimlik doğrulama ve yetki | 4 | | | | ⏳ |
 | 06 | Piyasa, varlık ve fiyat simülatörü | 5 | | | | ⏳ |
 | 07 | Emir ve portföy | 6 | | | | ⏳ |

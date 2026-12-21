@@ -6,7 +6,7 @@ tags: [borsalig, ydg, sunum]
 
 Her soruda önce söylenecek kısa cevap, gerekirse altında "Detay" var. Detay, hoca üstelerse diye.
 
-**Kapsam:** Faz 1 (Docker, pipeline, deploy) ve Faz 2 (gereksinimler, PDD). Son güncelleme: 21 Aralık 2026.
+**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD) ve Faz 3 (veri modeli). Son güncelleme: 21 Aralık 2026.
 
 > [!note] Faz 2'de kod yazılmadı
 > Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Kuyruk, blokaj, test saati gibi kurallar `docs/requirements.md`'de yazılı ama henüz kodlanmadı (Faz 6–10). Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
@@ -211,7 +211,50 @@ Detay: 404 dönmek kaydın var olup olmadığını da gizlerdi. Bunu bilerek se�
 ### Şema yönetiminde neden Flyway?
 "Canlı veritabanında gerçek veri olacak. Flyway'de her şema değişikliği Git'te bir SQL dosyası, `ddl-auto=update` ise ne yapacağı tam belli olmayan değişiklikler yapabilir ve sütun silemez."
 
-Detay: Testlerde `ddl-auto=validate`: entity ile şema uyuşmazsa test kırılır. (Faz 3'te kurulacak.)
+Detay: Bütün profillerde `ddl-auto=validate` var. Hibernate tablo oluşturmuyor, sadece entity'lerin şemayla uyuşup uyuşmadığına bakıyor. Uyuşmazsa uygulama da test de açılmıyor. Şema `db/migration/V1__schema.sql`'de, başlangıç verisi `V2__seed.sql`'de. Commit'lenmiş bir migration bir daha değiştirilmez, yeni değişiklik `V3__...` olarak eklenir.
+
+---
+
+## Veri modeli (Faz 3)
+
+> [!note] Henüz canlıda değil
+> Faz 3 yerelde ve Testcontainers'ta doğrulandı, push edilmedi. Push edilince Neon'daki boş veritabanına ilk açılışta V1 ve V2 uygulanacak. Bu henüz gözlenmedi.
+
+### Kaç tablo var?
+"20 tablo var. Mobil ödev en az 15 istiyor. Bir test, Flyway'den sonra şemada 20 tablo olduğunu kontrol ediyor."
+
+Detay: 17 entity var. Kalan üçü (`role_permissions`, `league_markets`, `watchlist_items`) sadece iki id tutan bağlantı tabloları, bunlar `@ManyToMany` ile eşleniyor. Kesin şema mobil repodaki `04-database-design.md`'de. Web tarafı onu birebir uyguluyor.
+
+### Kontroller serviste yapılmıyor mu, veritabanı kısıtları neden var?
+"Asıl kontrol serviste olacak. Veritabanı ikinci kilit: servis bir şeyi kaçırırsa veri bozulmuyor, hata alınıyor. Örneğin nakit negatif olamıyor, bloke tutar nakdi aşamıyor, aynı kullanıcı bir lige iki kez üye olamıyor."
+
+Detay: `ConstraintTest` her kuralı bozan bir kayıt yazmayı deniyor ve hatayı bekliyor. Hata mesajında kısıtın adı da aranıyor (`ck_portfolios_reserved_cash` gibi). Böylece kayıt başka bir nedenle değil, tam o kural yüzünden reddedilmiş oluyor.
+
+### Bir kullanıcının tek kişisel portföyü olduğunu nasıl garanti ediyorsunuz?
+"Kısmi unique index ile: `portfolios (user_id) WHERE league_id IS NULL`. Lig portföyleri bu index'e girmiyor, kişisel portföy ise kullanıcı başına bir tane olabiliyor."
+
+Detay: Düz `UNIQUE (user_id, league_id)` yetmez, çünkü PostgreSQL iki NULL'u eşit saymaz. Kısmi index JPA anotasyonuyla yazılamadığı için Flyway SQL'inde duruyor (K5'in nedenlerinden biri). İki yönü de test ediliyor: ikinci kişisel portföy reddediliyor, kişisel portföyle birlikte bir lig portföyü ise kabul ediliyor.
+
+### Optimistic locking nedir, neden var?
+"`portfolios`, `holdings` ve `orders` tablolarında bir `version` kolonu var. Aynı kaydı iki istek aynı anda okuyup değiştirirse ilk yazan kazanıyor. İkincisi eski sürümle yazmaya çalıştığı için hata alıyor ve bakiye iki kez düşmüyor."
+
+Detay: `OptimisticLockTest` aynı portföyü iki kez okuyor, ilk kayıt geçiyor, ikincisi `ObjectOptimisticLockingFailureException` alıyor. Sonunda version 1 ve nakit ilk yazılan değer. Bu hatanın API'de 409'a dönüştürülmesi Faz 6'da (FR-TRD-19).
+
+### İşlem geçmişi silinebilir mi?
+"Hayır. `trades` emre `RESTRICT` ile bağlı. İşlemi olan bir emri silmeye çalışan kod veritabanından hata alıyor. İşlemi olmayan emirler (reddedilmiş, iptal edilmiş) ise portföyle birlikte siliniyor."
+
+Detay: Lig silinince üyelikler, lig portföyleri ve izinli piyasalar `CASCADE` ile tek `DELETE`'te gidiyor, kullanıcılar kalıyor. Bu iki kural da testte doğrudan SQL ile deneniyor.
+
+### Para neden `double` değil?
+"`double` 0,1'i bile tam tutamaz, para hesabında kuruş kayar. Veritabanında para `numeric(19,2)`, fiyat `numeric(19,4)`, Java'da `BigDecimal`."
+
+### Zamanı neden veritabanı yazmıyor (`DEFAULT now()`)?
+"Zaman her zaman uygulamanın `Clock`'undan geliyor. Testler saati sabitleyebiliyor, böylece piyasa açık mı kapalı mı gerçek saate bağlı olmuyor. Ayrıca Neon'un saati UTC, piyasa saatleri ise İstanbul saati."
+
+### AI ajanının kullanacağı test kullanıcıları nerede?
+"Seed dosyasında değiller, çünkü şifre koda yazılmıyor. Uygulama `ci` profiliyle açılınca beş kullanıcı oluşuyor: admin, piyasa yöneticisi, iki yatırımcı ve izleyici. Şifre `TEST_USER_PASSWORD` ortam değişkeninden geliyor. Canlıda bu sınıf hiç yüklenmiyor."
+
+Detay: İki yatırımcı olmasının nedeni, birinin diğerinin portföyüne erişmeye çalışıp 403 almasının denenebilmesi (INV-07). Kod aynı veritabanıyla ikinci açılışta kullanıcıları tekrar oluşturmuyor, bu da test edildi. Pipeline'a değişkenin eklenmesi Faz 10'da.
 
 ---
 
@@ -228,3 +271,5 @@ Cevapları kapatıp şunları sesli anlat:
 7. Gereksinim ile invariant farkını bir örnekle anlat.
 8. Kapalı piyasaya verilen emre ne olur, blokaj neden var?
 9. AI ajanında hatayı kim buluyor, LLM mi Java mı?
+10. Kişisel portföy tekliği neden düz UNIQUE ile değil kısmi index ile sağlanıyor?
+11. Optimistic locking'i bir örnekle anlat.
