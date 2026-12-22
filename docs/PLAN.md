@@ -224,10 +224,13 @@ Prompt: `docs/prompts/05-kimlik-dogrulama-ve-yetki.md` (mobil 06 §10'u uygular)
 
 ## Faz 5 – Piyasalar, varlıklar, fiyat simülatörü
 
+Prompt: `docs/prompts/06-piyasa-ve-simulator.md`. "Ligi bitirme" test adresi bu fazda değil, Faz 7'de (22 Ara kararı).
+
+- [x] Prompt dokümanı (P-6.1 … P-6.8) kullanıcı onayladı ve commit'lendi
 - [ ] Piyasa, sektör ve varlık CRUD'u (Admin + Piyasa Yöneticisi), listeleme ve filtre (herkes)
 - [ ] `PriceSimulatorJob`: `simulator.enabled`, seed'li `Random`, fiyat sıfırın altına düşmez, `price_history`'ye dakikada bir yazılır
 - [ ] Piyasa saatleri (`Clock` ile), piyasa olayı, simülatörü durdurma/başlatma
-- [ ] `ITestSupportController`: fiyat ayarlama, ligi bitirme; sadece `@Profile({"test","ci"})`
+- [ ] `ITestSupportController`: fiyat ve saat ayarlama; sadece `@Profile({"test","ci"})`
 - [ ] Unit: simülatör kuralları (seed ile), piyasa açık/kapalı
 - [ ] Integration: CRUD yetkileri; test endpoint'i canlı profilinde yok
 
@@ -248,6 +251,7 @@ Prompt: `docs/prompts/05-kimlik-dogrulama-ve-yetki.md` (mobil 06 §10'u uygular)
 
 - [ ] Lig oluşturma, davet koduyla katılma, üye çıkarma (OWNER), her üyeye ayrı portföy, izinli piyasalar
 - [ ] Sıralama (eşitlikte önce katılan önde); lig bitişi `@Scheduled` + kazanan + bildirim
+- [ ] `ITestSupportController`'a ligi bitirme: `POST /api/test/leagues/{id}/finish` (FR-LGE-19, Faz 5'ten taşındı)
 - [ ] Unit: sıralama, lig durum kuralları
 - [ ] Integration: başlamış lige katılım yok, biten ligde emir yok, zamanlanmış bitiş
 
