@@ -206,8 +206,8 @@ Prompt: `docs/prompts/05-kimlik-dogrulama-ve-yetki.md` (mobil 06 §10'u uygular)
 - [x] `JwtService`, `JwtAuthenticationFilter` (header yoksa isteği olduğu gibi geçirir)
 - [x] `SecurityConfig`: tek JWT zinciri (`/api/**` korumalı, React'in statik dosyaları açık), `@EnableMethodSecurity`. Açık olan sadece `register` ve `login`; adreste rol kuralı yok, her endpoint yetki koduna bakar (B18)
 - [x] `User.getAuthorities()` hem rolü hem yetki kodlarını döndürür
-- [ ] `IAuthController` / `IAuthService`: kayıt, giriş, çıkış
-- [ ] `IUserController` / `IUserService`: `GET/PUT /users/me`, `PUT /users/me/password` (B2)
+- [x] `IAuthController` / `IAuthService`: kayıt, giriş, çıkış
+- [x] `IUserController` / `IUserService`: `GET/PUT /users/me`, `PUT /users/me/password` (B2)
 - [x] 401 ve 403 cevapları JSON ve sabit formatta (mobil bunları okuyacak)
 - [x] Validasyon hatası alan bazlı liste: `[{field, message}]` (B10)
 - [ ] springdoc: `/swagger-ui`, `/v3/api-docs`
