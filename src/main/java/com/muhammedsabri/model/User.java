@@ -1,7 +1,15 @@
-// P-4.2 – users entity'si
+// P-4.2 – users entity'si, P-5.3 – Spring Security kullanıcısı (UserDetails)
 package com.muhammedsabri.model;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
 
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -13,7 +21,7 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class User {
+public class User implements UserDetails {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -39,4 +47,37 @@ public class User {
 
 	@Column(name = "created_at", nullable = false)
 	private LocalDateTime createdAt;
+
+	// E-posta her yerde bununla küçültülür. Locale.ROOT şart: Türkçe sistemde varsayılan locale "I" harfini "ı" yapar,
+	// kullanıcı ALI@X.COM ile kayıt olup ali@x.com ile giremezdi.
+	public static String normalizeEmail(String email) {
+		return email.toLowerCase(Locale.ROOT);
+	}
+
+	// Hem rol (ROLE_INVESTOR) hem rolün yetki kodları (ORDER_CREATE ...). @PreAuthorize yetki koduna bakar (NFR-SEC-08).
+	// role ve permissions LAZY: kullanıcı UserRepository.findWithRole... ile okunmuş olmalı.
+	@Override
+	public Collection<? extends GrantedAuthority> getAuthorities() {
+		List<GrantedAuthority> authorities = new ArrayList<>();
+		authorities.add(new SimpleGrantedAuthority("ROLE_" + role.getName().name()));
+		for (Permission permission : role.getPermissions()) {
+			authorities.add(new SimpleGrantedAuthority(permission.getCode()));
+		}
+		return authorities;
+	}
+
+	@Override
+	public String getPassword() {
+		return passwordHash;
+	}
+
+	@Override
+	public String getUsername() {
+		return email;
+	}
+
+	@Override
+	public boolean isEnabled() {
+		return active;
+	}
 }
