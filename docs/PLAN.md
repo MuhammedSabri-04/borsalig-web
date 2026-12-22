@@ -56,7 +56,7 @@ Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'
 | K3  | Barındırma servisi                                    | ✅ Render | Canlı: `https://borsalig.onrender.com`. Ücretsiz plan (512 MB RAM), Frankfurt. 15 dk istek gelmezse uyur. Canlıda ölçülen açılış yaklaşık 2 dk (20 Ara); demodan en az 10 dk önce adres açılır, sürekli ping atan servis kurulmaz (Neon kotası).                              |
 | K4  | Canlı PostgreSQL nerede                               | ✅ Neon                 | Postgres 16, Frankfurt, pooling kapalı (HikariCP var). Kota 100 CU-saat/ay, 0.25 CU ile yaklaşık 400 saat. Render Postgres elendi: ücretsiz veritabanının süresi 30 günde doluyor. |
 | K5  | Şema yönetimi: Flyway mı `ddl-auto` mu                | ✅ Flyway               | 21 Ara. Canlı (Neon) veri korunur; her şema değişikliği Git'te bir SQL dosyası (`db/migration/V1__...sql`) olarak izlenir; testlerde `ddl-auto=validate`, entity ile şema uyuşmazsa test kırılır. Kişisel portföy için kısmi unique index gibi kısıtlar SQL'de açıkça yazılır. |
-| K6  | DTO adlandırması (`DtoOrder` / `DtoOrderIU` gibi mi?) | ⏳                      | İlk modülde netleşir                                                                                                                                                               |
+| K6  | DTO adlandırması                                      | ✅ `DtoX` / `DtoXIU`    | 22 Ara. Cevap `DtoUser`, istek `DtoRegisterIU`. Java `record` olarak yazılır (`docs/prompts/05-kimlik-dogrulama-ve-yetki.md`).                                                     |
 | K7  | Demo tarihleri                                        | ✅ Ocak'ın ilk haftası  | Web `main` dalı 2 Ocak akşamı donar (aşağıdaki takvim)                                                                                                                             |
 | K8  | Docker imajında jar                                   | ✅ Hazır jar kopyalanır | Jar pipeline'ın Build aşamasında bir kez üretilir, Dockerfile onu kopyalar. Test edilen jar = canlıdaki jar. `BorsaLig.md`'deki çok aşamalı taslak geçersiz.                       |
 | K9  | Backend prompt dokümanları (PDD)                      | ✅ Hocanın örneği + ekler | `docs/prompts/`, kurallar `README.md`'de. Hocanın şablonu (`P-x.y`, `AC-x.y`) + gereksinim numaraları, referans dokümanlar, doğrulama, kullanım kaydı. Koddan prompt'a `// P-x.y` atfı. `BorsaLig.md` §19'daki prompt şablonunun yerine geçer (mobil M14'teki "aynı şablon" mobil tarafa G1'de bildirilecek). 🔗 |
@@ -106,7 +106,7 @@ Mobil repodaki `docs/PLAN.md` "Backend istekleri" tablosundan alındı (G1, 21 A
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------ |
 | B1  | Login cevabı: `token`, `expiresAt`, `user{…, permissions[]}`, 24 saat                                                                       | FR-AUTH-01, 05                                       | 4                        |
 | B2  | `GET/PUT /users/me`, `PUT /users/me/password`                                                                                               | FR-AUTH-12, 13, 14                                   | 4                        |
-| B3  | Yetkiler her istekte veritabanından, değişiklik hemen etkili                                                                                | FR-AUTH-11, 12 · FR-USR-04 · FR-ROLE-04              | 4                        |
+| B3  | Yetkiler her istekte veritabanından, değişiklik hemen etkili                                                                                | FR-AUTH-11, 12 · FR-USR-04 · FR-ROLE-04              | 4 (mekanizma), 8 (yönetim endpoint'leri) |
 | B4  | Kayıtta rol her zaman Yatırımcı                                                                                                             | FR-AUTH-02                                           | 4                        |
 | B5  | `GET /leagues?scope=all\|mine`                                                                                                              | FR-LGE-10                                            | 7                        |
 | B6  | Duyuru `POST/PUT/DELETE`, `ANNOUNCEMENT_*` yetkileri                                                                                        | FR-ANN-02, 03, 04                                    | 8                        |
@@ -187,7 +187,7 @@ Kod yazmadan önce. AI ajanı ve testler bu dosyadan beslenir.
 ## Faz 3 – Veri modeli
 
 > [!note] Faz 3 bitti (21 Ara)
-> Prompt: `docs/prompts/04-veri-modeli.md` (mobil 04'ü uygular). Unit 17, integration 32 test yeşil; `local` profilinde Flyway V1 ve V2 uygulandı. Push edilmedi.
+> Prompt: `docs/prompts/04-veri-modeli.md` (mobil 04'ü uygular). Unit 17, integration 32 test yeşil; `local` profilinde Flyway V1 ve V2 uygulandı. Push edildi, canlı bu sürümde (`8e5e760`, health UP; 22 Ara'da kontrol edildi).
 
 - [x] 20 tablo + ilişkiler, unique kısıtlar, `portfolios`, `holdings` ve `orders` için `@Version` (17 entity + 3 `@ManyToMany` bağlantı tablosu)
 - [x] Repository'ler
@@ -200,14 +200,20 @@ Kod yazmadan önce. AI ajanı ve testler bu dosyadan beslenir.
 
 ## Faz 4 – Auth, roller, yetkiler #birlikte 🔗
 
+Prompt: `docs/prompts/05-kimlik-dogrulama-ve-yetki.md` (mobil 06 §10'u uygular). `/admin/users` ve `/admin/roles` bu fazda değil, Faz 8'de (22 Ara kararı).
+
+- [x] Prompt dokümanı (P-5.1 … P-5.10) kullanıcı onayladı ve commit'lendi
 - [ ] `JwtService`, `JwtAuthenticationFilter` (header yoksa isteği olduğu gibi geçirir)
 - [ ] `SecurityConfig`: tek JWT zinciri (`/api/**` korumalı, React'in statik dosyaları açık), `@EnableMethodSecurity`. Açık olan sadece `register` ve `login`; adreste rol kuralı yok, her endpoint yetki koduna bakar (B18)
 - [ ] `User.getAuthorities()` hem rolü hem yetki kodlarını döndürür
 - [ ] `IAuthController` / `IAuthService`: kayıt, giriş, çıkış
+- [ ] `IUserController` / `IUserService`: `GET/PUT /users/me`, `PUT /users/me/password` (B2)
 - [ ] 401 ve 403 cevapları JSON ve sabit formatta (mobil bunları okuyacak)
+- [ ] Validasyon hatası alan bazlı liste: `[{field, message}]` (B10)
 - [ ] springdoc: `/swagger-ui`, `/v3/api-docs`
 - [ ] Unit: `JwtService` (üretme, doğrulama, süresi dolmuş token, oynanmış token)
-- [ ] Integration: tokensız istekte 401, yetkisiz rolde 403, başarılı ve başarısız giriş
+- [ ] Integration: tokensız istekte 401, yetkisiz rolde 403, başarılı ve başarısız giriş; yetki ve rol değişikliği aynı token'la hemen geçerli (sadece testte var olan bir controller ile)
+- [ ] Push'tan önce: Render'da `JWT_SECRET` tanımlı ve en az 32 karakter (bu faza kadar hiçbir kod okumuyordu)
 
 **Bitti sayılır:** canlıda kayıt ve giriş çalışıyor.
 
@@ -249,8 +255,8 @@ Kod yazmadan önce. AI ajanı ve testler bu dosyadan beslenir.
 ## Faz 8 – İzleme listesi, alarm, bildirim, duyuru, admin
 
 - [ ] İzleme listesi CRUD, fiyat alarmı (bir kez tetiklenir ve pasifleşir), bildirimler, duyurular
-- [ ] Admin: kullanıcı yönetimi, rol-yetki yönetimi, raporlar
-- [ ] Integration: alarm tetiklenmesi, admin yetkileri
+- [ ] Admin: kullanıcı yönetimi (FR-USR-01…08), rol-yetki yönetimi (FR-ROLE-01…06), raporlar. Kullanıcı ekleme Faz 4'teki `IUserService.createUser`'ı kullanır
+- [ ] Integration: alarm tetiklenmesi, admin yetkileri. Faz 4'ten buraya kalanlar: yönetim endpoint'leri yetkisiz rolde 403 (FR-USR-08, FR-ROLE-06), Admin'in kendini kilitlemesi 422 (FR-USR-06, FR-ROLE-05), yetki ve rol değişikliği gerçek endpoint'lerle (FR-ROLE-04, FR-USR-04, NFR-SEC-08)
 
 **Bitti sayılır:** tüm `/api/v1` endpoint'leri canlıda ve Swagger'da. API sözleşmesi bu noktadan sonra sadece genişler.
 

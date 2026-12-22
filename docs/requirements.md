@@ -82,7 +82,7 @@ Kayıt, giriş, çıkış, kimlik doğrulaması (JWT) ve kullanıcının kendi p
 | FR-AUTH-01 | Ziyaretçi e-posta, şifre ve görünen adla kayıt olur | Girişsiz | 200. Kullanıcı aktif olarak oluşur, rolü Yatırımcı'dır. Cevap giriş cevabıyla (FR-AUTH-05) aynıdır, kullanıcı ayrıca giriş yapmadan devam eder | B1 |
 | FR-AUTH-02 | Kayıtta rol seçilemez | Girişsiz | İstekte `role` alanı olsa bile (ör. `ADMIN`) oluşan kullanıcının rolü Yatırımcı'dır. Alan yok sayılır, hata verilmez | B4 |
 | FR-AUTH-03 | Aynı e-postayla ikinci kayıt reddedilir | Girişsiz | 409. E-posta büyük/küçük harfe duyarsız karşılaştırılır: `Ali@x.com` kayıtlıyken `ali@x.com` 409 | — |
-| FR-AUTH-04 | Kayıt alanları doğrulanır | Girişsiz | Geçersiz e-posta biçimi, 8 karakterden kısa şifre, boş ya da 50 karakterden uzun görünen ad 400 alır; `ApiError` hangi alanın hatalı olduğunu listeler | B10 |
+| FR-AUTH-04 | Kayıt alanları doğrulanır | Girişsiz | Geçersiz e-posta biçimi, 8 karakterden kısa ya da 72 bayttan uzun şifre (UTF-8; Türkçe harf 2 bayt, BCrypt'in sınırı), boş ya da 50 karakterden uzun görünen ad 400 alır; `ApiError` hangi alanın hatalı olduğunu listeler | B10 |
 | FR-AUTH-05 | Doğru e-posta ve şifreyle giriş yapılır | Girişsiz | 200. Cevapta `token`, `expiresAt`, `user{id, email, displayName, role, permissions[]}` bulunur. Token 24 saat geçerlidir. Örnek: giriş 21 Ara 10:00 (Clock) → `expiresAt` 22 Ara 10:00. `permissions` rolün o anki yetki kodlarıdır | B1 |
 | FR-AUTH-06 | Yanlış şifre ve kayıtlı olmayan e-posta aynı şekilde reddedilir | Girişsiz | İkisi de 401 ve aynı mesaj. Cevaptan e-postanın kayıtlı olup olmadığı anlaşılmaz | — |
 | FR-AUTH-07 | Pasif kullanıcı giriş yapamaz | Girişsiz | Şifre doğru olsa da 401, mesaj hesabın pasif olduğunu söyler | — |

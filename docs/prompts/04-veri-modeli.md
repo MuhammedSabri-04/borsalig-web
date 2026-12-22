@@ -156,7 +156,7 @@ Her test sınıfının ilk satırı: // P-4.6 – <kısa açıklama>
 | `./mvnw test "-Dgroups=integration"` | ✅ 21 Ara: 32 test, 0 hata. Her context'te Flyway "Successfully applied 2 migrations", `validate` hatasız. SeedDataTest 5, ConstraintTest 19, OptimisticLockTest 1, CiTestUserInitializerTest 2, mevcutlar 5 |
 | `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"` | ✅ 21 Ara: yerel PostgreSQL'e V1 ve V2 uygulandı, `/actuator/health` UP |
 | AC-4.1…4.10 | ✅ Hepsi yukarıdaki testlerle karşılandı. AC-4.2'deki tipler ve CHECK'ler V1 ile mobil 04 §4 yan yana okunarak kontrol edildi; tablo sayısı testte |
-| Pipeline (push sonrası) | Push yapılmadı |
+| Pipeline (push sonrası) | ✅ Canlıdaki commit `8e5e760`, `/actuator/health` UP (22 Ara'da kontrol edildi). `validate` açık olduğu için uygulamanın açılması V1 ve V2'nin Neon'a uygulandığını gösterir |
 
 ## Kullanım kaydı
 

@@ -217,8 +217,8 @@ Detay: Bütün profillerde `ddl-auto=validate` var. Hibernate tablo oluşturmuyo
 
 ## Veri modeli (Faz 3)
 
-> [!note] Henüz canlıda değil
-> Faz 3 yerelde ve Testcontainers'ta doğrulandı, push edilmedi. Push edilince Neon'daki boş veritabanına ilk açılışta V1 ve V2 uygulanacak. Bu henüz gözlenmedi.
+> [!note] Canlıda
+> Faz 3 canlıda (commit `8e5e760`, 22 Ara'da kontrol edildi, health UP). Hibernate `validate` ile açıldığı için tablolar eksik olsaydı uygulama ayağa kalkmazdı; yani V1 ve V2 Neon'a uygulandı.
 
 ### Kaç tablo var?
 "20 tablo var. Mobil ödev en az 15 istiyor. Bir test, Flyway'den sonra şemada 20 tablo olduğunu kontrol ediyor."
