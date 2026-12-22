@@ -12,11 +12,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -25,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import com.jayway.jsonpath.JsonPath;
+import com.muhammedsabri.config.MutableClock;
 import com.muhammedsabri.model.RoleName;
 import com.muhammedsabri.starter.BorsaligWebApplication;
 
@@ -33,8 +31,7 @@ import com.muhammedsabri.starter.BorsaligWebApplication;
 // Bu yüzden veriler kalıcıdır; her test kendi e-postasını, piyasasını ve varlığını benzersiz kodla üretir.
 @Tag("integration")
 @ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, AuthIntegrationTest.ClockConfig.class, PermissionProbeController.class,
-		TestData.class })
+@Import({ TestcontainersConfiguration.class, PermissionProbeController.class, TestData.class })
 @AutoConfigureMockMvc
 @SpringBootTest(classes = BorsaligWebApplication.class)
 public abstract class AuthIntegrationTest {
@@ -118,16 +115,5 @@ public abstract class AuthIntegrationTest {
 	protected static MockHttpServletRequestBuilder login(String email, String password) {
 		return withBody(post("/api/v1/auth/login"), """
 				{"email": "%s", "password": "%s"}""".formatted(email, password));
-	}
-
-	@TestConfiguration
-	static class ClockConfig {
-
-		// AppConfig'teki gerçek saatin yerine geçer.
-		@Bean
-		@Primary
-		MutableClock mutableClock() {
-			return new MutableClock();
-		}
 	}
 }

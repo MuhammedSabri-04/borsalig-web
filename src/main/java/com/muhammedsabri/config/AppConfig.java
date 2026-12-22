@@ -18,7 +18,8 @@ import com.muhammedsabri.service.PriceGenerator;
 public class AppConfig {
 
 	// Zaman her yerde LocalDateTime.now(clock) ile alınır, now() tek başına yazılmaz.
-	// Testte bu bean Clock.fixed(...) ile değiştirilir, böylece piyasa saatleri ve lig bitişi sabit zamanla test edilir.
+	// test ve ci profilinde bunun yerine MutableClock kullanılır (@Primary), unit testler Clock.fixed(...) verir.
+	// Böylece piyasa saatleri ve lig bitişi sabit zamanla test edilir.
 	// Saat dilimi sabit: canlı sunucu genelde UTC çalışır ama piyasa saatleri Türkiye saatine göredir.
 	@Bean
 	public Clock clock() {

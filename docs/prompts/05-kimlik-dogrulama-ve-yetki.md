@@ -188,7 +188,7 @@ unit/handler/SecurityErrorHandlerTest (gerçek ExceptionHandlerExceptionResolver
 Testler API üzerinden (MockMvc), gerçek PostgreSQL ile.
 Hazırlık:
 - application-test.yml: jwt.secret: ${random.uuid}${random.uuid}. Her context'te rastgele üretilir; repoya secret yazılmaz, CI'a değişken eklemek gerekmez.
-- support/MutableClock (java.time.Clock alt sınıfı): test zamanı ilerletir.
+- support/MutableClock (java.time.Clock alt sınıfı): test zamanı ilerletir. (P-6.6 ile config paketine taşındı.)
 - support/PermissionProbeController: @RestController @TestComponent, /api/v1/probe altında: GET /order (@PreAuthorize hasAuthority('ORDER_CREATE')), GET /report (hasAuthority('REPORT_READ')), GET /boom (IllegalStateException("gizli-ic-detay")). Sadece src/test'te durur. @TestComponent şart: uygulama bütün com.muhammedsabri'yi tarar, yoksa bu controller diğer testlere de girer.
 - support/AuthIntegrationTest (soyut üst sınıf): anotasyonlar, @Primary MutableClock, probe controller, token alan yardımcı metotlar. Üç test sınıfı bunu extend eder ve aynı context'i (tek PostgreSQL container'ı) paylaşır. Saat her testten önce 2026-12-21T10:00'a alınır.
 - Bu testlerde @Transactional YOK: açık transaction, filtredeki LazyInitializationException'ı gizler ve test yanlışlıkla geçer. Her test kendi e-postasını üretir. Rol-yetki eşlemesini değiştiren test onu @AfterEach'te geri alır. Rol, yetki ve aktiflik JdbcTemplate ile değiştirilir (yönetim endpoint'leri Faz 8'de).

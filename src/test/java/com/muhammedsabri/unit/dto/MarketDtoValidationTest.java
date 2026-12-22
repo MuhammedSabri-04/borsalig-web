@@ -19,6 +19,7 @@ import com.muhammedsabri.dto.DtoMarketIU;
 import com.muhammedsabri.dto.DtoPageIU;
 import com.muhammedsabri.dto.DtoPriceQueryIU;
 import com.muhammedsabri.dto.DtoSectorIU;
+import com.muhammedsabri.dto.DtoTestPriceIU;
 import com.muhammedsabri.dto.MarketEventTarget;
 
 import jakarta.validation.Validation;
@@ -129,15 +130,18 @@ class MarketDtoValidationTest {
 	}
 
 	@Test
-	@DisplayName("FR-MKT-10 başlangıç fiyatı en az 0,0001, en fazla 10 tam ve 4 ondalık hanelidir")
+	@DisplayName("FR-MKT-10 / NFR-TST-01 başlangıç fiyatı ve test fiyatı en az 0,0001, en fazla 10 tam ve 4 ondalık hanelidir")
 	void baslangicFiyati() {
 		for (String fiyat : List.of("0.0001", "310", "9999999999.9999")) {
 			assertThat(hataliAlanlar(varlik("THYAO", "Ad", fiyat))).as(fiyat).isEmpty();
+			assertThat(hataliAlanlar(new DtoTestPriceIU(new BigDecimal(fiyat)))).as(fiyat).isEmpty();
 		}
 		// 0.00001 iki kurala birden aykırıdır (alt sınır ve hane sayısı), bu yüzden alan adı iki kez gelir.
 		for (String fiyat : List.of("0", "-1", "0.00001", "1.00001", "10000000000")) {
 			assertThat(hataliAlanlar(varlik("THYAO", "Ad", fiyat))).as(fiyat).isNotEmpty()
 					.containsOnly("initialPrice");
+			assertThat(hataliAlanlar(new DtoTestPriceIU(new BigDecimal(fiyat)))).as(fiyat).isNotEmpty()
+					.containsOnly("price");
 		}
 	}
 
