@@ -8,7 +8,7 @@ tags: [borsalig, ydg, plan]
 > Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
 > Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
 
-**Şu an:** Faz 4 (kod ve testler bitti 22 Ara; push ve canlıda kayıt + giriş kontrolü kaldı)
+**Şu an:** Faz 5 (Faz 4 bitti 22 Ara)
 
 **İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
 
@@ -216,6 +216,9 @@ Prompt: `docs/prompts/05-kimlik-dogrulama-ve-yetki.md` (mobil 06 §10'u uygular)
 - [x] Push'tan önce: Render'da `JWT_SECRET` tanımlı ve en az 32 karakter (bu faza kadar hiçbir kod okumuyordu; kullanıcı 22 Ara'da kontrol etti)
 
 **Bitti sayılır:** canlıda kayıt ve giriş çalışıyor.
+
+> [!note] Faz 4 bitti (22 Ara)
+> Canlıdaki commit `b39ed68`, kayıt + giriş + `/users/me` canlıda denendi. Unit 63, integration 74 test. Canlı veritabanında bir deneme kullanıcısı kaldı (`canli-deneme@borsalig.test`, şifresi saklanmadı); Faz 8'de kullanıcı silme gelince silinir.
 
 ---
 

@@ -28,6 +28,7 @@ push → 1 Build → 2 Unit Test → 3 Integration Test → 4 E2E → 5 AI Agent
 | Baştan sona yeşil pipeline | [Faz 1'in son çalışması](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/50650497920) |
 | Test kırılınca duran pipeline | [Kırılma provası](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/50650074952) |
 | Canlıda hangi sürüm var | https://borsalig.onrender.com/actuator/info |
+| Swagger: Authorize'dan önce 401, sonra 200 | https://borsalig.onrender.com/swagger-ui |
 
 ---
 
@@ -264,8 +265,8 @@ Detay: İki yatırımcı olmasının nedeni, birinin diğerinin portföyüne eri
 
 ## Giriş ve yetki (Faz 4)
 
-> [!warning] Henüz canlıda değil
-> Kod ve testler bitti (22 Ara), push yapılmadı. Canlıya çıkınca bu not güncellenmeli.
+> [!note] Canlıda
+> Faz 4 canlıda (commit `b39ed68`, 22 Ara'da kayıt, giriş ve `/users/me` denendi).
 
 ### Giriş nasıl çalışıyor?
 "Kullanıcı e-posta ve şifresini gönderiyor, doğruysa 24 saat geçerli bir JWT alıyor. Sonraki her istekte bu token'ı başlıkta gönderiyor. Sunucuda oturum tutmuyoruz."
