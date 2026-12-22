@@ -4,6 +4,7 @@ package com.muhammedsabri.unit.handler;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +34,7 @@ class SecurityErrorHandlerTest {
 	@BeforeEach
 	void setUp() {
 		StaticApplicationContext context = new StaticApplicationContext();
-		context.registerSingleton("globalExceptionHandler", GlobalExceptionHandler.class);
+		context.registerBean(GlobalExceptionHandler.class, () -> new GlobalExceptionHandler(Clock.systemUTC()));
 
 		ExceptionHandlerExceptionResolver resolver = new ExceptionHandlerExceptionResolver();
 		resolver.setApplicationContext(context);

@@ -49,7 +49,7 @@ public class UserServiceImpl implements IUserService {
 			throw emailTaken();
 		}
 		Role userRole = roleRepository.findByName(role)
-				.orElseThrow(() -> new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Rol " + role)));
+				.orElseThrow(() -> new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Rol bulunamadı: " + role)));
 
 		User user = new User();
 		user.setEmail(normalizedEmail);
@@ -98,7 +98,7 @@ public class UserServiceImpl implements IUserService {
 
 	private User findUser(Long userId) {
 		return userRepository.findWithRoleById(userId)
-				.orElseThrow(() -> new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Kullanıcı")));
+				.orElseThrow(() -> new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Kullanıcı bulunamadı")));
 	}
 
 	private Portfolio personalPortfolio(User user) {

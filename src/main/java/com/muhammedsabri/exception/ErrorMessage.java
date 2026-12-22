@@ -1,3 +1,4 @@
+// P-1.3 – Hata yapısı, P-5.1 – mesajın ön eki kalktı
 package com.muhammedsabri.exception;
 
 import lombok.AllArgsConstructor;
@@ -14,18 +15,13 @@ public class ErrorMessage {
 	
 	private MessageType messageType;
 	
+	// Kullanıcıya gösterilecek açıklama, tam cümle yazılır ("Bu e-posta kayıtlı"). Boşsa MessageType'ın mesajı kullanılır.
 	private String ofStatic;
 	
+	// Mobil bu metni olduğu gibi gösterir, bu yüzden hata türünün adı başına eklenmez.
 	public String prepareErrorMessage() {
-		
-		StringBuilder builder=new StringBuilder();
-		builder.append(messageType.getMessage());
-		
-		if(ofStatic!=null) {
-			builder.append(" : "+ofStatic);
-		}
-		
-		return builder.toString();
+
+		return ofStatic != null ? ofStatic : messageType.getMessage();
 	}
 }
 

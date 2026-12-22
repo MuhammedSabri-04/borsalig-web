@@ -3,7 +3,9 @@ package com.muhammedsabri.handler;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
-import java.util.Date;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,13 +25,17 @@ import org.springframework.web.context.request.WebRequest;
 import com.muhammedsabri.exception.BaseException;
 import com.muhammedsabri.exception.MessageType;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 // Bu pakette "Exception" bizim sınıfımızdır (handler/Exception.java), Java'nınkini gölgeler.
 // Java'nın sınıfı gerektiğinde java.lang.Exception olarak tam adıyla yazılır.
 @Slf4j
 @ControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private final Clock clock;
 
     // İş kuralı hataları: HTTP durum kodu MessageType'tan gelir (404, 409, 422 ...).
     @ExceptionHandler(value = { BaseException.class })
@@ -124,7 +130,7 @@ public class GlobalExceptionHandler {
         apiError.setStatus(status);
 
         Exception<E> exception = new Exception<>();
-        exception.setCreateTime(new Date());
+        exception.setCreateTime(LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
         exception.setHostName(getHostName());
         exception.setPath(request.getDescription(false).substring(4));
         exception.setCode(code);

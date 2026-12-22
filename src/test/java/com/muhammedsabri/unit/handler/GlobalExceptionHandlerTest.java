@@ -10,6 +10,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,12 +43,16 @@ import jakarta.validation.constraints.Size;
 // Gereksinim numaraları (FR-...) Faz 2'de yazılınca test adlarına eklenecek.
 class GlobalExceptionHandlerTest {
 
+	// 21 Ara 07:00 UTC = 10:00 İstanbul.
+	private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-21T07:00:00.987Z"),
+			ZoneId.of("Europe/Istanbul"));
+
 	private MockMvc mockMvc;
 
 	@BeforeEach
 	void setUp() {
 		mockMvc = MockMvcBuilders.standaloneSetup(new FakeController())
-				.setControllerAdvice(new GlobalExceptionHandler())
+				.setControllerAdvice(new GlobalExceptionHandler(CLOCK))
 				.build();
 	}
 
@@ -55,17 +63,25 @@ class GlobalExceptionHandlerTest {
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.status").value(404))
 				.andExpect(jsonPath("$.exception.code").value("1001"))
-				.andExpect(jsonPath("$.exception.message").value("Kayıt bulunamadı : Hisse 99"))
+				.andExpect(jsonPath("$.exception.message").value("Hisse bulunamadı"))
 				.andExpect(jsonPath("$.exception.path").value("/fake/not-found"));
 	}
 
 	@Test
-	@DisplayName("Hata yapısı: kayıt çakışması 409 döner")
+	@DisplayName("NFR-API-08 hatanın saati İstanbul saatiyle, saniyeye yuvarlı döner")
+	void hataSaatiIstanbul() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/not-found"))
+				.andExpect(jsonPath("$.exception.createTime").value("2026-12-21T10:00:00"));
+	}
+
+	@Test
+	@DisplayName("Hata yapısı: kayıt çakışması 409 döner, açıklama yoksa genel mesaj kullanılır")
 	void cakismaDoner409() throws java.lang.Exception {
 		mockMvc.perform(get("/fake/conflict"))
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.status").value(409))
-				.andExpect(jsonPath("$.exception.code").value("1003"));
+				.andExpect(jsonPath("$.exception.code").value("1003"))
+				.andExpect(jsonPath("$.exception.message").value("Kayıt çakışması"));
 	}
 
 	@Test
@@ -155,7 +171,7 @@ class GlobalExceptionHandlerTest {
 
 		@GetMapping("/fake/not-found")
 		String notFound() {
-			throw new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Hisse 99"));
+			throw new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Hisse bulunamadı"));
 		}
 
 		@GetMapping("/fake/conflict")

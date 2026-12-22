@@ -59,7 +59,9 @@ class AuthControllerTest extends AuthIntegrationTest {
 
 		registerWith("ali@x.com", PASSWORD, "Başka Ali")
 				.andExpect(status().isConflict())
-				.andExpect(jsonPath("$.exception.code").value("1003"));
+				.andExpect(jsonPath("$.exception.code").value("1003"))
+				.andExpect(jsonPath("$.exception.message").value("Bu e-posta kayıtlı"))
+				.andExpect(jsonPath("$.exception.createTime").value("2026-12-21T10:00:00"));
 	}
 
 	@Test
