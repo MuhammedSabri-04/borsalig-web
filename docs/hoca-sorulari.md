@@ -6,10 +6,10 @@ tags: [borsalig, ydg, sunum]
 
 Her soruda önce söylenecek kısa cevap, gerekirse altında "Detay" var. Detay, hoca üstelerse diye.
 
-**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli) ve Faz 4 (giriş ve yetki). Son güncelleme: 22 Aralık 2026.
+**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki) ve Faz 5 (piyasalar ve fiyat simülatörü). Son güncelleme: 22 Aralık 2026.
 
 > [!note] Faz 2'de kod yazılmadı
-> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Kuyruk, blokaj, test saati gibi kurallar `docs/requirements.md`'de yazılı ama henüz kodlanmadı (Faz 6–10). Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
+> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Kuyruk ve blokaj gibi kurallar `docs/requirements.md`'de yazılı ama henüz kodlanmadı (Faz 6–10). Test saati Faz 5'te kodlandı. Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
 
 ## Önce bunları bil
 
@@ -206,7 +206,7 @@ Detay: Bloke para yine kullanıcının, toplam varlıkta ve lig sıralamasında 
 ### Test hangi saatte çalışırsa çalışsın sonuç nasıl aynı kalıyor?
 "Testlerde zaman ve fiyat sabit. Simülatör kapalı, fiyatı test belirliyor. Saat de `Clock` üzerinden okunuyor, testte istediğimiz ana ayarlanıyor."
 
-Detay: Pipeline gece çalışırsa BIST kapalı olurdu ve emir testleri farklı sonuç verirdi. Bu yüzden sadece test ve ci profilinde saati ayarlayan bir test endpoint'i planlandı; canlıda bu endpoint yok.
+Detay: Pipeline gece çalışırsa BIST kapalı olurdu ve emir testleri farklı sonuç verirdi. Bu yüzden sadece test ve ci profilinde saati ayarlayan bir adres var (`/api/test/clock`, Faz 5). Canlı ayarda bu adresin 404 döndüğünü `LiveProfileTest` denetliyor.
 
 ### Başkasının portföyünü isteyince neden 404 değil 403?
 "Tek bir kural seçtik: kayıt başkasınınsa 403. Testler ve AI ajanı tek bir kod bekliyor."
@@ -286,7 +286,7 @@ Detay: `AuthorizationTest` bunu aynı token'la deniyor: yetki kaldırılınca 40
 ### Rol ile yetki arasındaki fark ne?
 "Rol bir yetki listesi. Endpoint'ler rol adına değil yetki koduna bakıyor, örneğin `ORDER_CREATE`. Böylece admin bir rolün listesini değiştirince kod değişmeden sonuç değişiyor."
 
-Detay: 4 rol, 22 yetki kodu var. Kontrol `@PreAuthorize("hasAuthority('KOD')")` ile yapılıyor. Rol ve yetkileri ekrandan yönetme Faz 8'de. Şu an bu mekanizma sadece testte var olan bir controller ile deneniyor.
+Detay: 4 rol, 22 yetki kodu var. Kontrol `@PreAuthorize("hasAuthority('KOD')")` ile yapılıyor. Rol ve yetkileri ekrandan yönetme Faz 8'de. Faz 5'ten beri gerçek adresler de böyle korunuyor: 13 yönetim adresinin hepsi Yatırımcı ve İzleyici ile denenip 403 aldığı görülüyor (`MarketAuthorizationTest`).
 
 ### Testin yetkiyi gerçekten koruduğunu nereden biliyorsunuz?
 "Bozup denedik. Yetki denetimini açan satırı (`@EnableMethodSecurity`) geçici olarak kaldırdık, 8 testten 6'sı kırıldı. O satır olmadan uygulama hata vermeden çalışıyor ama herkes her şeyi yapabiliyor."
@@ -324,7 +324,58 @@ Detay: `UserServiceTest` bunu gerçek PostgreSQL'de deniyor. Kullanıcı ve 100.
 Detay: Tarayıcı `Accept: text/html` gönderiyor, Spring de JSON hata cevabını yazmayı reddediyordu. Bu başlığı deneyen tek test sahte bir cevap nesnesiyle çalışıyordu ve sadece durum koduna bakıyordu, gerçek sunucudaki 500'ü göremedi. Artık hata cevabı her zaman JSON. Aynı denetimde İngilizce hata mesajları ve veritabanının kabul etmediği bir karakterle 500 dönmesi de bulundu.
 
 ### API dokümanını nasıl güncel tutuyorsunuz?
-"Elle yazmıyoruz, Swagger onu koddan üretiyor. Bir test, giriş ve hesap adreslerinin belgede olduğunu kontrol ediyor."
+"Elle yazmıyoruz, Swagger onu koddan üretiyor. Testler, giriş, hesap, piyasa, varlık ve simülatör adreslerinin belgede olduğunu kontrol ediyor."
+
+---
+
+## Piyasalar ve fiyat simülatörü (Faz 5)
+
+> [!note] Henüz canlıda değil
+> Faz 5 yerelde çalışıyor ve testleri yeşil (22 Ara), ama push edilmedi. Push'tan sonra bu not güncellenmeli.
+
+### Fiyatlar nereden geliyor?
+"Gerçek borsa verisi değil, uygulamanın kendi simülatörü. Açık piyasalardaki varlıkların fiyatı 5 saniyede bir küçük bir oranda rastgele değişiyor."
+
+Detay: Adımların çoğu ±%0,1 civarında, hiçbiri ±%2'yi geçmiyor, fiyat 0,0001'in altına inmiyor. Gerçek piyasa verisi kapsam dışı: kendi simülatörümüz bu proje için yeterli ve daha güvenli, dış bir servise bağlı kalmıyoruz.
+
+### Neden −%2 ile +%2 arasında eşit olasılıkla değiştirmediniz?
+"Ölçtük, fiyat çöküyor. 310 liralık hisse bir günde 95 liraya iniyordu. Küçük adımların daha sık geldiği normal dağılımı seçtik, bir gün sonra 308 lira civarında kalıyor."
+
+Detay: Bir günde binlerce adım var. Bir %2 düşüş ile bir %2 artış birbirini tam götürmez (100 → 98 → 99,96), büyük adımlarda bu kayıp birikiyor. Rakamlar binlerce denemenin ortancası.
+
+### Rastgele çalışan bir şeyi nasıl test ediyorsunuz?
+"Rastgelelik sınıfa dışarıdan veriliyor. Testte sabit bir seed veriyoruz, aynı seed hep aynı fiyat dizisini üretiyor. Böylece 10.000 adımın hiçbirinin %2'yi aşmadığını her çalıştırmada aynı sonuçla denetliyoruz."
+
+Detay: Uygulama `new Random()`, test `new Random(42)` kullanıyor (`PriceGeneratorTest`).
+
+### Simülatör testleri bozmuyor mu?
+"Hayır. Test ve ci profillerinde bu görev hiç oluşmuyor, fiyatı test belirliyor. Canlı ayarda çalıştığını ayrı bir test denetliyor."
+
+Detay: `@ConditionalOnProperty` ile `simulator.enabled` ayarına bağlı. `LiveProfileTest` uygulamayı profilsiz ama test veritabanıyla açıyor ve BTC fiyatının kendiliğinden değiştiğini görüyor. `@EnableScheduling` satırını kaldırıp denedik, bu test kırıldı.
+
+### Biri canlıda test adresleriyle fiyatı değiştiremez mi?
+"Hayır, canlıda o adresler yok. Controller sadece test ve ci profilinde oluşuyor. Geçerli token'la bile 404 döndüğünü bir test denetliyor."
+
+### Piyasanın açık olduğunu nasıl biliyorsunuz?
+"Veritabanında 'açık' diye bir alan yok, her istekte saate göre hesaplıyoruz. BIST 10:00:00'da açık, 18:00:00'da kapalı."
+
+Detay: Saat `Clock`'tan ve İstanbul saatiyle okunuyor, canlı sunucu UTC'de çalışsa da sonuç değişmiyor. Resmî tatiller kapsam dışı.
+
+### Simülatör fiyatı değiştirirken yönetici de fiyat olayı gönderirse?
+"İkisi de uygulanıyor. İşlemler satırı kilitleyerek okuyor, ikincisi birincinin bitmesini bekliyor. Örneğin fiyat 100'den 101'e çıkarken −%5 gelirse sonuç 95,95 oluyor. Kilit olmasa 101'e çıkaran değişiklik kaybolurdu."
+
+Detay: Kilit `PESSIMISTIC_WRITE`, yani PostgreSQL'de satır kilidi. `PriceServiceTest` bunu gerçek veritabanında deniyor. Kilidi kaldırınca bu test kırıldı.
+
+### Kayıtlı kodu önce sorguluyorsunuz, veritabanı hatasını neden ayrıca yakalıyorsunuz?
+"Aynı kodla aynı anda gelen iki istek sorguyu birlikte geçebilir. İkincisini veritabanındaki unique kısıtı durduruyor. O hatayı yakalamasak kullanıcı 409 yerine 500 görürdü."
+
+### Varlığı olan bir piyasa silinirse ne olur?
+"Silinmiyor, 422 dönüyor ve pasifleştirme öneriliyor. Buna veritabanındaki yabancı anahtar karar veriyor, biz hatayı anlaşılır bir mesaja çeviriyoruz."
+
+Detay: Emri, pozisyonu, alarmı veya izleme kaydı olan varlık için de aynı. Her tablo için ayrı sorgu yazmadığımız için sonradan eklenen bir tablo unutulmuyor.
+
+### Neden bütün varlıkları tek seferde döndürmüyorsunuz?
+"Liste sayfalı: bir istekte varsayılan 20, en fazla 100 kayıt geliyor. Cevapta toplam kayıt ve sayfa sayısı da var."
 
 ---
 
@@ -346,3 +397,5 @@ Cevapları kapatıp şunları sesli anlat:
 12. Bir istek token'la geldiğinde sırayla neler oluyor?
 13. Yetkiler neden token'da değil, bunun bedeli ne?
 14. 401, 403, 409 ve 422'ye birer örnek ver.
+15. Rastgele çalışan simülatörü test nasıl denetliyor, test profilinde neden kapalı?
+16. Fiyat değişirken gelen piyasa olayında kilit ne işe yarıyor? 100 → 101 → 95,95 örneğiyle anlat.
