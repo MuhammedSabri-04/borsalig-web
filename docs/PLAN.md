@@ -203,15 +203,15 @@ Kod yazmadan önce. AI ajanı ve testler bu dosyadan beslenir.
 Prompt: `docs/prompts/05-kimlik-dogrulama-ve-yetki.md` (mobil 06 §10'u uygular). `/admin/users` ve `/admin/roles` bu fazda değil, Faz 8'de (22 Ara kararı).
 
 - [x] Prompt dokümanı (P-5.1 … P-5.10) kullanıcı onayladı ve commit'lendi
-- [ ] `JwtService`, `JwtAuthenticationFilter` (header yoksa isteği olduğu gibi geçirir)
-- [ ] `SecurityConfig`: tek JWT zinciri (`/api/**` korumalı, React'in statik dosyaları açık), `@EnableMethodSecurity`. Açık olan sadece `register` ve `login`; adreste rol kuralı yok, her endpoint yetki koduna bakar (B18)
-- [ ] `User.getAuthorities()` hem rolü hem yetki kodlarını döndürür
+- [x] `JwtService`, `JwtAuthenticationFilter` (header yoksa isteği olduğu gibi geçirir)
+- [x] `SecurityConfig`: tek JWT zinciri (`/api/**` korumalı, React'in statik dosyaları açık), `@EnableMethodSecurity`. Açık olan sadece `register` ve `login`; adreste rol kuralı yok, her endpoint yetki koduna bakar (B18)
+- [x] `User.getAuthorities()` hem rolü hem yetki kodlarını döndürür
 - [ ] `IAuthController` / `IAuthService`: kayıt, giriş, çıkış
 - [ ] `IUserController` / `IUserService`: `GET/PUT /users/me`, `PUT /users/me/password` (B2)
-- [ ] 401 ve 403 cevapları JSON ve sabit formatta (mobil bunları okuyacak)
-- [ ] Validasyon hatası alan bazlı liste: `[{field, message}]` (B10)
+- [x] 401 ve 403 cevapları JSON ve sabit formatta (mobil bunları okuyacak)
+- [x] Validasyon hatası alan bazlı liste: `[{field, message}]` (B10)
 - [ ] springdoc: `/swagger-ui`, `/v3/api-docs`
-- [ ] Unit: `JwtService` (üretme, doğrulama, süresi dolmuş token, oynanmış token)
+- [x] Unit: `JwtService` (üretme, doğrulama, süresi dolmuş token, oynanmış token)
 - [ ] Integration: tokensız istekte 401, yetkisiz rolde 403, başarılı ve başarısız giriş; yetki ve rol değişikliği aynı token'la hemen geçerli (sadece testte var olan bir controller ile)
 - [x] Push'tan önce: Render'da `JWT_SECRET` tanımlı ve en az 32 karakter (bu faza kadar hiçbir kod okumuyordu; kullanıcı 22 Ara'da kontrol etti)
 
