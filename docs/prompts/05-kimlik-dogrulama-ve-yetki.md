@@ -161,7 +161,7 @@ unit/jwt/JwtServiceTest (saat 2026-12-21T10:00, Europe/Istanbul):
 - FR-AUTH-05 giriş 21 Ara 10:00 ise expiresAt 22 Ara 10:00; parseUserId aynı id'yi verir
 - FR-AUTH-10 expiresAt'tan 1 saniye sonra geçersiz, 1 saniye önce geçerli
 - FR-AUTH-09 imzanın ve gövdenin ORTASINDAN bir karakter değişince geçersiz. Son karakteri değiştirme: base64'te son karakterin artık bitleri imzayı bozmayabilir, test bazen kırılır
-- FR-AUTH-09 başka secret'la imzalanan token, boş metin ve "abc" geçersiz
+- FR-AUTH-09 başka secret'la imzalanan token, imzasız token (alg: none), boş metin ve "abc" geçersiz
 - NFR-SEC-02 31 karakterlik secret ile servis oluşmaz
 - FR-ROLE-04 token'ın gövdesinde rol ve yetki kodu geçmez (base64 çözülüp bakılır)
 unit/model/UserTest:
@@ -271,4 +271,5 @@ Her yeni test sınıfının ilk satırı: // P-5.9 veya P-5.10 – <kısa açık
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
 | 22 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Kararlar kullanıcıdan: yönetim endpoint'leri Faz 8'de, DTO adları `DtoX` / `DtoXIU`, şifre üst sınırı 72 bayt | Kullanıcı onayladı. Mobil 06'da olmayan kararlar (hata kodları, şifre sınırı, alan adları) mobil oturum için ayrı bir prompt olarak verildi 🔗 | |
-| 22 Ara | P-5.1 (testleri P-5.9'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `MessageType` 1007 ve 1008, `ApiFieldError`, `GlobalExceptionHandler` (validasyon listesi, pasif hesap), `SecurityErrorHandler`. Unit 22/22, integration 32/32 yeşil | Koddan önce prompt'a eklendi: resolver cevap üretemezse `sendError` (güvenlik hatası 200 kalmasın) ve `SecurityErrorHandlerTest` | |
+| 22 Ara | P-5.1 (testleri P-5.9'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `MessageType` 1007 ve 1008, `ApiFieldError`, `GlobalExceptionHandler` (validasyon listesi, pasif hesap), `SecurityErrorHandler`. Unit 22/22, integration 32/32 yeşil | Koddan önce prompt'a eklendi: resolver cevap üretemezse `sendError` (güvenlik hatası 200 kalmasın) ve `SecurityErrorHandlerTest` | `e3f97f4` |
+| 22 Ara | P-5.2 (testleri P-5.9'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `JwtService`: 24 saatlik token, `sub` = kullanıcı id'si, saat `Clock`'tan. `JwtServiceTest` 9 test. Unit 31/31, integration 32/32 yeşil | Test listesine imzasız token (alg: none) eklendi. `application-test.yml`'deki rastgele secret P-5.10'dan buraya alındı: `JwtService` bean olunca bütün context'ler secret ister | |

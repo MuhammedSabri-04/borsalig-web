@@ -213,7 +213,7 @@ Prompt: `docs/prompts/05-kimlik-dogrulama-ve-yetki.md` (mobil 06 §10'u uygular)
 - [ ] springdoc: `/swagger-ui`, `/v3/api-docs`
 - [ ] Unit: `JwtService` (üretme, doğrulama, süresi dolmuş token, oynanmış token)
 - [ ] Integration: tokensız istekte 401, yetkisiz rolde 403, başarılı ve başarısız giriş; yetki ve rol değişikliği aynı token'la hemen geçerli (sadece testte var olan bir controller ile)
-- [ ] Push'tan önce: Render'da `JWT_SECRET` tanımlı ve en az 32 karakter (bu faza kadar hiçbir kod okumuyordu)
+- [x] Push'tan önce: Render'da `JWT_SECRET` tanımlı ve en az 32 karakter (bu faza kadar hiçbir kod okumuyordu; kullanıcı 22 Ara'da kontrol etti)
 
 **Bitti sayılır:** canlıda kayıt ve giriş çalışıyor.
 
