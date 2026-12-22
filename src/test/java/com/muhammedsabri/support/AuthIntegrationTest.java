@@ -32,7 +32,7 @@ import com.muhammedsabri.starter.BorsaligWebApplication;
 // Bu yüzden veriler kalıcıdır; her test kendi e-postasını üretir.
 @Tag("integration")
 @ActiveProfiles("test")
-@Import({ TestcontainersConfiguration.class, AuthIntegrationTest.ClockConfig.class })
+@Import({ TestcontainersConfiguration.class, AuthIntegrationTest.ClockConfig.class, PermissionProbeController.class })
 @AutoConfigureMockMvc
 @SpringBootTest(classes = BorsaligWebApplication.class)
 public abstract class AuthIntegrationTest {

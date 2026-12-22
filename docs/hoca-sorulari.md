@@ -6,7 +6,7 @@ tags: [borsalig, ydg, sunum]
 
 Her soruda önce söylenecek kısa cevap, gerekirse altında "Detay" var. Detay, hoca üstelerse diye.
 
-**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD) ve Faz 3 (veri modeli). Son güncelleme: 21 Aralık 2026.
+**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli) ve Faz 4 (giriş ve yetki). Son güncelleme: 22 Aralık 2026.
 
 > [!note] Faz 2'de kod yazılmadı
 > Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Kuyruk, blokaj, test saati gibi kurallar `docs/requirements.md`'de yazılı ama henüz kodlanmadı (Faz 6–10). Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
@@ -158,8 +158,12 @@ Detay: 15 saniyede bir, en fazla 15 dakika soruyor. İkisine birden bakıyor, ç
 ### 401 ile 403 arasındaki fark ne?
 "401: kim olduğunu bilmiyorum, giriş yap. 403: kim olduğunu biliyorum ama yetkin yok."
 
+Detay: İkisi de aynı JSON formatında döner ve içinde bir kod var: 401'de `1005` (token yok veya geçersiz), `1007` (hesap pasif), `1008` (e-posta veya şifre hatalı), 403'te `1006`. Mobil ve testler hatayı Türkçe metinden değil bu koddan ayırt ediyor.
+
 ### Yeni bir endpoint yazıp güvenliğini unutursanız?
-"Varsayılan kural kapalı: açıkça izin vermediğimiz her adres giriş istiyor. Bunu koruyan bir integration testimiz var."
+"`/api` altındaki her adres varsayılan olarak token istiyor, açık olan sadece kayıt ve giriş. Yani unutsak bile giriş yapmamış biri ulaşamaz. Bunu koruyan bir integration testimiz var."
+
+Detay: Endpoint'in **yetki kodunu** unutursak giriş yapmış herkes ulaşabilir, onu varsayılan kural yakalamaz. Bu yüzden gereksinimlerde her modülün "yetkisiz rol 403 alır" maddesi var ve testi o modülle birlikte yazılıyor. `/api` dışındaki adresler açık, çünkü orada sadece web arayüzünün dosyaları ve Swagger olacak.
 
 ---
 
@@ -258,6 +262,66 @@ Detay: İki yatırımcı olmasının nedeni, birinin diğerinin portföyüne eri
 
 ---
 
+## Giriş ve yetki (Faz 4)
+
+> [!warning] Henüz canlıda değil
+> Kod ve testler bitti (22 Ara), push yapılmadı. Canlıya çıkınca bu not güncellenmeli.
+
+### Giriş nasıl çalışıyor?
+"Kullanıcı e-posta ve şifresini gönderiyor, doğruysa 24 saat geçerli bir JWT alıyor. Sonraki her istekte bu token'ı başlıkta gönderiyor. Sunucuda oturum tutmuyoruz."
+
+Detay: Token'ın içinde sadece kullanıcı id'si ve süresi var. `JwtAuthenticationFilter` her istekte imzayı kontrol ediyor ve kullanıcıyı veritabanından buluyor.
+
+### Biri token'ı değiştirip başkası gibi davranamaz mı?
+"Hayır. Token sunucudaki gizli anahtarla imzalı, tek karakteri değişse imza tutmuyor ve 401 dönüyor. Bunun testi var."
+
+Detay: Anahtar `JWT_SECRET` ortam değişkeninden geliyor, kodda yok. 32 bayttan kısaysa uygulama açılmıyor. Token'ın **çalınması** ayrı konu: çalan kişi en fazla 24 saat kullanabilir, bu yüzden mobil onu telefonun şifreli deposunda saklayacak (mobil tarafın kararı, henüz kodlanmadı).
+
+### Yetkileri neden token'a yazmadınız? Her istekte veritabanına gitmek yavaş değil mi?
+"İstek başına fazladan bir okuma var. Karşılığında admin bir yetkiyi kaldırdığında ya da hesabı pasifleştirdiğinde değişiklik bir sonraki istekte geçerli oluyor. Token'a yazsaydık 24 saat beklerdik."
+
+Detay: `AuthorizationTest` bunu aynı token'la deniyor: yetki kaldırılınca 403, geri verilince 200, yeniden giriş yok.
+
+### Rol ile yetki arasındaki fark ne?
+"Rol bir yetki listesi. Endpoint'ler rol adına değil yetki koduna bakıyor, örneğin `ORDER_CREATE`. Böylece admin bir rolün listesini değiştirince kod değişmeden sonuç değişiyor."
+
+Detay: 4 rol, 22 yetki kodu var. Kontrol `@PreAuthorize("hasAuthority('KOD')")` ile yapılıyor. Rol ve yetkileri ekrandan yönetme Faz 8'de. Şu an bu mekanizma sadece testte var olan bir controller ile deneniyor.
+
+### Testin yetkiyi gerçekten koruduğunu nereden biliyorsunuz?
+"Bozup denedik. Yetki denetimini açan satırı (`@EnableMethodSecurity`) geçici olarak kaldırdık, 8 testten 6'sı kırıldı. O satır olmadan uygulama hata vermeden çalışıyor ama herkes her şeyi yapabiliyor."
+
+### Şifreler nasıl saklanıyor?
+"BCrypt hash'i olarak. Geri çevrilemiyor, giriş yaparken yazılan şifre hash ile karşılaştırılıyor. Cevaplarda şifre veya hash yok, kayıt ve giriş cevabında bunu test de ediyoruz."
+
+Detay: Şifre en az 8 karakter, en fazla 72 bayt. 72, BCrypt'in sınırı. Türkçe harfler 2 bayt olduğu için karakter değil bayt sayılıyor. Kontrol olmasaydı uzun şifreyle kayıt 500 hatası verirdi.
+
+### Yanlış şifre ile kayıtsız e-posta neden aynı mesajı alıyor?
+"Farklı olsaydı biri e-postaları deneyerek kimin üye olduğunu öğrenebilirdi. Hesabın pasif olduğunu da sadece doğru şifreyi yazana söylüyoruz."
+
+Detay: Kayıt ekranı "Bu e-posta kayıtlı" dediği için bu bilgi oradan yine öğrenilebilir. Hoca üstelerse bunu açıkça söyle: kullanıcının neden kaydolamadığını bilmesi için böyle seçildi.
+
+### Çıkış yapınca token iptal oluyor mu?
+"Hayır. Sunucu oturum tutmadığı için token'ı istemci siliyor. Token en geç 24 saatte geçersiz oluyor, hesap pasifleştirilirse hemen."
+
+### CSRF korumasını neden kapattınız?
+"CSRF, tarayıcının çerezi kendiliğinden göndermesinden yararlanır. Biz çerez kullanmıyoruz, token'ı istemci başlığa kendisi yazıyor. Başka bir site bunu yapamaz."
+
+### İki kişi aynı anda aynı e-postayla kaydolursa?
+"Biri kaydoluyor, öbürü 409 alıyor. Önce kontrol ediyoruz, ama kontrol ile kayıt arasında başkası girebilir. Bunu kesin olarak veritabanındaki unique kısıtı engelliyor, biz de o hatayı 409'a çeviriyoruz."
+
+Detay: `UserServiceTest` bunu gerçek PostgreSQL'de deniyor. Kullanıcı ve 100.000'lik portföyü tek transaction'da oluşuyor, yani portföysüz kullanıcı kalmıyor.
+
+### 24 saat sonra token'ın geçersiz olduğunu nasıl test ettiniz?
+"Uygulama saati `Clock` nesnesinden okuyor. Testte bu saati kendimiz ayarlıyoruz: bitişten 1 saniye öncesine alınca istek geçiyor, 1 saniye sonrasına alınca 401 dönüyor. Beklemek gerekmiyor."
+
+### Neden DTO kullandınız, entity'yi neden doğrudan dönmediniz?
+"Entity'de şifre hash'i var. Ayrıca tablo değişince mobilin okuduğu JSON da değişirdi. DTO ile neyin dışarı çıktığını biz seçiyoruz."
+
+### API dokümanını nasıl güncel tutuyorsunuz?
+"Elle yazmıyoruz, Swagger onu koddan üretiyor. Bir test, giriş ve hesap adreslerinin belgede olduğunu kontrol ediyor."
+
+---
+
 ## Cevaplamadan önce kendini dene
 
 Cevapları kapatıp şunları sesli anlat:
@@ -273,3 +337,6 @@ Cevapları kapatıp şunları sesli anlat:
 9. AI ajanında hatayı kim buluyor, LLM mi Java mı?
 10. Kişisel portföy tekliği neden düz UNIQUE ile değil kısmi index ile sağlanıyor?
 11. Optimistic locking'i bir örnekle anlat.
+12. Bir istek token'la geldiğinde sırayla neler oluyor?
+13. Yetkiler neden token'da değil, bunun bedeli ne?
+14. 401, 403, 409 ve 422'ye birer örnek ver.

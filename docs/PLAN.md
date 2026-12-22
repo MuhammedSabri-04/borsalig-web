@@ -8,7 +8,7 @@ tags: [borsalig, ydg, plan]
 > Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
 > Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
 
-**Şu an:** Faz 4 (Faz 3 bitti 21 Ara)
+**Şu an:** Faz 4 (kod ve testler bitti 22 Ara; push ve canlıda kayıt + giriş kontrolü kaldı)
 
 **İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
 
@@ -212,7 +212,7 @@ Prompt: `docs/prompts/05-kimlik-dogrulama-ve-yetki.md` (mobil 06 §10'u uygular)
 - [x] Validasyon hatası alan bazlı liste: `[{field, message}]` (B10)
 - [x] springdoc: `/swagger-ui`, `/v3/api-docs`
 - [x] Unit: `JwtService` (üretme, doğrulama, süresi dolmuş token, oynanmış token)
-- [ ] Integration: tokensız istekte 401, yetkisiz rolde 403, başarılı ve başarısız giriş; yetki ve rol değişikliği aynı token'la hemen geçerli (sadece testte var olan bir controller ile)
+- [x] Integration: tokensız istekte 401, yetkisiz rolde 403, başarılı ve başarısız giriş; yetki ve rol değişikliği aynı token'la hemen geçerli (sadece testte var olan bir controller ile)
 - [x] Push'tan önce: Render'da `JWT_SECRET` tanımlı ve en az 32 karakter (bu faza kadar hiçbir kod okumuyordu; kullanıcı 22 Ara'da kontrol etti)
 
 **Bitti sayılır:** canlıda kayıt ve giriş çalışıyor.

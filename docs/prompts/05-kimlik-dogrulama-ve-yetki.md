@@ -209,7 +209,7 @@ integration/controller/UserControllerTest:
 - FR-AUTH-14 doğru eski şifreyle 200, yeni şifreyle giriş 200, eskisiyle 401; yanlış eski şifre 422; kısa yeni şifre 400
 integration/security/AuthorizationTest (probe controller ile):
 - INV-08 /probe/order: Yatırımcı 200; İzleyici, Admin, Piyasa Yöneticisi 403 (1006, ApiError)
-- FR-ROLE-04 ORDER_CREATE rolden çıkarılınca aynı token 403, geri eklenince 200, yeniden giriş yok
+- FR-ROLE-04 ORDER_CREATE rolden çıkarılınca aynı token 403 ve /users/me'deki permissions'ta kod yok, geri eklenince 200, yeniden giriş yok
 - FR-USR-04 kullanıcının rolü İzleyici yapılınca aynı token 403
 - NFR-SEC-08 Yatırımcı rolüne REPORT_READ verilince /probe/report 200, geri alınınca 403
 - NFR-SEC-07 /probe/boom 500 (9999); gövdede "gizli-ic-detay" ve "Exception" sınıf adı yok
@@ -269,17 +269,17 @@ Her yeni test sınıfının ilk satırı: // P-5.9 veya P-5.10 – <kısa açık
 
 | Komut | Sonuç |
 |---|---|
-| `./mvnw test "-DexcludedGroups=integration,e2e"` | |
-| `./mvnw test "-Dgroups=integration"` | |
-| `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"`, Swagger'dan kayıt → Authorize → `/users/me` | |
-| AC-5.1…5.22 | |
+| `./mvnw test "-DexcludedGroups=integration,e2e"` | ✅ 22 Ara: 63 test, 0 hata (Docker'sız) |
+| `./mvnw test "-Dgroups=integration"` | ✅ 22 Ara: 74 test, 0 hata. AuthControllerTest 13, UserControllerTest 8, AuthorizationTest 8, SecurityConfigTest 14, UserRepositoryTest 2, UserServiceTest 1, önceki fazlardan 28 |
+| `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"`, Swagger'dan kayıt → Authorize → `/users/me` | ✅ 22 Ara: kullanıcı tarayıcıda denedi, Authorize sonrası `GET /users/me` 200, Swagger'dan token silinince 401 ("Kimlik doğrulaması gerekli"). Kayıt → giriş → `/users/me` → çıkış `curl` ile de çalıştı |
+| AC-5.1…5.22 | ✅ AC-5.1…5.21 yukarıdaki testlerle karşılandı (AC-5.18'in "yml'de secret yok" kısmı aranarak). AC-5.22'nin canlı kısmı push sonrası. `@EnableMethodSecurity` geçici olarak kaldırılınca `AuthorizationTest`'in 8 testinden 6'sı kırıldı, yani test yetki denetimini gerçekten koruyor |
 | Pipeline ve canlıda kayıt + giriş (push sonrası) | |
 
 ## Kullanım kaydı
 
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
-| 22 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Kararlar kullanıcıdan: yönetim endpoint'leri Faz 8'de, DTO adları `DtoX` / `DtoXIU`, şifre üst sınırı 72 bayt | Kullanıcı onayladı. Mobil 06'da olmayan kararlar (hata kodları, şifre sınırı, alan adları) mobil oturum için ayrı bir prompt olarak verildi 🔗 | |
+| 22 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Kararlar kullanıcıdan: yönetim endpoint'leri Faz 8'de, DTO adları `DtoX` / `DtoXIU`, şifre üst sınırı 72 bayt | Kullanıcı onayladı. Mobil 06'da olmayan kararlar (hata kodları, şifre sınırı, alan adları) mobil oturum için ayrı bir prompt olarak verildi 🔗 | `08e0024` |
 | 22 Ara | P-5.1 (testleri P-5.9'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `MessageType` 1007 ve 1008, `ApiFieldError`, `GlobalExceptionHandler` (validasyon listesi, pasif hesap), `SecurityErrorHandler`. Unit 22/22, integration 32/32 yeşil | Koddan önce prompt'a eklendi: resolver cevap üretemezse `sendError` (güvenlik hatası 200 kalmasın) ve `SecurityErrorHandlerTest` | `e3f97f4` |
 | 22 Ara | P-5.2 (testleri P-5.9'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `JwtService`: 24 saatlik token, `sub` = kullanıcı id'si, saat `Clock`'tan. `JwtServiceTest` 9 test. Unit 31/31, integration 32/32 yeşil | Test listesine imzasız token (alg: none) eklendi. `application-test.yml`'deki rastgele secret P-5.10'dan buraya alındı: `JwtService` bean olunca bütün context'ler secret ister | `ad2be33` |
 | 22 Ara | P-5.3 (testleri P-5.9 ve P-5.10'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `User` artık `UserDetails`; `findWithRoleById` ve `findWithRoleByEmail`; `JwtAuthenticationFilter`. Unit 40/40, integration 34/34 yeşil | Test listesine `JwtAuthenticationFilterTest` (6) ve `UserRepositoryTest` (2) eklendi. Filtre henüz zincire bağlı değil (P-5.4) | `a6ca1e7` |
@@ -287,5 +287,6 @@ Her yeni test sınıfının ilk satırı: // P-5.9 veya P-5.10 – <kısa açık
 | 22 Ara | P-5.5 (testleri P-5.9'dan) | Claude Opus 5.6 (Claude Code, VS Code) | 6 DTO record'u, `@ValidPassword` ve `PasswordValidator`. `PasswordValidatorTest` 10 test. Unit 50/50, integration 41/41 yeşil | Test listesine 36 Türkçe harf (tam 72 bayt) sınırı eklendi, mobil 06 §12 ile aynı. Cevap JSON'unun biçimi (`expiresAt`, sıralı yetkiler, yok sayılan `role`) geçici bir testle denendi, kalıcısı `AuthControllerTest` | `bddef20` |
 | 22 Ara | P-5.6 (testleri P-5.9 ve P-5.10'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `IUserService`, `IAuthService` ve impl'leri; `CiTestUserInitializer` `createUser`'ı çağırıyor (testi değişmeden yeşil). `UserServiceImplTest` 8, `AuthServiceImplTest` 4, `UserServiceTest` 1 test. Unit 62/62, integration 42/42 yeşil | Test listesine eklendi: eşzamanlı kaydın gerçek PostgreSQL'deki sonucu (`UserServiceTest`), doğru giriş ve doğru şifre değişikliği. Kayıt → giriş → ad ve şifre değiştirme → pasif hesap akışı gerçek veritabanıyla geçici bir testte denendi, kalıcısı P-5.10 | `a083b58` |
 | 22 Ara | P-5.7 (testleri P-5.10'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `IAuthController`, `IUserController` ve impl'leri: 6 endpoint. `MutableClock`, `AuthIntegrationTest`, `AuthControllerTest` 13, `UserControllerTest` 8 test. Unit 62/62, integration 63/63 yeşil. Akış geçici bir PostgreSQL ile açılan uygulamada `curl` ile de denendi | `PermissionProbeController` `AuthIntegrationTest`'e P-5.10'da `AuthorizationTest` ile eklenecek | `951451e` |
-| 22 Ara | P-5.1 (düzeltme) | Claude Opus 5.6 (Claude Code, VS Code) | Hata mesajının ön eki kalktı ("Kayıt çakışması : Bu e-posta kayıtlı" → "Bu e-posta kayıtlı"), `createTime` İstanbul saatiyle döner. Unit 63/63 yeşil | Uygulama `curl` ile denenirken görüldü, kullanıcı onayladı. Yarım kalan iki açıklama tam cümle yapıldı ("Kullanıcı bulunamadı", "Rol bulunamadı: …") | |
-| 22 Ara | P-5.8 (testleri P-5.10'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `OpenApiConfig`: `bearerAuth`, sunucu adresi `/`. `SecurityConfigTest` 11 → 14 test. Unit 63/63, integration 66/66 yeşil | Koddan önce prompt'a `springdoc.swagger-ui.path: /swagger-ui` eklendi: varsayılan adres `/swagger-ui.html`, gereksinim `/swagger-ui` diyor | |
+| 22 Ara | P-5.1 (düzeltme) | Claude Opus 5.6 (Claude Code, VS Code) | Hata mesajının ön eki kalktı ("Kayıt çakışması : Bu e-posta kayıtlı" → "Bu e-posta kayıtlı"), `createTime` İstanbul saatiyle döner. Unit 63/63 yeşil | Uygulama `curl` ile denenirken görüldü, kullanıcı onayladı. Yarım kalan iki açıklama tam cümle yapıldı ("Kullanıcı bulunamadı", "Rol bulunamadı: …") | `48720de` |
+| 22 Ara | P-5.8 (testleri P-5.10'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `OpenApiConfig`: `bearerAuth`, sunucu adresi `/`. `SecurityConfigTest` 11 → 14 test. Unit 63/63, integration 66/66 yeşil | Koddan önce prompt'a `springdoc.swagger-ui.path: /swagger-ui` eklendi: varsayılan adres `/swagger-ui.html`, gereksinim `/swagger-ui` diyor | `63d3be8` |
+| 22 Ara | P-5.10 (son parça) | Claude Opus 5.6 (Claude Code, VS Code) | `PermissionProbeController`, `AuthorizationTest` 8 test. Unit 63/63, integration 74/74 yeşil. P-5.9 ve P-5.10'un diğer testleri önceki adımlarda kodla birlikte yazıldı | FR-ROLE-04'ün `/users/me` kısmı test listesinde eksikti, eklendi | |
