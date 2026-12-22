@@ -87,6 +87,8 @@ Bağımlılıklar constructor ile: UserRepository, RoleRepository, PortfolioRepo
 Yalnızca bu sınıf ve application-ci.yml değişir. Pipeline'a TEST_USER_PASSWORD eklenmesi Faz 10'dadır (uygulama ci profiliyle ilk orada açılır).
 ```
 
+> **Sonraki değişiklik (Faz 4):** P-5.6 ile `createUser`'a bağlandı. Kullanıcı ve portföy oluşturan satırlar artık `UserServiceImpl`'de; kullanıcı listesi, idempotent kontrol ve şifrenin kaynağı aynı.
+
 ### P-4.6 – Integration testleri
 ```text
 src/test/java/com/muhammedsabri/integration/repository/ altında, @Tag("integration") @ActiveProfiles("test") @Import(TestcontainersConfiguration.class) @SpringBootTest(classes = BorsaligWebApplication.class) ile:
