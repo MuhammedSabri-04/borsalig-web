@@ -84,6 +84,16 @@ class SecurityConfigTest {
 				.andExpect(jsonPath("$.exception.message").isNotEmpty());
 	}
 
+	// Tarayıcı adres çubuğundan açılan sayfada Accept text/html olur.
+	@ParameterizedTest(name = "Accept: {0}")
+	@ValueSource(strings = { "text/html", "text/plain" })
+	@DisplayName("NFR-API-02 JSON istemeyen istemci de tokensız 401 ve ApiError alır (500 değil)")
+	void jsonIstemeyenIstemci(String accept) throws Exception {
+		mockMvc.perform(get("/api/v1/orders").header(HttpHeaders.ACCEPT, accept))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.exception.code").value("1005"));
+	}
+
 	@ParameterizedTest(name = "POST {0}")
 	@ValueSource(strings = { "/api/v1/auth/register", "/api/v1/auth/login" })
 	@DisplayName("NFR-SEC-03 kayıt ve giriş tokensız çalışır")
@@ -115,9 +125,12 @@ class SecurityConfigTest {
 	}
 
 	@Test
-	@DisplayName("NFR-SEC-03 /api dışındaki adres girişsiz 401 dönmez")
+	@DisplayName("NFR-SEC-03 / NFR-API-08 /api dışındaki olmayan adres girişsiz 401 değil 404 döner, mesajı Türkçedir")
 	void apiDisindakiAdresAcik() throws Exception {
-		mockMvc.perform(get("/olmayan-adres")).andExpect(status().isNotFound());
+		mockMvc.perform(get("/olmayan-adres"))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.exception.code").value("1001"))
+				.andExpect(jsonPath("$.exception.message").value("Adres bulunamadı"));
 	}
 
 	@Test

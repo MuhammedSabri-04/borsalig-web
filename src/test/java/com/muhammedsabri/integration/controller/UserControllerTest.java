@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.muhammedsabri.support.AuthIntegrationTest;
@@ -84,11 +86,12 @@ class UserControllerTest extends AuthIntegrationTest {
 				.andExpect(jsonPath("$.data.role").value("INVESTOR"));
 	}
 
-	@Test
-	@DisplayName("FR-AUTH-13 boş ad 400 alır")
-	void bosAd() throws Exception {
+	@ParameterizedTest(name = "{0}")
+	@CsvSource({ "boş, ' '", "NUL karakterli, 'Ali\\u0000Can'" })
+	@DisplayName("FR-AUTH-13 geçersiz ad 400 alır")
+	void gecersizAd(String aciklama, String ad) throws Exception {
 		mockMvc.perform(withToken(withBody(put("/api/v1/users/me"), """
-				{"displayName": " "}"""), token))
+				{"displayName": "%s"}""".formatted(ad)), token))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.exception.message[*].field", contains("displayName")));
 	}

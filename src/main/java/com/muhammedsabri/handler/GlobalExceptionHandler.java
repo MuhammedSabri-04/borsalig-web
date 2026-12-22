@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.muhammedsabri.exception.BaseException;
 import com.muhammedsabri.exception.MessageType;
@@ -70,6 +72,15 @@ public class GlobalExceptionHandler {
         return build(MessageType.VALIDATION_ERROR, "İstek gövdesi okunamadı", request);
     }
 
+    // Adreste veya sorguda yanlış tip (ör. /instruments/abc). Ayrı ele alınmazsa aşağıdaki genel handler 500 döner.
+    @ExceptionHandler(value = { MethodArgumentTypeMismatchException.class })
+    public ResponseEntity<ApiError<List<ApiFieldError>>> handleTypeMismatch(
+            MethodArgumentTypeMismatchException exception, WebRequest request) {
+
+        return build(MessageType.VALIDATION_ERROR, List.of(new ApiFieldError(exception.getName(), "Geçersiz değer")),
+                request);
+    }
+
     // 401 ve 403 ayrı ele alınır: aşağıdaki genel handler bunları da yakalayıp 500'e çevirirdi.
     // @PreAuthorize reddi (AuthorizationDeniedException) AccessDeniedException'ın alt sınıfıdır.
     @ExceptionHandler(value = { AccessDeniedException.class })
@@ -101,12 +112,25 @@ public class GlobalExceptionHandler {
             int status = errorResponse.getStatusCode().value();
             MessageType type = status == 404 ? MessageType.NO_RECORD_EXIST
                     : status == 400 ? MessageType.VALIDATION_ERROR : MessageType.GENERAL_EXCEPTION;
-            return build(status, type.getCode(), errorResponse.getBody().getDetail(), request);
+            return build(status, type.getCode(), frameworkMessage(status), request);
         }
 
         // İç hata mesajı dışarı verilmez (bilgi sızıntısı), sadece loga yazılır.
         log.error("Beklenmeyen hata", exception);
         return build(MessageType.GENERAL_EXCEPTION, MessageType.GENERAL_EXCEPTION.getMessage(), request);
+    }
+
+    // Spring'in kendi metni İngilizcedir ("Method 'DELETE' is not supported."), cevaba Türkçesi yazılır (NFR-API-08).
+    private static String frameworkMessage(int status) {
+
+        return switch (status) {
+            case 400 -> MessageType.VALIDATION_ERROR.getMessage();
+            case 404 -> "Adres bulunamadı";
+            case 405 -> "Bu adres için HTTP metodu desteklenmiyor";
+            case 406 -> "İstenen cevap biçimi desteklenmiyor";
+            case 415 -> "İstek gövdesi JSON olmalı (Content-Type: application/json)";
+            default -> MessageType.GENERAL_EXCEPTION.getMessage();
+        };
     }
 
     private String getHostName() {
@@ -138,7 +162,8 @@ public class GlobalExceptionHandler {
 
         apiError.setException(exception);
 
-        return ResponseEntity.status(HttpStatus.valueOf(status)).body(apiError);
+        // Hata her zaman JSON'dur. Yazılmazsa tarayıcının isteğinde (Accept: text/html) Spring gövdeyi üretemez, 401 500'e döner.
+        return ResponseEntity.status(HttpStatus.valueOf(status)).contentType(MediaType.APPLICATION_JSON).body(apiError);
     }
 
 }

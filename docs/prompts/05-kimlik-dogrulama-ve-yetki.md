@@ -281,10 +281,11 @@ Her yeni test sınıfının ilk satırı: // P-5.9 veya P-5.10 – <kısa açık
 
 | Komut | Sonuç |
 |---|---|
-| `./mvnw test "-DexcludedGroups=integration,e2e"` | ✅ 22 Ara: 63 test, 0 hata (Docker'sız) |
-| `./mvnw test "-Dgroups=integration"` | ✅ 22 Ara: 74 test, 0 hata. AuthControllerTest 13, UserControllerTest 8, AuthorizationTest 8, SecurityConfigTest 14, UserRepositoryTest 2, UserServiceTest 1, önceki fazlardan 28 |
+| `./mvnw test "-DexcludedGroups=integration,e2e"` | ✅ 22 Ara: 73 test, 0 hata (Docker'sız). İlk bitişte 63'tü, denetim düzeltmeleriyle 10 test eklendi |
+| `./mvnw test "-Dgroups=integration"` | ✅ 22 Ara: 78 test, 0 hata. AuthControllerTest 14, UserControllerTest 9, AuthorizationTest 8, SecurityConfigTest 16, UserRepositoryTest 2, UserServiceTest 1, önceki fazlardan 28 |
 | `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"`, Swagger'dan kayıt → Authorize → `/users/me` | ✅ 22 Ara: kullanıcı tarayıcıda denedi, Authorize sonrası `GET /users/me` 200, Swagger'dan token silinince 401 ("Kimlik doğrulaması gerekli"). Kayıt → giriş → `/users/me` → çıkış `curl` ile de çalıştı |
 | AC-5.1…5.22 | ✅ AC-5.1…5.21 yukarıdaki testlerle karşılandı (AC-5.18'in "yml'de secret yok" kısmı aranarak). AC-5.22'nin canlı kısmı alt satırda. `@EnableMethodSecurity` geçici olarak kaldırılınca `AuthorizationTest`'in 8 testinden 6'sı kırıldı, yani test yetki denetimini gerçekten koruyor |
+| AC-5.23…5.26 (denetim düzeltmeleri) | ✅ 22 Ara: yeni testler önce eski kodda kırıldı (unit'te 7 test), düzeltmeden sonra yeşil. Geçici bir PostgreSQL ile açılan uygulamada HTTP üzerinden 17 durum denendi, hepsi geçti. Henüz push edilmedi, canlıda yok |
 | Pipeline ve canlıda kayıt + giriş (push sonrası) | ✅ 22 Ara: [pipeline](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/51095438049) baştan sona yeşil, canlıdaki commit `b39ed68`. Canlıda kayıt 200, giriş 200, `/users/me` 200, tokensız 401 (1005), yanlış şifre 401 (1008), ikinci kayıt 409, çıkış 200, `/swagger-ui` açık |
 
 ## Kullanım kaydı
@@ -302,3 +303,4 @@ Her yeni test sınıfının ilk satırı: // P-5.9 veya P-5.10 – <kısa açık
 | 22 Ara | P-5.1 (düzeltme) | Claude Opus 5.6 (Claude Code, VS Code) | Hata mesajının ön eki kalktı ("Kayıt çakışması : Bu e-posta kayıtlı" → "Bu e-posta kayıtlı"), `createTime` İstanbul saatiyle döner. Unit 63/63 yeşil | Uygulama `curl` ile denenirken görüldü, kullanıcı onayladı. Yarım kalan iki açıklama tam cümle yapıldı ("Kullanıcı bulunamadı", "Rol bulunamadı: …") | `48720de` |
 | 22 Ara | P-5.8 (testleri P-5.10'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `OpenApiConfig`: `bearerAuth`, sunucu adresi `/`. `SecurityConfigTest` 11 → 14 test. Unit 63/63, integration 66/66 yeşil | Koddan önce prompt'a `springdoc.swagger-ui.path: /swagger-ui` eklendi: varsayılan adres `/swagger-ui.html`, gereksinim `/swagger-ui` diyor | `63d3be8` |
 | 22 Ara | P-5.10 (son parça) | Claude Opus 5.6 (Claude Code, VS Code) | `PermissionProbeController`, `AuthorizationTest` 8 test. Unit 63/63, integration 74/74 yeşil. P-5.9 ve P-5.10'un diğer testleri önceki adımlarda kodla birlikte yazıldı | FR-ROLE-04'ün `/users/me` kısmı test listesinde eksikti, eklendi | `b39ed68` |
+| 22 Ara | P-5.1 ve P-5.5 (düzeltme) | Claude Opus 5.6 (Claude Code, VS Code) | Spring'in kendi hataları Türkçe mesajla, hata cevabı her zaman JSON, yanlış tipte parametre 400, ad ve giriş e-postasında kontrol karakteri 400. `ControlCharacterTest` eklendi. Unit 73/73, integration 78/78 yeşil | Faz 4 bittikten sonra gereksinimler çalışan uygulamada tek tek denenirken bulundu, kullanıcı onayladı. Kod öncesinde prompt güncellendi | |

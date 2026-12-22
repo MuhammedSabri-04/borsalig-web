@@ -52,7 +52,7 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
 		// handler null: istek hiçbir controller'a ulaşmadı.
 		boolean resolved = resolver.resolveException(request, response, null, exception) != null;
 
-		// Resolver cevap üretemediyse (ör. istemci JSON kabul etmiyor) cevap 200 olarak kalmasın.
+		// Resolver cevap üretemediyse cevap 200 olarak kalmasın.
 		if (!resolved && !response.isCommitted()) {
 			response.sendError(fallbackStatus);
 		}

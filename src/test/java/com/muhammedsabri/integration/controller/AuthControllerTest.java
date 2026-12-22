@@ -85,6 +85,23 @@ class AuthControllerTest extends AuthIntegrationTest {
 				.andExpect(jsonPath("$.exception.message[*].field", contains("password")));
 	}
 
+	// PostgreSQL 0 kodlu karakteri (NUL) kabul etmez. JSON'da kaçış dizisi olarak gelir.
+	@Test
+	@DisplayName("FR-AUTH-04 / FR-AUTH-06 NUL karakteri içeren ad ve giriş e-postası 400 alır (409 veya 500 değil)")
+	void nulKarakteri() throws Exception {
+		String email = newEmail();
+
+		registerWith(email, PASSWORD, "Ali\\u0000Can")
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.exception.message[*].field", contains("displayName")));
+		assertThat(jdbcTemplate.queryForObject("SELECT count(*) FROM users WHERE email = ?", Integer.class, email))
+				.isZero();
+
+		mockMvc.perform(login("a\\u0000b@test.local", PASSWORD))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.exception.message[*].field", contains("email")));
+	}
+
 	@Test
 	@DisplayName("FR-AUTH-05 / NFR-API-01 / NFR-API-08 21 Ara 10:00'daki giriş 22 Ara 10:00'da biten token ve 8 yetki kodu döner")
 	void giris() throws Exception {

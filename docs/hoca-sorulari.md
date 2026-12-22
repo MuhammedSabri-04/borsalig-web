@@ -318,6 +318,11 @@ Detay: `UserServiceTest` bunu gerçek PostgreSQL'de deniyor. Kullanıcı ve 100.
 ### Neden DTO kullandınız, entity'yi neden doğrudan dönmediniz?
 "Entity'de şifre hash'i var. Ayrıca tablo değişince mobilin okuduğu JSON da değişirdi. DTO ile neyin dışarı çıktığını biz seçiyoruz."
 
+### Testler yeşilken bulduğunuz bir hata oldu mu?
+"Evet. Faz 4 bitince gereksinimleri çalışan uygulamada tek tek denedik. Tarayıcıda giriş yapmadan bir API adresi açınca 401 yerine 500 dönüyordu. Önce bunu yakalayan testi yazdık, kırıldığını gördük, sonra düzelttik."
+
+Detay: Tarayıcı `Accept: text/html` gönderiyor, Spring de JSON hata cevabını yazmayı reddediyordu. Bu başlığı deneyen tek test sahte bir cevap nesnesiyle çalışıyordu ve sadece durum koduna bakıyordu, gerçek sunucudaki 500'ü göremedi. Artık hata cevabı her zaman JSON. Aynı denetimde İngilizce hata mesajları ve veritabanının kabul etmediği bir karakterle 500 dönmesi de bulundu.
+
 ### API dokümanını nasıl güncel tutuyorsunuz?
 "Elle yazmıyoruz, Swagger onu koddan üretiyor. Bir test, giriş ve hesap adreslerinin belgede olduğunu kontrol ediyor."
 

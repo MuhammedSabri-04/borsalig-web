@@ -24,8 +24,10 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.muhammedsabri.exception.BaseException;
@@ -162,6 +164,45 @@ class GlobalExceptionHandlerTest {
 				.andExpect(jsonPath("$.status").value(405));
 	}
 
+	// Spring'in kendi hata metinleri İngilizcedir ("Method 'POST' is not supported."), cevaba girmemeli.
+	@Test
+	@DisplayName("NFR-API-08 Spring'in ürettiği 400, 405 ve 415 hatalarının mesajı Türkçedir")
+	void springHatalarininMesajiTurkce() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/param"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.exception.code").value("1002"))
+				.andExpect(jsonPath("$.exception.message").value("Geçersiz istek"));
+		mockMvc.perform(post("/fake/not-found"))
+				.andExpect(status().isMethodNotAllowed())
+				.andExpect(jsonPath("$.exception.message").value("Bu adres için HTTP metodu desteklenmiyor"));
+		mockMvc.perform(post("/fake/validate").contentType(MediaType.TEXT_PLAIN).content("x"))
+				.andExpect(status().isUnsupportedMediaType())
+				.andExpect(jsonPath("$.exception.message")
+						.value("İstek gövdesi JSON olmalı (Content-Type: application/json)"));
+	}
+
+	@Test
+	@DisplayName("NFR-API-02 / NFR-API-08 istemci JSON istemese de 406 cevabı Türkçe mesajlı ApiError'dır")
+	void jsonIstemeyenIstemciYineApiErrorAlir() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/param").param("sayfa", "1").accept(MediaType.APPLICATION_PDF))
+				.andExpect(status().isNotAcceptable())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+				.andExpect(jsonPath("$.status").value(406))
+				.andExpect(jsonPath("$.exception.message").value("İstenen cevap biçimi desteklenmiyor"));
+	}
+
+	@Test
+	@DisplayName("NFR-API-05 sayı yerine metin gelen parametre 500 değil 400 döner, satır parametrenin adını taşır")
+	void yanlisTiptekiParametreDoner400() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/item/abc"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.exception.code").value("1002"))
+				.andExpect(jsonPath("$.exception.message.length()").value(1))
+				.andExpect(jsonPath("$.exception.message[0].field").value("id"))
+				.andExpect(jsonPath("$.exception.message[0].message").value("Geçersiz değer"));
+	}
+
 	@RestController
 	static class FakeController {
 
@@ -202,6 +243,16 @@ class GlobalExceptionHandlerTest {
 		@GetMapping("/fake/disabled")
 		String disabled() {
 			throw new DisabledException("pasif");
+		}
+
+		@GetMapping("/fake/param")
+		Body param(@RequestParam("sayfa") int sayfa) {
+			return new Body("ad" + sayfa, null);
+		}
+
+		@GetMapping("/fake/item/{id}")
+		String item(@PathVariable("id") Long id) {
+			return "kayıt " + id;
 		}
 
 		@GetMapping("/fake/boom")

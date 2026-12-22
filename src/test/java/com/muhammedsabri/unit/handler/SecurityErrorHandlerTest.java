@@ -78,14 +78,39 @@ class SecurityErrorHandlerTest {
 	}
 
 	@Test
-	@DisplayName("NFR-API-02 istemci JSON kabul etmese de güvenlik hatası 200 olmaz")
-	void jsonKabulEdilmezseKodKorunur() throws java.lang.Exception {
+	@DisplayName("NFR-API-02 istemci JSON istemese de tokensız istek ApiError gövdeli 401 alır")
+	void jsonIstemeyenIstemci401() throws java.lang.Exception {
 		request.addHeader("Accept", "text/plain");
+
 		handler.commence(request, response, new InsufficientAuthenticationException("token yok"));
+
+		assertThat(response.getStatus()).isEqualTo(401);
+		assertThat(response.getContentType()).startsWith("application/json");
+		assertThat(this.<String>read("$.exception.code")).isEqualTo("1005");
+	}
+
+	@Test
+	@DisplayName("NFR-API-02 istemci JSON istemese de yetkisiz istek ApiError gövdeli 403 alır")
+	void jsonIstemeyenIstemci403() throws java.lang.Exception {
+		request.addHeader("Accept", "text/plain");
+
+		handler.handle(request, response, new AccessDeniedException("yetki yok"));
+
+		assertThat(response.getStatus()).isEqualTo(403);
+		assertThat(response.getContentType()).startsWith("application/json");
+		assertThat(this.<String>read("$.exception.code")).isEqualTo("1006");
+	}
+
+	@Test
+	@DisplayName("NFR-API-02 hata cevabı yazılamasa da güvenlik hatası 200 olmaz")
+	void cevapYazilamazsaKodKorunur() throws java.lang.Exception {
+		SecurityErrorHandler caresiz = new SecurityErrorHandler((istek, cevap, controller, hata) -> null);
+
+		caresiz.commence(request, response, new InsufficientAuthenticationException("token yok"));
 		assertThat(response.getStatus()).isEqualTo(401);
 
 		MockHttpServletResponse denied = new MockHttpServletResponse();
-		handler.handle(request, denied, new AccessDeniedException("yetki yok"));
+		caresiz.handle(request, denied, new AccessDeniedException("yetki yok"));
 		assertThat(denied.getStatus()).isEqualTo(403);
 	}
 

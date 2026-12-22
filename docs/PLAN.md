@@ -218,7 +218,7 @@ Prompt: `docs/prompts/05-kimlik-dogrulama-ve-yetki.md` (mobil 06 §10'u uygular)
 **Bitti sayılır:** canlıda kayıt ve giriş çalışıyor.
 
 > [!note] Faz 4 bitti (22 Ara)
-> Canlıdaki commit `b39ed68`, kayıt + giriş + `/users/me` canlıda denendi. Unit 63, integration 74 test. Canlı veritabanında bir deneme kullanıcısı kaldı (`canli-deneme@borsalig.test`, şifresi saklanmadı); Faz 8'de kullanıcı silme gelince silinir.
+> Canlıdaki commit `b39ed68`, kayıt + giriş + `/users/me` canlıda denendi. Unit 63, integration 74 test. Sonraki denetimde bulunan hata cevabı düzeltmeleri (unit 73, integration 78 test) henüz push edilmedi. Canlı veritabanında bir deneme kullanıcısı kaldı (`canli-deneme@borsalig.test`, şifresi saklanmadı); Faz 8'de kullanıcı silme gelince silinir.
 
 ---
 
