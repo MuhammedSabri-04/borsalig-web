@@ -39,7 +39,8 @@ Hata cevaplarını Faz 4'e hazırla. ApiError'ın dış yapısı (status, except
   - @Valid hatasında exception.message artık {alan: mesaj} nesnesi değil [{field, message}] listesidir (NFR-API-05, mobil B10). Hatalı her alan için tek satır; aynı alanda iki hata varsa mesajlar ", " ile birleşir.
   - DisabledException için ACCOUNT_DISABLED döndüren ayrı bir @ExceptionHandler ekle. Diğer AuthenticationException'lar bugünkü gibi 1005 kalır.
 - handler/SecurityErrorHandler: @Component, AuthenticationEntryPoint ve AccessDeniedHandler arayüzlerini uygular. Güvenlik zincirindeki hatalar controller'a ulaşmadığı için @ControllerAdvice onları kendiliğinden görmez. Bu sınıf hatayı "handlerExceptionResolver" bean'ine (HandlerExceptionResolver, @Qualifier ile) verir, cevabı yine GlobalExceptionHandler üretir. JSON'u burada elle yazma: format tek yerde kalır.
-  - commence(): istekte filtrenin bıraktığı bir AuthenticationException varsa (P-5.3) onu, yoksa gelen hatayı kullanır.
+  - commence(): istekte filtrenin bıraktığı bir AuthenticationException varsa (P-5.3) onu, yoksa gelen hatayı kullanır. Attribute adı bu sınıfta sabittir (AUTH_ERROR_ATTRIBUTE).
+  - Resolver hatayı işleyemezse (null döner; ör. istemci JSON kabul etmiyor) response.sendError ile 401 / 403 verilir. Güvenlik hatası hiçbir durumda 200 dönmez.
 Yalnızca bu dört dosya değişir veya oluşur.
 ```
 
@@ -170,6 +171,7 @@ unit/service/AuthServiceImplTest: FR-AUTH-06 kayıtsız e-posta ve yanlış şif
 unit/service/UserServiceImplTest: FR-AUTH-03 kayıtlı e-posta CONFLICT; FR-AUTH-03 saveAndFlush unique ihlali verirse CONFLICT; FR-PRT-01 portföy 100000.00 ve league boş; FR-AUTH-14 eski şifre yanlışsa BUSINESS_RULE ve hash değişmez.
 unit/dto/PasswordValidatorTest: FR-AUTH-04 7 karakter geçersiz, 8 geçerli, 72 ASCII karakter geçerli, 73 geçersiz, 37 tane "ş" (74 bayt) geçersiz.
 unit/handler/GlobalExceptionHandlerTest güncellenir: @Valid hatası artık liste ($.exception.message[0].field); DisabledException 401 ve 1007. Diğer testler aynı kalır.
+unit/handler/SecurityErrorHandlerTest (gerçek ExceptionHandlerExceptionResolver + GlobalExceptionHandler): NFR-API-02 401 ve 403 ApiError gövdesiyle döner; FR-AUTH-11 istekte DisabledException varsa 1007; NFR-API-02 istemci JSON kabul etmese de kod 401 / 403 kalır, 200 olmaz.
 ```
 
 ### P-5.10 – Integration testler
@@ -247,7 +249,7 @@ Her yeni test sınıfının ilk satırı: // P-5.9 veya P-5.10 – <kısa açık
 
 ## Çıktılar
 
-`exception/MessageType`, `handler/ApiFieldError`, `handler/GlobalExceptionHandler`, `handler/SecurityErrorHandler`, `jwt/JwtService`, `jwt/JwtAuthenticationFilter`, `model/User`, `repository/UserRepository`, `config/SecurityConfig`, `config/OpenApiConfig`, `config/CiTestUserInitializer`, `starter/BorsaligWebApplication`, `dto/*` (6 record), `dto/validation/*`, `service/IUserService`, `service/IAuthService` + impl, `controller/IAuthController`, `controller/IUserController` + impl, `application-test.yml` · Testler: `unit/jwt/JwtServiceTest`, `unit/model/UserTest`, `unit/dto/PasswordValidatorTest`, `unit/service/AuthServiceImplTest`, `unit/service/UserServiceImplTest`, `unit/handler/GlobalExceptionHandlerTest`, `integration/controller/AuthControllerTest`, `integration/controller/UserControllerTest`, `integration/security/AuthorizationTest`, `integration/config/SecurityConfigTest`, yardımcılar `support/AuthIntegrationTest`, `support/MutableClock`, `support/PermissionProbeController`
+`exception/MessageType`, `handler/ApiFieldError`, `handler/GlobalExceptionHandler`, `handler/SecurityErrorHandler`, `jwt/JwtService`, `jwt/JwtAuthenticationFilter`, `model/User`, `repository/UserRepository`, `config/SecurityConfig`, `config/OpenApiConfig`, `config/CiTestUserInitializer`, `starter/BorsaligWebApplication`, `dto/*` (6 record), `dto/validation/*`, `service/IUserService`, `service/IAuthService` + impl, `controller/IAuthController`, `controller/IUserController` + impl, `application-test.yml` · Testler: `unit/jwt/JwtServiceTest`, `unit/model/UserTest`, `unit/dto/PasswordValidatorTest`, `unit/service/AuthServiceImplTest`, `unit/service/UserServiceImplTest`, `unit/handler/GlobalExceptionHandlerTest`, `unit/handler/SecurityErrorHandlerTest`, `integration/controller/AuthControllerTest`, `integration/controller/UserControllerTest`, `integration/security/AuthorizationTest`, `integration/config/SecurityConfigTest`, yardımcılar `support/AuthIntegrationTest`, `support/MutableClock`, `support/PermissionProbeController`
 
 **Mobil etkisi 🔗:** Beş yeni adres. Validasyon hatasında `exception.message` nesneden listeye döner (B10); bunu kullanan yayınlanmış endpoint yoktu, sözleşme bozulmuyor.
 
@@ -269,3 +271,4 @@ Her yeni test sınıfının ilk satırı: // P-5.9 veya P-5.10 – <kısa açık
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
 | 22 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Kararlar kullanıcıdan: yönetim endpoint'leri Faz 8'de, DTO adları `DtoX` / `DtoXIU`, şifre üst sınırı 72 bayt | Kullanıcı onayladı. Mobil 06'da olmayan kararlar (hata kodları, şifre sınırı, alan adları) mobil oturum için ayrı bir prompt olarak verildi 🔗 | |
+| 22 Ara | P-5.1 (testleri P-5.9'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `MessageType` 1007 ve 1008, `ApiFieldError`, `GlobalExceptionHandler` (validasyon listesi, pasif hesap), `SecurityErrorHandler`. Unit 22/22, integration 32/32 yeşil | Koddan önce prompt'a eklendi: resolver cevap üretemezse `sendError` (güvenlik hatası 200 kalmasın) ve `SecurityErrorHandlerTest` | |

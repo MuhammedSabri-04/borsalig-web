@@ -1,5 +1,9 @@
+// P-1.3 – Hata yapısı, P-5.9 – validasyon listesi ve pasif hesap
 package com.muhammedsabri.unit.handler;
 
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -12,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,7 +30,9 @@ import com.muhammedsabri.exception.MessageType;
 import com.muhammedsabri.handler.GlobalExceptionHandler;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 
 // Unit test: Spring context yok, Docker gerekmez. Sahte bir controller her hata türünü fırlatır.
 // Beklenen HTTP kodları MessageType tanımından ve REST kurallarından gelir (404 bulunamadı, 409 çakışma, 422 iş kuralı ...).
@@ -71,13 +78,18 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	@DisplayName("Hata yapısı: @Valid hatası 400 döner ve hatalı alanı söyler")
-	void validasyonHatasiDoner400VeAlanAdi() throws java.lang.Exception {
-		mockMvc.perform(post("/fake/validate").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"\"}"))
+	@DisplayName("NFR-API-05 @Valid hatası 400 döner, hatalı her alan için tek {field, message} satırı olur")
+	void validasyonHatasiDoner400VeAlanListesi() throws java.lang.Exception {
+		// name iki kuralı birden bozar (boş ve kısa) ama tek satırda birleşir; email ikinci satırdır.
+		mockMvc.perform(post("/fake/validate").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\":\"\",\"email\":\"gecersiz\"}"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.status").value(400))
 				.andExpect(jsonPath("$.exception.code").value("1002"))
-				.andExpect(jsonPath("$.exception.message.name").exists());
+				.andExpect(jsonPath("$.exception.message.length()").value(2))
+				.andExpect(jsonPath("$.exception.message[?(@.field=='name')].message",
+						hasItem(allOf(containsString("ad boş"), containsString("ad kısa")))))
+				.andExpect(jsonPath("$.exception.message[?(@.field=='email')].message", hasItem("e-posta geçersiz")));
 	}
 
 	@Test
@@ -107,6 +119,16 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
+	@DisplayName("FR-AUTH-11 pasif hesap 401 döner, kodu genel 401'den farklıdır")
+	void pasifHesapDoner401Ve1007() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/disabled"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.status").value(401))
+				.andExpect(jsonPath("$.exception.code").value("1007"))
+				.andExpect(jsonPath("$.exception.message").value("Hesabınız pasif"));
+	}
+
+	@Test
 	@DisplayName("Hata yapısı: beklenmeyen hata 500 döner ve iç mesajı sızdırmaz")
 	void beklenmeyenHataDoner500VeMesajiGizler() throws java.lang.Exception {
 		mockMvc.perform(get("/fake/boom"))
@@ -127,7 +149,8 @@ class GlobalExceptionHandlerTest {
 	@RestController
 	static class FakeController {
 
-		record Body(@NotBlank String name) {
+		record Body(@NotBlank(message = "ad boş") @Size(min = 2, message = "ad kısa") String name,
+				@Email(message = "e-posta geçersiz") String email) {
 		}
 
 		@GetMapping("/fake/not-found")
@@ -158,6 +181,11 @@ class GlobalExceptionHandlerTest {
 		@GetMapping("/fake/unauthenticated")
 		String unauthenticated() {
 			throw new BadCredentialsException("kimlik yok");
+		}
+
+		@GetMapping("/fake/disabled")
+		String disabled() {
+			throw new DisabledException("pasif");
 		}
 
 		@GetMapping("/fake/boom")

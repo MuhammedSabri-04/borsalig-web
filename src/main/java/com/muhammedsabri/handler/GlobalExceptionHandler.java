@@ -1,15 +1,18 @@
+// P-1.3 – Hata yapısı, P-5.1 – alan bazlı validasyon listesi ve pasif hesap
 package com.muhammedsabri.handler;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Date;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -36,15 +39,20 @@ public class GlobalExceptionHandler {
         return build(type, exception.getMessage(), request);
     }
 
-    // @Valid hataları: hangi alanın neden hatalı olduğu {alan: mesaj} olarak döner.
+    // @Valid hataları: [{field, message}] listesi, hatalı her alan için tek satır (NFR-API-05).
+    // Aynı alanda birden fazla hata varsa mesajlar birleşir.
     @ExceptionHandler(value = { MethodArgumentNotValidException.class })
-    public ResponseEntity<ApiError<Map<String, String>>> handleValidation(MethodArgumentNotValidException exception,
+    public ResponseEntity<ApiError<List<ApiFieldError>>> handleValidation(MethodArgumentNotValidException exception,
             WebRequest request) {
 
-        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        Map<String, String> messages = new LinkedHashMap<>();
         exception.getBindingResult().getFieldErrors()
-                .forEach(error -> fieldErrors.merge(error.getField(), String.valueOf(error.getDefaultMessage()),
+                .forEach(error -> messages.merge(error.getField(), String.valueOf(error.getDefaultMessage()),
                         (first, second) -> first + ", " + second));
+
+        List<ApiFieldError> fieldErrors = messages.entrySet().stream()
+                .map(entry -> new ApiFieldError(entry.getKey(), entry.getValue()))
+                .toList();
 
         return build(MessageType.VALIDATION_ERROR, fieldErrors, request);
     }
@@ -62,6 +70,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError<String>> handleAccessDenied(AccessDeniedException exception, WebRequest request) {
 
         return build(MessageType.FORBIDDEN, MessageType.FORBIDDEN.getMessage(), request);
+    }
+
+    // Spring en özel türü seçer: DisabledException buraya, diğer kimlik hataları aşağıdakine gider.
+    @ExceptionHandler(value = { DisabledException.class })
+    public ResponseEntity<ApiError<String>> handleDisabled(DisabledException exception, WebRequest request) {
+
+        return build(MessageType.ACCOUNT_DISABLED, MessageType.ACCOUNT_DISABLED.getMessage(), request);
     }
 
     @ExceptionHandler(value = { AuthenticationException.class })
