@@ -171,13 +171,14 @@ class SecurityConfigTest {
 	}
 
 	@Test
-	@DisplayName("NFR-API-06 API belgesi piyasa, sektör ve varlık adreslerini içerir, sorgu parametreleri tek tek görünür")
+	@DisplayName("NFR-API-06 API belgesi piyasa, sektör, varlık ve simülatör adreslerini içerir, sorgu parametreleri tek tek görünür")
 	void apiBelgesiPiyasa() throws Exception {
 		ResultActions belge = mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
 		for (String path : List.of("/api/v1/markets", "/api/v1/sectors", "/api/v1/admin/markets",
 				"/api/v1/admin/markets/{id}", "/api/v1/admin/sectors", "/api/v1/admin/sectors/{id}",
 				"/api/v1/instruments", "/api/v1/instruments/{id}", "/api/v1/instruments/{id}/prices",
-				"/api/v1/admin/instruments", "/api/v1/admin/instruments/{id}")) {
+				"/api/v1/admin/instruments", "/api/v1/admin/instruments/{id}", "/api/v1/admin/simulator",
+				"/api/v1/admin/simulator/pause", "/api/v1/admin/simulator/resume", "/api/v1/admin/market-events")) {
 			belge.andExpect(jsonPath("$.paths", hasKey(path)));
 		}
 		// Giriş yapan kullanıcı token'dan gelir, belgede istemcinin göndereceği bir parametre gibi görünmemeli.

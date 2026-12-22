@@ -6,12 +6,15 @@ import java.util.Random;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.muhammedsabri.service.PriceGenerator;
 
+// @EnableScheduling olmasa @Scheduled metotları (scheduled paketi) sessizce hiç çalışmazdı.
 @Configuration
+@EnableScheduling
 public class AppConfig {
 
 	// Zaman her yerde LocalDateTime.now(clock) ile alınır, now() tek başına yazılmaz.

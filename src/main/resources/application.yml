@@ -29,6 +29,8 @@ springdoc:
 # Fiyat simülatörü canlıda ve local'de açık, test ve ci profillerinde kapalıdır.
 simulator:
   enabled: true
+  # Bir adım bitince sonrakine kadar beklenen süre (FR-SIM-02).
+  interval-seconds: 5
 
 management:
   endpoints:

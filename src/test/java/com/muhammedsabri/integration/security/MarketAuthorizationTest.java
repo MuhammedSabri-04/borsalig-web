@@ -1,4 +1,4 @@
-// P-6.8 – Piyasa, sektör ve varlık adreslerinin yetkileri
+// P-6.8 – Piyasa, sektör, varlık ve simülatör adreslerinin yetkileri
 package com.muhammedsabri.integration.security;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -29,6 +29,8 @@ class MarketAuthorizationTest extends AuthIntegrationTest {
 			{"marketId": 1, "sectorId": 1, "symbol": "YETKI", "name": "Yetkisiz", "initialPrice": 1}""";
 	private static final String INSTRUMENT = """
 			{"name": "Yetkisiz", "sectorId": 1, "active": false}""";
+	private static final String EVENT = """
+			{"targetType": "MARKET", "targetId": 1, "percent": -5}""";
 
 	// Gövdeler GEÇERLİDİR: gövde denetimi yetki denetiminden önce çalışır, geçersiz gövde 403 yerine 400 alırdı.
 	static Stream<Arguments> yonetimAdresleri() {
@@ -41,12 +43,16 @@ class MarketAuthorizationTest extends AuthIntegrationTest {
 				Arguments.of(HttpMethod.DELETE, "/api/v1/admin/sectors/1", ""),
 				Arguments.of(HttpMethod.POST, "/api/v1/admin/instruments", NEW_INSTRUMENT),
 				Arguments.of(HttpMethod.PUT, "/api/v1/admin/instruments/1", INSTRUMENT),
-				Arguments.of(HttpMethod.DELETE, "/api/v1/admin/instruments/1", ""));
+				Arguments.of(HttpMethod.DELETE, "/api/v1/admin/instruments/1", ""),
+				Arguments.of(HttpMethod.GET, "/api/v1/admin/simulator", ""),
+				Arguments.of(HttpMethod.POST, "/api/v1/admin/simulator/pause", ""),
+				Arguments.of(HttpMethod.POST, "/api/v1/admin/simulator/resume", ""),
+				Arguments.of(HttpMethod.POST, "/api/v1/admin/market-events", EVENT));
 	}
 
 	@ParameterizedTest(name = "{0} {1}")
 	@MethodSource("yonetimAdresleri")
-	@DisplayName("FR-MKT-13 / INV-08 yönetim adresi Yatırımcı ve İzleyici token'ıyla 403 alır")
+	@DisplayName("FR-MKT-13 / FR-SIM-11 / INV-08 yönetim adresi Yatırımcı ve İzleyici token'ıyla 403 alır")
 	void yetkisizRoller(HttpMethod method, String path, String body) throws Exception {
 		for (RoleName role : new RoleName[] { RoleName.INVESTOR, RoleName.VIEWER }) {
 			mockMvc.perform(withToken(withBody(request(method, path), body), registerAs(role)))

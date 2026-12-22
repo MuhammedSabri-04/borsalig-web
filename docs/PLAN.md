@@ -228,10 +228,10 @@ Prompt: `docs/prompts/06-piyasa-ve-simulator.md`. "Ligi bitirme" test adresi bu 
 
 - [x] Prompt dokümanı (P-6.1 … P-6.8) kullanıcı onayladı ve commit'lendi
 - [x] Piyasa, sektör ve varlık CRUD'u (Admin + Piyasa Yöneticisi), listeleme ve filtre (herkes)
-- [ ] `PriceSimulatorJob`: `simulator.enabled`, seed'li `Random`, fiyat sıfırın altına düşmez, `price_history`'ye dakikada bir yazılır
-- [ ] Piyasa saatleri (`Clock` ile), piyasa olayı, simülatörü durdurma/başlatma
+- [x] `PriceSimulatorJob`: `simulator.enabled`, seed'li `Random`, fiyat sıfırın altına düşmez, `price_history`'ye dakikada bir yazılır
+- [x] Piyasa saatleri (`Clock` ile), piyasa olayı, simülatörü durdurma/başlatma
 - [ ] `ITestSupportController`: fiyat ve saat ayarlama; sadece `@Profile({"test","ci"})`
-- [ ] Unit: simülatör kuralları (seed ile), piyasa açık/kapalı
+- [x] Unit: simülatör kuralları (seed ile), piyasa açık/kapalı
 - [ ] Integration: CRUD yetkileri; test endpoint'i canlı profilinde yok
 
 ---
