@@ -1,0 +1,58 @@
+// P-6.8 – Piyasa yönetimi adreslerinin yetkileri
+package com.muhammedsabri.integration.security;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.HttpMethod;
+
+import com.muhammedsabri.model.RoleName;
+import com.muhammedsabri.support.AuthIntegrationTest;
+
+class MarketAuthorizationTest extends AuthIntegrationTest {
+
+	private static final String MARKET = """
+			{"code": "YETKI", "name": "Yetkisiz", "currency": "TRY", "openTime": "10:00", "closeTime": "18:00",
+			 "commissionRate": 0.002, "weekendOpen": false, "active": true}""";
+	private static final String SECTOR = """
+			{"name": "Yetkisiz"}""";
+
+	// Gövdeler GEÇERLİDİR: gövde denetimi yetki denetiminden önce çalışır, geçersiz gövde 403 yerine 400 alırdı.
+	static Stream<Arguments> yonetimAdresleri() {
+		return Stream.of(
+				Arguments.of(HttpMethod.POST, "/api/v1/admin/markets", MARKET),
+				Arguments.of(HttpMethod.PUT, "/api/v1/admin/markets/1", MARKET),
+				Arguments.of(HttpMethod.DELETE, "/api/v1/admin/markets/1", ""),
+				Arguments.of(HttpMethod.POST, "/api/v1/admin/sectors", SECTOR),
+				Arguments.of(HttpMethod.PUT, "/api/v1/admin/sectors/1", SECTOR),
+				Arguments.of(HttpMethod.DELETE, "/api/v1/admin/sectors/1", ""));
+	}
+
+	@ParameterizedTest(name = "{0} {1}")
+	@MethodSource("yonetimAdresleri")
+	@DisplayName("FR-MKT-13 / INV-08 yönetim adresi Yatırımcı ve İzleyici token'ıyla 403 alır")
+	void yetkisizRoller(HttpMethod method, String path, String body) throws Exception {
+		for (RoleName role : new RoleName[] { RoleName.INVESTOR, RoleName.VIEWER }) {
+			mockMvc.perform(withToken(withBody(request(method, path), body), registerAs(role)))
+					.andExpect(status().isForbidden())
+					.andExpect(jsonPath("$.exception.code").value("1006"));
+		}
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@ValueSource(strings = { "/api/v1/markets", "/api/v1/sectors" })
+	@DisplayName("FR-MKT-01 / FR-MKT-02 okuma adresi giriş yapmış İzleyici'ye açıktır, tokensız 401 alır")
+	void okumaAdresleri(String path) throws Exception {
+		mockMvc.perform(withToken(get(path), registerAs(RoleName.VIEWER))).andExpect(status().isOk());
+		mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+	}
+}

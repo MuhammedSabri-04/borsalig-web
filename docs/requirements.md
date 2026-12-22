@@ -131,7 +131,7 @@ Admin'in rollerin yetki listesini düzenlemesi (merkezi rol-yetki yönetimi). Ye
 
 Piyasaların (BIST, NASDAQ, CRYPTO, FX), sektörlerin ve varlıkların listelenmesi, fiyat geçmişi ve yönetimi. Fiyatı simülatör, piyasa olayı ve test endpoint'i değiştirir; yönetim ekranı fiyatı doğrudan değiştirmez.
 
-**API:** `GET /api/v1/markets` · `GET /api/v1/sectors` · `GET /api/v1/instruments?market=&sector=&q=&page=&size=` · `GET /api/v1/instruments/{id}` · `GET /api/v1/instruments/{id}/prices?limit=` · `POST/PUT/DELETE /api/v1/admin/markets` · `POST/PUT/DELETE /api/v1/admin/sectors` (taslak) · `POST/PUT/DELETE /api/v1/admin/instruments`
+**API:** `GET /api/v1/markets` · `GET /api/v1/sectors` · `GET /api/v1/instruments?market=&sector=&q=&page=&size=` · `GET /api/v1/instruments/{id}` · `GET /api/v1/instruments/{id}/prices?limit=` · `POST/PUT/DELETE /api/v1/admin/markets` · `POST/PUT/DELETE /api/v1/admin/sectors` · `POST/PUT/DELETE /api/v1/admin/instruments`
 
 | No | Gereksinim | Yetki | Kabul kriteri | İlgili |
 |---|---|---|---|---|

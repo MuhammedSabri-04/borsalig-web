@@ -1,4 +1,4 @@
-// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları
+// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri
 package com.muhammedsabri.integration.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.muhammedsabri.jwt.JwtService;
 import com.muhammedsabri.starter.BorsaligWebApplication;
@@ -164,6 +167,18 @@ class SecurityConfigTest {
 				// @AuthenticationPrincipal istemcinin göndereceği bir parametre gibi görünmemeli.
 				.andExpect(jsonPath("$.paths['/api/v1/users/me'].get.parameters").doesNotExist())
 				.andExpect(content().string(not(containsString("passwordHash"))));
+	}
+
+	@Test
+	@DisplayName("NFR-API-06 API belgesi piyasa ve sektör adreslerini içerir")
+	void apiBelgesiPiyasa() throws Exception {
+		ResultActions belge = mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+		for (String path : List.of("/api/v1/markets", "/api/v1/sectors", "/api/v1/admin/markets",
+				"/api/v1/admin/markets/{id}", "/api/v1/admin/sectors", "/api/v1/admin/sectors/{id}")) {
+			belge.andExpect(jsonPath("$.paths", hasKey(path)));
+		}
+		// Giriş yapan kullanıcı token'dan gelir, belgede istemcinin göndereceği bir parametre gibi görünmemeli.
+		belge.andExpect(jsonPath("$.paths['/api/v1/markets'].get.parameters").doesNotExist());
 	}
 
 	@Test
