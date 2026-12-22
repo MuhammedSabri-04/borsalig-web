@@ -104,6 +104,7 @@ Sen deneyimli bir Java / Spring Boot geliştiricisisin. Proje: "BorsaLig" (sanal
 - Paketler com.muhammedsabri altında: config, jwt, controller, service, repository, model, dto, exception, handler, scheduled.
 - Her controller ve service için I ön ekli arayüz ve impl/ altında implementasyon. Spring anotasyonları impl sınıfında. Bağımlılıklar arayüz tipinden, constructor ile alınır.
 - Controller cevabı RootEntity<T> ile sarar ve RestBaseController'ı extend eder. İş kuralı hatası: throw new BaseException(new ErrorMessage(MessageType.X, detay)). detay kullanıcıya olduğu gibi gösterilir, tam cümle yazılır ("Bu e-posta kayıtlı").
+- Veritabanına giden her metin alanı istek DTO'sunda kontrol karakterini reddeder (P-5.5'teki @Pattern). PostgreSQL NUL karakterini kabul etmez, kural unutulursa istek 500 döner. Çok satırlı metinlerde satır sonuna izin verilir.
 - Para ve fiyat BigDecimal, zaman LocalDateTime.now(clock).
 - /api/v1 altındaki mevcut endpoint'ler ve JSON alanları değiştirilmez veya silinmez (Flutter istemcisi kullanıyor), sadece yeni alan veya endpoint eklenir.
 - Testler: unit etiketsiz ve Mockito ile; integration @Tag("integration") + Testcontainers PostgreSQL; e2e @Tag("e2e"). Test adı veya @DisplayName gereksinim numarasını içerir. Beklenen değerler gereksinimden ve elle hesaptan gelir, kodun bugünkü çıktısından kopyalanmaz.

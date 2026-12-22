@@ -40,9 +40,12 @@ Hata cevaplarını Faz 4'e hazırla. ApiError'ın dış yapısı (status, except
   - DisabledException için ACCOUNT_DISABLED döndüren ayrı bir @ExceptionHandler ekle. Diğer AuthenticationException'lar bugünkü gibi 1005 kalır.
 - handler/SecurityErrorHandler: @Component, AuthenticationEntryPoint ve AccessDeniedHandler arayüzlerini uygular. Güvenlik zincirindeki hatalar controller'a ulaşmadığı için @ControllerAdvice onları kendiliğinden görmez. Bu sınıf hatayı "handlerExceptionResolver" bean'ine (HandlerExceptionResolver, @Qualifier ile) verir, cevabı yine GlobalExceptionHandler üretir. JSON'u burada elle yazma: format tek yerde kalır.
   - commence(): istekte filtrenin bıraktığı bir AuthenticationException varsa (P-5.3) onu, yoksa gelen hatayı kullanır. Attribute adı bu sınıfta sabittir (AUTH_ERROR_ATTRIBUTE).
-  - Resolver hatayı işleyemezse (null döner; ör. istemci JSON kabul etmiyor) response.sendError ile 401 / 403 verilir. Güvenlik hatası hiçbir durumda 200 dönmez.
+  - Resolver hatayı işleyemezse (null döner) response.sendError ile 401 / 403 verilir. Güvenlik hatası hiçbir durumda 200 dönmez.
 - exception/ErrorMessage: cevaptaki mesaj, açıklama verilmişse sadece açıklamadır ("Bu e-posta kayıtlı"), verilmemişse MessageType'ın genel mesajı. İkisi " : " ile birleştirilmez: mobil mesajı olduğu gibi gösterir (mobil 06 §2). Açıklama bu yüzden her zaman tam cümle yazılır ("Kullanıcı bulunamadı").
 - handler/Exception.createTime: Date değil LocalDateTime, saniyeye yuvarlı. GlobalExceptionHandler zamanı Clock'tan alır: "2026-12-21T10:00:00", İstanbul saati (NFR-API-08). Alan adları değişmez.
+- Hata cevabının Content-Type'ı her zaman application/json yazılır (build metodunda), istemcinin Accept başlığına bakılmaz. Yazılmazsa tarayıcıdan veya Accept: text/plain ile gelen tokensız istekte Spring ApiError'ı yazamaz ve 401 yerine 500 döner (NFR-API-02).
+- Spring'in kendi hatalarında (ErrorResponse) HTTP kodu ve MessageType kodu korunur ama Spring'in İngilizce metni cevaba girmez (NFR-API-08): 400 "Geçersiz istek", 404 "Adres bulunamadı", 405 "Bu adres için HTTP metodu desteklenmiyor", 406 "İstenen cevap biçimi desteklenmiyor", 415 "İstek gövdesi JSON olmalı (Content-Type: application/json)", diğerleri GENERAL_EXCEPTION'ın mesajı.
+- Yanlış tipte gelen adres veya sorgu parametresi (MethodArgumentTypeMismatchException; ör. id yerine "abc") 400 döner, mesaj [{field: parametre adı, message: "Geçersiz değer"}]. Bu hata ErrorResponse değildir, ayrı ele alınmazsa 500 olur.
 Yalnızca bu altı dosya değişir veya oluşur.
 ```
 
@@ -99,10 +102,11 @@ AuthenticationManager / DaoAuthenticationProvider tanımlama: giriş kuralı P-5
 ```text
 dto paketine Java record'ları yaz. Validasyon mesajları Türkçe.
 İstek:
-- DtoRegisterIU(email, password, displayName): email @NotBlank @Email @Size(max = 254); password @ValidPassword; displayName @NotBlank @Size(max = 50). role alanı YOK; istekte gelirse Jackson yok sayar (FR-AUTH-02).
-- DtoLoginIU(email, password): ikisi de sadece @NotBlank. Uzunluk kuralı yazma: yanlış şifre 400 değil 401 almalı.
+- DtoRegisterIU(email, password, displayName): email @NotBlank @Email @Size(max = 254); password @ValidPassword; displayName @NotBlank @Size(max = 50) ve kontrol karakteri içeremez (aşağıda). role alanı YOK; istekte gelirse Jackson yok sayar (FR-AUTH-02).
+- DtoLoginIU(email, password): ikisi de @NotBlank, email kontrol karakteri içeremez. Uzunluk ve biçim kuralı yazma: yanlış şifre 400 değil 401 almalı.
 - DtoProfileIU(displayName): kayıttaki kural.
 - DtoPasswordIU(oldPassword, newPassword): oldPassword @NotBlank, newPassword @ValidPassword.
+- Kontrol karakteri kuralı: @Pattern(regexp = "\\P{Cntrl}*"), mesaj "Görünen ad geçersiz karakter içeriyor" / "E-posta geçersiz karakter içeriyor". Neden: PostgreSQL metin alanına NUL (0 kodlu) karakter yazamaz ve onunla arama yapamaz; kural olmazsa giriş ve ad değiştirme 500, kayıt yanlışlıkla "Bu e-posta kayıtlı" (409) döner. Türkçe harf ve emoji serbesttir. Kayıtta e-postayı @Email zaten reddeder, şifre ise veritabanına hash olarak yazıldığı için kural istemez.
 Cevap:
 - DtoUser(id, email, displayName, role, permissions): role RoleName, permissions alfabetik sıralı kod listesi. static DtoUser from(User user).
 - DtoAuth(token, expiresAt, user): FR-AUTH-05'teki cevap. expiresAt LocalDateTime.
@@ -174,8 +178,9 @@ unit/jwt/JwtAuthenticationFilterTest (JwtService ve UserRepository mock): her du
 unit/service/AuthServiceImplTest: FR-AUTH-06 kayıtsız e-posta ve yanlış şifre aynı MessageType; FR-AUTH-07 pasif + doğru şifre 1007, pasif + yanlış şifre 1008; FR-AUTH-02 kayıt createUser'ı INVESTOR ile çağırır; FR-AUTH-05 doğru giriş 21 Ara 10:00'da 22 Ara 10:00'da biten, kullanıcının id'sini taşıyan token verir; FR-AUTH-03 girişte e-posta küçük harfe çevrilerek aranır.
 unit/service/UserServiceImplTest: FR-AUTH-03 kayıtlı e-posta CONFLICT; FR-AUTH-03 saveAndFlush unique ihlali verirse CONFLICT; FR-PRT-01 portföy 100000.00 ve league boş; FR-AUTH-14 eski şifre yanlışsa BUSINESS_RULE ve hash değişmez, doğruysa yeni şifre geçerli olur eskisi olmaz; NFR-SEC-01 hash düz şifreye eşit değil ve "$2" ile başlar; FR-AUTH-13 sadece ad değişir, baştaki ve sondaki boşluk atılır; silinmiş kullanıcı NO_RECORD_EXIST. PasswordEncoder ve JwtService gerçek, sadece repository'ler mock.
 unit/dto/PasswordValidatorTest: FR-AUTH-04 7 karakter geçersiz, 8 geçerli, 72 ASCII karakter geçerli, 73 geçersiz; 36 tane "ş" (72 bayt) geçerli, 37 tane "ş" (74 bayt) geçersiz (mobil 06 §12 ile aynı sınır); boş (null) geçersiz. Gerçek Validator ile, DtoRegisterIU üzerinden denenir: anotasyonun DTO'ya bağlı olduğu da görülür. DtoPasswordIU.oldPassword ve DtoLoginIU.password'da uzunluk kuralı olmadığı da burada denenir.
-unit/handler/GlobalExceptionHandlerTest güncellenir: @Valid hatası artık liste ($.exception.message[0].field); DisabledException 401 ve 1007; açıklama verilen hatada mesaj sadece açıklamadır, verilmeyende MessageType'ın mesajı; NFR-API-08 createTime 21 Ara 10:00 (Clock) için "2026-12-21T10:00:00". Diğer testler aynı kalır.
-unit/handler/SecurityErrorHandlerTest (gerçek ExceptionHandlerExceptionResolver + GlobalExceptionHandler): NFR-API-02 401 ve 403 ApiError gövdesiyle döner; FR-AUTH-11 istekte DisabledException varsa 1007; NFR-API-02 istemci JSON kabul etmese de kod 401 / 403 kalır, 200 olmaz.
+unit/dto/ControlCharacterTest (gerçek Validator): FR-AUTH-04 / FR-AUTH-13 adında NUL veya satır sonu olan kayıt ve ad değiştirme geçersiz, Türkçe harfli ve emojili ad geçerli; FR-AUTH-06 e-postasında NUL olan giriş geçersiz.
+unit/handler/GlobalExceptionHandlerTest güncellenir: @Valid hatası artık liste ($.exception.message[0].field); DisabledException 401 ve 1007; açıklama verilen hatada mesaj sadece açıklamadır, verilmeyende MessageType'ın mesajı; NFR-API-08 createTime 21 Ara 10:00 (Clock) için "2026-12-21T10:00:00"; NFR-API-08 405, 406 ve 415'te ve eksik parametrede (400) mesaj Türkçe; NFR-API-02 406 gövdesi de ApiError; NFR-API-05 yanlış tipte id 400 ve tek satırlık liste. Diğer testler aynı kalır.
+unit/handler/SecurityErrorHandlerTest (gerçek ExceptionHandlerExceptionResolver + GlobalExceptionHandler): NFR-API-02 401 ve 403 ApiError gövdesiyle döner; FR-AUTH-11 istekte DisabledException varsa 1007; NFR-API-02 istemci JSON kabul etmese de (Accept: text/plain) 401 / 403 ApiError gövdesiyle döner; resolver cevap üretemezse (null) kod yine 401 / 403, 200 olmaz.
 ```
 
 ### P-5.10 – Integration testler
@@ -195,6 +200,7 @@ integration/controller/AuthControllerTest:
 - FR-AUTH-02 istekte role=ADMIN olsa da rol INVESTOR
 - FR-AUTH-03 Ali@x.com kayıtlıyken ali@x.com 409 (1003)
 - FR-AUTH-04 / NFR-API-05 geçersiz e-posta ve kısa şifre 400, exception.message tam 2 satır (email, password); 51 karakterlik ad 400; 73 karakterlik şifre 400 (500 değil)
+- FR-AUTH-04 adında NUL karakteri olan kayıt 400 (409 değil) ve kullanıcı oluşmaz; FR-AUTH-06 e-postasında NUL olan giriş 400 (500 değil)
 - FR-AUTH-05 / NFR-API-08 cevap alanları, expiresAt "2026-12-22T10:00:00", permissions yatırımcının 8 kodu
 - FR-AUTH-06 yanlış şifre ile kayıtsız e-postanın 401 cevabında code ve message aynı
 - FR-AUTH-07 pasif hesap 401 (1007)
@@ -205,7 +211,7 @@ integration/controller/UserControllerTest:
 - FR-AUTH-08 tokensız GET /users/me 401, ApiError (1005)
 - FR-AUTH-11 pasifleştirilince aynı token 401 (1007); silinince 401 (1005)
 - FR-AUTH-12 permissions veritabanındaki güncel liste
-- FR-AUTH-13 ad değişir; istekteki email ve role yok sayılır; boş ad 400
+- FR-AUTH-13 ad değişir; istekteki email ve role yok sayılır; boş ad ve NUL karakterli ad 400
 - FR-AUTH-14 doğru eski şifreyle 200, yeni şifreyle giriş 200, eskisiyle 401; yanlış eski şifre 422; kısa yeni şifre 400
 integration/security/AuthorizationTest (probe controller ile):
 - INV-08 /probe/order: Yatırımcı 200; İzleyici, Admin, Piyasa Yöneticisi 403 (1006, ApiError)
@@ -215,6 +221,8 @@ integration/security/AuthorizationTest (probe controller ile):
 - NFR-SEC-07 /probe/boom 500 (9999); gövdede "gizli-ic-detay" ve "Exception" sınıf adı yok
 integration/config/SecurityConfigTest genişler (mevcut dört test kalır, adlarına NFR-SEC-03 eklenir):
 - NFR-API-02 tokensız /api/v1/orders 401 ve gövde ApiError
+- NFR-API-02 tokensız istek Accept: text/html ve text/plain ile de 401 ve ApiError (500 değil)
+- NFR-API-08 olmayan adresin 404 mesajı Türkçe
 - NFR-SEC-03 /api dışındaki olmayan adres tokensız 401 değil 404
 - NFR-SEC-03 sadece iki POST açık: POST register ve login tokensız 401 dönmez; GET /api/v1/auth/login ve POST /api/v1/auth/logout tokensız 401
 - FR-AUTH-08 filtre zincire bağlı: /api altındaki olmayan adres geçerli token'la 404, geçersiz token'la 401
@@ -248,6 +256,10 @@ Her yeni test sınıfının ilk satırı: // P-5.9 veya P-5.10 – <kısa açık
 - **AC-5.20** (NFR-SEC-07) 500 cevabı genel mesajdır, iç ayrıntı içermez.
 - **AC-5.21** (NFR-API-06) `/v3/api-docs` bu fazın beş adresini ve `bearerAuth`'u içerir, `/swagger-ui` açılır.
 - **AC-5.22** Unit ve integration komutları yeşil. Push sonrası canlıda kayıt, giriş ve `GET /users/me` çalışır.
+- **AC-5.23** (NFR-API-08) 400, 404, 405, 406 ve 415 cevaplarında `exception.message` Türkçedir, Spring'in İngilizce metni dönmez.
+- **AC-5.24** (NFR-API-02) Tokensız istek, `Accept` başlığı ne olursa olsun 401 (`1005`) ve `ApiError` gövdesi alır.
+- **AC-5.25** (FR-AUTH-04, 06, 13) Görünen adda veya girişteki e-postada NUL karakteri 400 (`1002`); 500 veya 409 değil.
+- **AC-5.26** (NFR-API-05) Tipi yanlış adres veya sorgu parametresi 400 (`1002`), mesaj parametre adını taşıyan tek satırlık listedir.
 
 ## Kapsam dışı
 
@@ -258,7 +270,7 @@ Her yeni test sınıfının ilk satırı: // P-5.9 veya P-5.10 – <kısa açık
 
 ## Çıktılar
 
-`exception/MessageType`, `handler/ApiFieldError`, `handler/GlobalExceptionHandler`, `handler/SecurityErrorHandler`, `jwt/JwtService`, `jwt/JwtAuthenticationFilter`, `model/User`, `repository/UserRepository`, `config/SecurityConfig`, `config/OpenApiConfig`, `config/CiTestUserInitializer`, `starter/BorsaligWebApplication`, `dto/*` (6 record), `dto/validation/*`, `service/IUserService`, `service/IAuthService` + impl, `controller/IAuthController`, `controller/IUserController` + impl, `application-test.yml` · Testler: `unit/jwt/JwtServiceTest`, `unit/jwt/JwtAuthenticationFilterTest`, `unit/model/UserTest`, `unit/dto/PasswordValidatorTest`, `unit/service/AuthServiceImplTest`, `unit/service/UserServiceImplTest`, `unit/handler/GlobalExceptionHandlerTest`, `unit/handler/SecurityErrorHandlerTest`, `integration/repository/UserRepositoryTest`, `integration/service/UserServiceTest`, `integration/controller/AuthControllerTest`, `integration/controller/UserControllerTest`, `integration/security/AuthorizationTest`, `integration/config/SecurityConfigTest`, yardımcılar `support/AuthIntegrationTest`, `support/MutableClock`, `support/PermissionProbeController`
+`exception/MessageType`, `handler/ApiFieldError`, `handler/GlobalExceptionHandler`, `handler/SecurityErrorHandler`, `jwt/JwtService`, `jwt/JwtAuthenticationFilter`, `model/User`, `repository/UserRepository`, `config/SecurityConfig`, `config/OpenApiConfig`, `config/CiTestUserInitializer`, `starter/BorsaligWebApplication`, `dto/*` (6 record), `dto/validation/*`, `service/IUserService`, `service/IAuthService` + impl, `controller/IAuthController`, `controller/IUserController` + impl, `application-test.yml` · Testler: `unit/jwt/JwtServiceTest`, `unit/jwt/JwtAuthenticationFilterTest`, `unit/model/UserTest`, `unit/dto/PasswordValidatorTest`, `unit/dto/ControlCharacterTest`, `unit/service/AuthServiceImplTest`, `unit/service/UserServiceImplTest`, `unit/handler/GlobalExceptionHandlerTest`, `unit/handler/SecurityErrorHandlerTest`, `integration/repository/UserRepositoryTest`, `integration/service/UserServiceTest`, `integration/controller/AuthControllerTest`, `integration/controller/UserControllerTest`, `integration/security/AuthorizationTest`, `integration/config/SecurityConfigTest`, yardımcılar `support/AuthIntegrationTest`, `support/MutableClock`, `support/PermissionProbeController`
 
 **Mobil etkisi 🔗:** Beş yeni adres. Validasyon hatasında `exception.message` nesneden listeye döner (B10); bunu kullanan yayınlanmış endpoint yoktu, sözleşme bozulmuyor.
 
