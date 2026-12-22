@@ -1,4 +1,4 @@
-// P-4.2 – users entity'si, P-5.3 – Spring Security kullanıcısı (UserDetails)
+// P-4.2 – users entity'si, P-5.3 – Spring Security kullanıcısı (UserDetails), P-6.1 – hasPermission
 package com.muhammedsabri.model;
 
 import java.time.LocalDateTime;
@@ -64,6 +64,12 @@ public class User implements UserDetails {
 			authorities.add(new SimpleGrantedAuthority(permission.getCode()));
 		}
 		return authorities;
+	}
+
+	// Cevabı yetkiye göre değişen listeler için (pasif piyasaları kim görür). Erişimi kapatmak @PreAuthorize'ın işidir.
+	// Rol adına bakmaz: Admin bir yetkiyi başka role verince liste de ona göre değişir (NFR-SEC-08).
+	public boolean hasPermission(String code) {
+		return role.getPermissions().stream().anyMatch(permission -> permission.getCode().equals(code));
 	}
 
 	@Override

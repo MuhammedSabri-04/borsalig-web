@@ -1,4 +1,4 @@
-// P-1.3 – Hata yapısı, P-5.9 – validasyon listesi ve pasif hesap
+// P-1.3 – Hata yapısı, P-5.9 – validasyon listesi ve pasif hesap, P-6.7 – servis alan hatası ve sorgu parametreleri
 package com.muhammedsabri.unit.handler;
 
 import static org.hamcrest.Matchers.allOf;
@@ -30,8 +30,10 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.muhammedsabri.dto.DtoPageIU;
 import com.muhammedsabri.exception.BaseException;
 import com.muhammedsabri.exception.ErrorMessage;
+import com.muhammedsabri.exception.FieldValidationException;
 import com.muhammedsabri.exception.MessageType;
 import com.muhammedsabri.handler.GlobalExceptionHandler;
 
@@ -203,6 +205,46 @@ class GlobalExceptionHandlerTest {
 				.andExpect(jsonPath("$.exception.message[0].message").value("Geçersiz değer"));
 	}
 
+	@Test
+	@DisplayName("NFR-API-05 serviste bulunan alan hatası da 400 ve tek satırlık {field, message} listesi döner")
+	void servistekiAlanHatasiDoner400VeAlanListesi() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/field-rule"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.exception.code").value("1002"))
+				.andExpect(jsonPath("$.exception.message.length()").value(1))
+				.andExpect(jsonPath("$.exception.message[0].field").value("closeTime"))
+				.andExpect(jsonPath("$.exception.message[0].message")
+						.value("Kapanış saati açılış saatinden önce olamaz"));
+	}
+
+	// Sorgu parametresi record ile alınınca tip hatası @Valid hatası gibi gelir ve Spring'in İngilizce metnini taşır.
+	@Test
+	@DisplayName("NFR-API-08 record ile alınan sorgu parametresinde yanlış tipin mesajı Türkçedir")
+	void recorddakiYanlisTipinMesajiTurkce() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/page").param("page", "abc"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.exception.code").value("1002"))
+				.andExpect(jsonPath("$.exception.message.length()").value(1))
+				.andExpect(jsonPath("$.exception.message[0].field").value("page"))
+				.andExpect(jsonPath("$.exception.message[0].message").value("Geçersiz değer"));
+	}
+
+	@Test
+	@DisplayName("NFR-API-04 / NFR-API-05 sayfa parametreleri verilmezse 0 ve 20'dir, sınır dışıysa her biri bir satırdır")
+	void sayfaParametreleri() throws java.lang.Exception {
+		mockMvc.perform(get("/fake/page"))
+				.andExpect(status().isOk())
+				.andExpect(content().string("0/20"));
+		mockMvc.perform(get("/fake/page").param("page", "-1").param("size", "101"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.exception.message.length()").value(2))
+				.andExpect(jsonPath("$.exception.message[?(@.field=='page')].message",
+						hasItem("Sayfa numarası 0'dan küçük olamaz")))
+				.andExpect(jsonPath("$.exception.message[?(@.field=='size')].message",
+						hasItem("Sayfa boyutu en fazla 100 olabilir")));
+	}
+
 	@RestController
 	static class FakeController {
 
@@ -253,6 +295,16 @@ class GlobalExceptionHandlerTest {
 		@GetMapping("/fake/item/{id}")
 		String item(@PathVariable("id") Long id) {
 			return "kayıt " + id;
+		}
+
+		@GetMapping("/fake/field-rule")
+		String fieldRule() {
+			throw new FieldValidationException("closeTime", "Kapanış saati açılış saatinden önce olamaz");
+		}
+
+		@GetMapping("/fake/page")
+		String page(@Valid DtoPageIU page) {
+			return page.page() + "/" + page.size();
 		}
 
 		@GetMapping("/fake/boom")

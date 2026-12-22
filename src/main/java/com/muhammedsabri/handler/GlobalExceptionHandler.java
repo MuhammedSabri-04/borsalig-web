@@ -1,4 +1,4 @@
-// P-1.3 – Hata yapısı, P-5.1 – alan bazlı validasyon listesi ve pasif hesap
+// P-1.3 – Hata yapısı, P-5.1 – alan bazlı validasyon listesi ve pasif hesap, P-6.1 – servis alan hatası
 package com.muhammedsabri.handler;
 
 import java.net.InetAddress;
@@ -17,6 +17,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -25,6 +26,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.muhammedsabri.exception.BaseException;
+import com.muhammedsabri.exception.FieldValidationException;
 import com.muhammedsabri.exception.MessageType;
 
 import lombok.RequiredArgsConstructor;
@@ -36,6 +38,8 @@ import lombok.extern.slf4j.Slf4j;
 @ControllerAdvice
 @RequiredArgsConstructor
 public class GlobalExceptionHandler {
+
+    private static final String INVALID_VALUE = "Geçersiz değer";
 
     private final Clock clock;
 
@@ -55,7 +59,7 @@ public class GlobalExceptionHandler {
 
         Map<String, String> messages = new LinkedHashMap<>();
         exception.getBindingResult().getFieldErrors()
-                .forEach(error -> messages.merge(error.getField(), String.valueOf(error.getDefaultMessage()),
+                .forEach(error -> messages.merge(error.getField(), fieldMessage(error),
                         (first, second) -> first + ", " + second));
 
         List<ApiFieldError> fieldErrors = messages.entrySet().stream()
@@ -63,6 +67,20 @@ public class GlobalExceptionHandler {
                 .toList();
 
         return build(MessageType.VALIDATION_ERROR, fieldErrors, request);
+    }
+
+    // Sorgu parametresi record ile alınınca tip hatası da (page=abc) buraya düşer ve Spring'in İngilizce metnini taşır.
+    private static String fieldMessage(FieldError error) {
+        return error.isBindingFailure() ? INVALID_VALUE : String.valueOf(error.getDefaultMessage());
+    }
+
+    // Serviste bulunan alan hatası (FieldValidationException): cevap @Valid hatasıyla aynı biçimdedir.
+    @ExceptionHandler(value = { FieldValidationException.class })
+    public ResponseEntity<ApiError<List<ApiFieldError>>> handleFieldValidation(FieldValidationException exception,
+            WebRequest request) {
+
+        return build(MessageType.VALIDATION_ERROR,
+                List.of(new ApiFieldError(exception.getField(), exception.getMessage())), request);
     }
 
     @ExceptionHandler(value = { HttpMessageNotReadableException.class })
@@ -77,7 +95,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError<List<ApiFieldError>>> handleTypeMismatch(
             MethodArgumentTypeMismatchException exception, WebRequest request) {
 
-        return build(MessageType.VALIDATION_ERROR, List.of(new ApiFieldError(exception.getName(), "Geçersiz değer")),
+        return build(MessageType.VALIDATION_ERROR, List.of(new ApiFieldError(exception.getName(), INVALID_VALUE)),
                 request);
     }
 

@@ -160,6 +160,7 @@ Mobil ders PDD istiyor ve mobil repo backend prompt'larına bu repodan atıf yap
 - **`handler/Exception.java`** `handler` paketinde `java.lang.Exception`'ı gölgeler. O pakette Java'nın sınıfı kastediliyorsa tam adı (`java.lang.Exception`) yazılır.
 - Her şeyi yakalayan bir `@ExceptionHandler` yazılırsa `AccessDeniedException` da yakalanır ve 403 yerine 500 döner. 401 ve 403 ayrıca ele alınır.
 - `JwtAuthenticationFilter` `Authorization` header'ı yoksa isteği olduğu gibi geçirir.
+- **Controller metodunun parametresine `@Min`, `@Max`, `@NotNull` gibi anotasyon yazılmaz.** Arayüz + impl yapısında Hibernate Validator HV000151 verir ve o controller'ın bütün istekleri 500 döner. Sorgu parametreleri `@Valid @ParameterObject` bir record ile alınır (`DtoPageIU`, P-6.1).
 - **Spring Boot 4.2'de değişenler** (eski örneklerden kopyalama, emin değilsen `~/.m2` altındaki jar'a bak):
   - `@MockBean` yok, yerine `@MockitoBean` (`org.springframework.test.context.bean.override.mockito`)
   - `@EntityScan` → `org.springframework.boot.persistence.autoconfigure.EntityScan`

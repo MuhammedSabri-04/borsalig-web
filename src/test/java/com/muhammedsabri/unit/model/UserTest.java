@@ -1,4 +1,4 @@
-// P-5.9 – User'ın Spring Security tarafı ve e-posta küçültme
+// P-5.9 – User'ın Spring Security tarafı ve e-posta küçültme, P-6.7 – hasPermission
 package com.muhammedsabri.unit.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,16 +27,24 @@ class UserTest {
 	@Test
 	@DisplayName("FR-ROLE-04 authority listesi hem rolü hem rolün yetki kodlarını içerir")
 	void rolVeYetkiKodlari() {
-		Permission permission = new Permission();
-		permission.setCode("ORDER_CREATE");
-		Role role = new Role();
-		role.setName(RoleName.INVESTOR);
-		role.getPermissions().add(permission);
-		User user = new User();
-		user.setRole(role);
+		User user = investorWith("ORDER_CREATE");
 
 		assertThat(user.getAuthorities()).extracting(GrantedAuthority::getAuthority)
 				.containsExactlyInAnyOrder("ROLE_INVESTOR", "ORDER_CREATE");
+	}
+
+	@Test
+	@DisplayName("NFR-SEC-08 hasPermission rol adına değil yetki koduna bakar")
+	void hasPermissionYetkiKodunaBakar() {
+		User user = investorWith("ORDER_CREATE");
+
+		assertThat(user.hasPermission("ORDER_CREATE")).isTrue();
+		assertThat(user.hasPermission("MARKET_MANAGE")).isFalse();
+		assertThat(user.hasPermission("INVESTOR")).isFalse();
+		assertThat(user.hasPermission("ROLE_INVESTOR")).isFalse();
+
+		// Admin yetkiyi Yatırımcı rolüne verirse rol adı aynı kalır, sonuç değişir.
+		assertThat(investorWith("ORDER_CREATE", "MARKET_MANAGE").hasPermission("MARKET_MANAGE")).isTrue();
 	}
 
 	@Test
@@ -57,5 +65,18 @@ class UserTest {
 		// Tuzağın gerçek olduğu: aynı metin locale verilmeden küçültülünce bozulur.
 		assertThat("ALI@X.COM".toLowerCase()).isEqualTo("alı@x.com");
 		assertThat(User.normalizeEmail("ALI@X.COM")).isEqualTo("ali@x.com");
+	}
+
+	private static User investorWith(String... codes) {
+		Role role = new Role();
+		role.setName(RoleName.INVESTOR);
+		for (String code : codes) {
+			Permission permission = new Permission();
+			permission.setCode(code);
+			role.getPermissions().add(permission);
+		}
+		User user = new User();
+		user.setRole(role);
+		return user;
 	}
 }
