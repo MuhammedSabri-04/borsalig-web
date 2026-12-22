@@ -1,14 +1,19 @@
-// P-4.2 – instruments entity'si
+// P-4.2 – instruments entity'si, P-6.3 – sadece değişen kolonu yazma
 package com.muhammedsabri.model;
 
 import java.math.BigDecimal;
+
+import org.hibernate.annotations.DynamicUpdate;
 
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+// Hibernate normalde UPDATE'e bütün kolonları yazar: fiyat adımı, o sırada yöneticinin pasifleştirdiği varlığı
+// yeniden aktif yapardı. @DynamicUpdate ile sadece değişen kolon yazılır.
 @Entity
+@DynamicUpdate
 @Table(name = "instruments")
 @Getter
 @Setter

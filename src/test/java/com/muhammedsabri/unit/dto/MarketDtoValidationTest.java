@@ -12,9 +12,11 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.muhammedsabri.dto.DtoMarketEventIU;
 import com.muhammedsabri.dto.DtoMarketIU;
 import com.muhammedsabri.dto.DtoPageIU;
 import com.muhammedsabri.dto.DtoSectorIU;
+import com.muhammedsabri.dto.MarketEventTarget;
 
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -95,6 +97,23 @@ class MarketDtoValidationTest {
 		for (String ad : List.of(" ", "ş".repeat(51), "Enerji" + NUL)) {
 			assertThat(hataliAlanlar(new DtoSectorIU(ad))).containsExactly("name");
 		}
+	}
+
+	@Test
+	@DisplayName("FR-SIM-08 piyasa olayının yüzdesi -50 ile 50 arasındadır, sınırlar dahil; bütün alanlar zorunludur")
+	void olayYuzdesi() {
+		for (String yuzde : List.of("-50", "50", "-0.01", "12.5")) {
+			assertThat(hataliAlanlar(olay(yuzde))).as(yuzde).isEmpty();
+		}
+		for (String yuzde : List.of("-50.01", "50.01", "1.005")) {
+			assertThat(hataliAlanlar(olay(yuzde))).as(yuzde).containsExactly("percent");
+		}
+		assertThat(hataliAlanlar(new DtoMarketEventIU(null, null, null)))
+				.containsExactlyInAnyOrder("targetType", "targetId", "percent");
+	}
+
+	private static DtoMarketEventIU olay(String yuzde) {
+		return new DtoMarketEventIU(MarketEventTarget.SECTOR, 1L, new BigDecimal(yuzde));
 	}
 
 	private static DtoMarketIU piyasa(String kod, String ad, String komisyon) {

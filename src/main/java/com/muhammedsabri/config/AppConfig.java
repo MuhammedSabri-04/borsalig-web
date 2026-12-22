@@ -2,11 +2,14 @@ package com.muhammedsabri.config;
 
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.Random;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
+import com.muhammedsabri.service.PriceGenerator;
 
 @Configuration
 public class AppConfig {
@@ -25,5 +28,12 @@ public class AppConfig {
 	public PasswordEncoder passwordEncoder() {
 
 		return new BCryptPasswordEncoder();
+	}
+
+	// Simülatörün rastgeleliği (P-6.3). Testler new Random(42) gibi sabit seed verir.
+	@Bean
+	public PriceGenerator priceGenerator() {
+
+		return new PriceGenerator(new Random());
 	}
 }
