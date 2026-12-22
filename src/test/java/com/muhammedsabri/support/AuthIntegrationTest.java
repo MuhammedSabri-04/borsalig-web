@@ -88,6 +88,18 @@ public abstract class AuthIntegrationTest {
 		return "T" + SEQ.incrementAndGet();
 	}
 
+	// Hafta sonu da çalışan bir piyasa. Açılış ve kapanış aynıysa gün boyu açıktır.
+	protected Long addMarket(String open, String close, boolean active) {
+		return jdbcTemplate.queryForObject("""
+				INSERT INTO markets (code, name, currency, open_time, close_time, commission_rate, weekend_open, active)
+				VALUES (?, 'Deneme Piyasası', 'TRY', ?::time, ?::time, 0.0020, true, ?) RETURNING id""", Long.class,
+				newCode(), open, close, active);
+	}
+
+	protected Long addSector() {
+		return jdbcTemplate.queryForObject("INSERT INTO sectors (name) VALUES (?) RETURNING id", Long.class, newCode());
+	}
+
 	// Verilen piyasada ve sektörde, fiyatı 100 olan aktif bir varlık.
 	protected Long addInstrument(Long marketId, Long sectorId) {
 		return jdbcTemplate.queryForObject("""

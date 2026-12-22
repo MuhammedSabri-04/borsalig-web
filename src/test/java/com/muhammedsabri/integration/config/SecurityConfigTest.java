@@ -2,6 +2,7 @@
 package com.muhammedsabri.integration.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.not;
@@ -170,15 +171,21 @@ class SecurityConfigTest {
 	}
 
 	@Test
-	@DisplayName("NFR-API-06 API belgesi piyasa ve sektör adreslerini içerir")
+	@DisplayName("NFR-API-06 API belgesi piyasa, sektör ve varlık adreslerini içerir, sorgu parametreleri tek tek görünür")
 	void apiBelgesiPiyasa() throws Exception {
 		ResultActions belge = mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
 		for (String path : List.of("/api/v1/markets", "/api/v1/sectors", "/api/v1/admin/markets",
-				"/api/v1/admin/markets/{id}", "/api/v1/admin/sectors", "/api/v1/admin/sectors/{id}")) {
+				"/api/v1/admin/markets/{id}", "/api/v1/admin/sectors", "/api/v1/admin/sectors/{id}",
+				"/api/v1/instruments", "/api/v1/instruments/{id}", "/api/v1/instruments/{id}/prices",
+				"/api/v1/admin/instruments", "/api/v1/admin/instruments/{id}")) {
 			belge.andExpect(jsonPath("$.paths", hasKey(path)));
 		}
 		// Giriş yapan kullanıcı token'dan gelir, belgede istemcinin göndereceği bir parametre gibi görünmemeli.
-		belge.andExpect(jsonPath("$.paths['/api/v1/markets'].get.parameters").doesNotExist());
+		belge.andExpect(jsonPath("$.paths['/api/v1/markets'].get.parameters").doesNotExist())
+				.andExpect(jsonPath("$.paths['/api/v1/instruments'].get.parameters[*].name",
+						containsInAnyOrder("market", "sector", "q", "includeInactive", "page", "size")))
+				.andExpect(jsonPath("$.paths['/api/v1/instruments/{id}/prices'].get.parameters[*].name",
+						containsInAnyOrder("id", "limit")));
 	}
 
 	@Test

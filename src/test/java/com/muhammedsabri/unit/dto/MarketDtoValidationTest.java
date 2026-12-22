@@ -12,9 +12,12 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import com.muhammedsabri.dto.DtoInstrumentCreateIU;
+import com.muhammedsabri.dto.DtoInstrumentUpdateIU;
 import com.muhammedsabri.dto.DtoMarketEventIU;
 import com.muhammedsabri.dto.DtoMarketIU;
 import com.muhammedsabri.dto.DtoPageIU;
+import com.muhammedsabri.dto.DtoPriceQueryIU;
 import com.muhammedsabri.dto.DtoSectorIU;
 import com.muhammedsabri.dto.MarketEventTarget;
 
@@ -86,13 +89,15 @@ class MarketDtoValidationTest {
 	}
 
 	@Test
-	@DisplayName("FR-MKT-06 / FR-MKT-09 piyasa ve sektör adı boş, çok uzun veya kontrol karakterli olamaz")
+	@DisplayName("FR-MKT-06 / FR-MKT-09 / FR-MKT-10 piyasa, sektör ve varlık adı boş, çok uzun veya kontrol karakterli olamaz")
 	void adlar() {
 		assertThat(hataliAlanlar(piyasa("BIST", "ş".repeat(100), "0"))).isEmpty();
 		assertThat(hataliAlanlar(new DtoSectorIU("ş".repeat(50)))).isEmpty();
 
 		for (String ad : List.of(" ", "ş".repeat(101), "Borsa" + NUL)) {
 			assertThat(hataliAlanlar(piyasa("BIST", ad, "0"))).containsExactly("name");
+			assertThat(hataliAlanlar(varlik("THYAO", ad, "1"))).containsExactly("name");
+			assertThat(hataliAlanlar(new DtoInstrumentUpdateIU(ad, 1L, true))).containsExactly("name");
 		}
 		for (String ad : List.of(" ", "ş".repeat(51), "Enerji" + NUL)) {
 			assertThat(hataliAlanlar(new DtoSectorIU(ad))).containsExactly("name");
@@ -110,6 +115,45 @@ class MarketDtoValidationTest {
 		}
 		assertThat(hataliAlanlar(new DtoMarketEventIU(null, null, null)))
 				.containsExactlyInAnyOrder("targetType", "targetId", "percent");
+	}
+
+	@Test
+	@DisplayName("FR-MKT-10 sembol 1-20 harf (A-Z) veya rakamdır, küçük harf de yazılabilir")
+	void sembol() {
+		for (String sembol : List.of("THYAO", "thyao", "X", "A".repeat(20))) {
+			assertThat(hataliAlanlar(varlik(sembol, "Ad", "1"))).as(sembol).isEmpty();
+		}
+		for (String sembol : List.of("THY AO", "İSCTR", "A".repeat(21), "")) {
+			assertThat(hataliAlanlar(varlik(sembol, "Ad", "1"))).as(sembol).containsExactly("symbol");
+		}
+	}
+
+	@Test
+	@DisplayName("FR-MKT-10 başlangıç fiyatı en az 0,0001, en fazla 10 tam ve 4 ondalık hanelidir")
+	void baslangicFiyati() {
+		for (String fiyat : List.of("0.0001", "310", "9999999999.9999")) {
+			assertThat(hataliAlanlar(varlik("THYAO", "Ad", fiyat))).as(fiyat).isEmpty();
+		}
+		// 0.00001 iki kurala birden aykırıdır (alt sınır ve hane sayısı), bu yüzden alan adı iki kez gelir.
+		for (String fiyat : List.of("0", "-1", "0.00001", "1.00001", "10000000000")) {
+			assertThat(hataliAlanlar(varlik("THYAO", "Ad", fiyat))).as(fiyat).isNotEmpty()
+					.containsOnly("initialPrice");
+		}
+	}
+
+	@Test
+	@DisplayName("FR-MKT-05 limit 1 ile 1000 arasındadır, verilmezse 100 olur")
+	void fiyatGecmisiSiniri() {
+		assertThat(new DtoPriceQueryIU(null).limit()).isEqualTo(100);
+		assertThat(hataliAlanlar(new DtoPriceQueryIU(1))).isEmpty();
+		assertThat(hataliAlanlar(new DtoPriceQueryIU(1000))).isEmpty();
+
+		assertThat(hataliAlanlar(new DtoPriceQueryIU(0))).containsExactly("limit");
+		assertThat(hataliAlanlar(new DtoPriceQueryIU(1001))).containsExactly("limit");
+	}
+
+	private static DtoInstrumentCreateIU varlik(String sembol, String ad, String fiyat) {
+		return new DtoInstrumentCreateIU(1L, 1L, sembol, ad, new BigDecimal(fiyat));
 	}
 
 	private static DtoMarketEventIU olay(String yuzde) {

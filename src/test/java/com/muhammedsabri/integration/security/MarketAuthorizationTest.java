@@ -1,4 +1,4 @@
-// P-6.8 – Piyasa yönetimi adreslerinin yetkileri
+// P-6.8 – Piyasa, sektör ve varlık adreslerinin yetkileri
 package com.muhammedsabri.integration.security;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,6 +25,10 @@ class MarketAuthorizationTest extends AuthIntegrationTest {
 			 "commissionRate": 0.002, "weekendOpen": false, "active": true}""";
 	private static final String SECTOR = """
 			{"name": "Yetkisiz"}""";
+	private static final String NEW_INSTRUMENT = """
+			{"marketId": 1, "sectorId": 1, "symbol": "YETKI", "name": "Yetkisiz", "initialPrice": 1}""";
+	private static final String INSTRUMENT = """
+			{"name": "Yetkisiz", "sectorId": 1, "active": false}""";
 
 	// Gövdeler GEÇERLİDİR: gövde denetimi yetki denetiminden önce çalışır, geçersiz gövde 403 yerine 400 alırdı.
 	static Stream<Arguments> yonetimAdresleri() {
@@ -34,7 +38,10 @@ class MarketAuthorizationTest extends AuthIntegrationTest {
 				Arguments.of(HttpMethod.DELETE, "/api/v1/admin/markets/1", ""),
 				Arguments.of(HttpMethod.POST, "/api/v1/admin/sectors", SECTOR),
 				Arguments.of(HttpMethod.PUT, "/api/v1/admin/sectors/1", SECTOR),
-				Arguments.of(HttpMethod.DELETE, "/api/v1/admin/sectors/1", ""));
+				Arguments.of(HttpMethod.DELETE, "/api/v1/admin/sectors/1", ""),
+				Arguments.of(HttpMethod.POST, "/api/v1/admin/instruments", NEW_INSTRUMENT),
+				Arguments.of(HttpMethod.PUT, "/api/v1/admin/instruments/1", INSTRUMENT),
+				Arguments.of(HttpMethod.DELETE, "/api/v1/admin/instruments/1", ""));
 	}
 
 	@ParameterizedTest(name = "{0} {1}")
@@ -49,8 +56,9 @@ class MarketAuthorizationTest extends AuthIntegrationTest {
 	}
 
 	@ParameterizedTest(name = "{0}")
-	@ValueSource(strings = { "/api/v1/markets", "/api/v1/sectors" })
-	@DisplayName("FR-MKT-01 / FR-MKT-02 okuma adresi giriş yapmış İzleyici'ye açıktır, tokensız 401 alır")
+	@ValueSource(strings = { "/api/v1/markets", "/api/v1/sectors", "/api/v1/instruments", "/api/v1/instruments/1",
+			"/api/v1/instruments/1/prices" })
+	@DisplayName("FR-MKT-01 … FR-MKT-05 okuma adresi giriş yapmış İzleyici'ye açıktır, tokensız 401 alır")
 	void okumaAdresleri(String path) throws Exception {
 		mockMvc.perform(withToken(get(path), registerAs(RoleName.VIEWER))).andExpect(status().isOk());
 		mockMvc.perform(get(path)).andExpect(status().isUnauthorized());

@@ -41,8 +41,7 @@ class PriceServiceTest extends AuthIntegrationTest {
 
 	@BeforeEach
 	void createSector() {
-		sectorId = jdbcTemplate.queryForObject("INSERT INTO sectors (name) VALUES (?) RETURNING id", Long.class,
-				newCode());
+		sectorId = addSector();
 	}
 
 	// Açık piyasada fiyatın değiştiği burada denenmez: gerçek Random çok seyrek de olsa 0 değişim verebilir.
@@ -125,14 +124,6 @@ class PriceServiceTest extends AuthIntegrationTest {
 		return jdbcTemplate.queryForObject("""
 				SELECT count(*) > 0 FROM pg_stat_activity
 				WHERE datname = current_database() AND wait_event_type = 'Lock'""", Boolean.class);
-	}
-
-	// Hafta sonu da çalışan bir piyasa. Açılış ve kapanış aynıysa gün boyu açıktır.
-	private Long addMarket(String open, String close, boolean active) {
-		return jdbcTemplate.queryForObject("""
-				INSERT INTO markets (code, name, currency, open_time, close_time, commission_rate, weekend_open, active)
-				VALUES (?, 'Deneme Piyasası', 'TRY', ?::time, ?::time, 0.0020, true, ?) RETURNING id""", Long.class,
-				newCode(), open, close, active);
 	}
 
 	private BigDecimal price(Long instrumentId) {
