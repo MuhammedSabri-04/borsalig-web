@@ -14,9 +14,11 @@ import com.muhammedsabri.dto.DtoLoginIU;
 import com.muhammedsabri.dto.DtoRegisterIU;
 import com.muhammedsabri.service.IAuthService;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+// @SecurityRequirements (boş): Swagger'da bu iki adres token istemez olarak görünür. Asıl kural SecurityConfig'te.
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
@@ -26,12 +28,14 @@ public class AuthControllerImpl extends RestBaseController implements IAuthContr
 
 	@Override
 	@PostMapping("/register")
+	@SecurityRequirements
 	public RootEntity<DtoAuth> register(@Valid @RequestBody DtoRegisterIU request) {
 		return ok(authService.register(request));
 	}
 
 	@Override
 	@PostMapping("/login")
+	@SecurityRequirements
 	public RootEntity<DtoAuth> login(@Valid @RequestBody DtoLoginIU request) {
 		return ok(authService.login(request));
 	}

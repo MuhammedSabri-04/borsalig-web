@@ -153,6 +153,7 @@ config/OpenApiConfig yaz (springdoc 3.3.0, io.swagger.v3.oas.annotations):
 - @SecurityScheme(name = "bearerAuth", type = HTTP, scheme = "bearer", bearerFormat = "JWT") ve genel @SecurityRequirement: "Authorize" butonuna token yapıştırılınca bütün isteklere eklenir.
 - register ve login'de genel gereksinimi boş @SecurityRequirements ile kaldır.
 - @AuthenticationPrincipal parametresi API belgesinde görünmemeli; görünürse @Parameter(hidden = true).
+- application.yml: springdoc.swagger-ui.path: /swagger-ui. Varsayılan adres /swagger-ui.html'dir, NFR-API-06 ise /swagger-ui der.
 Swagger canlıda da açıktır (NFR-API-06).
 ```
 
@@ -219,7 +220,7 @@ integration/config/SecurityConfigTest genişler (mevcut dört test kalır, adlar
 - FR-AUTH-08 filtre zincire bağlı: /api altındaki olmayan adres geçerli token'la 404, geçersiz token'la 401
 - NFR-SEC-03 Spring'in varsayılan sayfaları yok: GET /login ve POST /logout 404 (yönlendirme yok)
 - NFR-SEC-06 başka origin'den OPTIONS isteğinde Access-Control-Allow-Origin yok
-- NFR-API-06 /v3/api-docs 200, beş adresi (/auth/register, /auth/login, /auth/logout, /users/me, /users/me/password) ve bearerAuth'u içerir; /swagger-ui/index.html 200
+- NFR-API-06 /v3/api-docs 200, beş adresi (/auth/register, /auth/login, /auth/logout, /users/me, /users/me/password) ve bearerAuth'u içerir; sunucu adresi "/"; register ve login token istemez (security boş), GET /users/me'de parametre yoktur; belgede passwordHash geçmez; /swagger-ui /swagger-ui/index.html'e yönlenir, o da 200
 Her yeni test sınıfının ilk satırı: // P-5.9 veya P-5.10 – <kısa açıklama>
 ```
 
@@ -287,3 +288,4 @@ Her yeni test sınıfının ilk satırı: // P-5.9 veya P-5.10 – <kısa açık
 | 22 Ara | P-5.6 (testleri P-5.9 ve P-5.10'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `IUserService`, `IAuthService` ve impl'leri; `CiTestUserInitializer` `createUser`'ı çağırıyor (testi değişmeden yeşil). `UserServiceImplTest` 8, `AuthServiceImplTest` 4, `UserServiceTest` 1 test. Unit 62/62, integration 42/42 yeşil | Test listesine eklendi: eşzamanlı kaydın gerçek PostgreSQL'deki sonucu (`UserServiceTest`), doğru giriş ve doğru şifre değişikliği. Kayıt → giriş → ad ve şifre değiştirme → pasif hesap akışı gerçek veritabanıyla geçici bir testte denendi, kalıcısı P-5.10 | `a083b58` |
 | 22 Ara | P-5.7 (testleri P-5.10'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `IAuthController`, `IUserController` ve impl'leri: 6 endpoint. `MutableClock`, `AuthIntegrationTest`, `AuthControllerTest` 13, `UserControllerTest` 8 test. Unit 62/62, integration 63/63 yeşil. Akış geçici bir PostgreSQL ile açılan uygulamada `curl` ile de denendi | `PermissionProbeController` `AuthIntegrationTest`'e P-5.10'da `AuthorizationTest` ile eklenecek | `951451e` |
 | 22 Ara | P-5.1 (düzeltme) | Claude Opus 5.6 (Claude Code, VS Code) | Hata mesajının ön eki kalktı ("Kayıt çakışması : Bu e-posta kayıtlı" → "Bu e-posta kayıtlı"), `createTime` İstanbul saatiyle döner. Unit 63/63 yeşil | Uygulama `curl` ile denenirken görüldü, kullanıcı onayladı. Yarım kalan iki açıklama tam cümle yapıldı ("Kullanıcı bulunamadı", "Rol bulunamadı: …") | |
+| 22 Ara | P-5.8 (testleri P-5.10'dan) | Claude Opus 5.6 (Claude Code, VS Code) | `OpenApiConfig`: `bearerAuth`, sunucu adresi `/`. `SecurityConfigTest` 11 → 14 test. Unit 63/63, integration 66/66 yeşil | Koddan önce prompt'a `springdoc.swagger-ui.path: /swagger-ui` eklendi: varsayılan adres `/swagger-ui.html`, gereksinim `/swagger-ui` diyor | |

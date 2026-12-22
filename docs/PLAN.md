@@ -210,7 +210,7 @@ Prompt: `docs/prompts/05-kimlik-dogrulama-ve-yetki.md` (mobil 06 §10'u uygular)
 - [x] `IUserController` / `IUserService`: `GET/PUT /users/me`, `PUT /users/me/password` (B2)
 - [x] 401 ve 403 cevapları JSON ve sabit formatta (mobil bunları okuyacak)
 - [x] Validasyon hatası alan bazlı liste: `[{field, message}]` (B10)
-- [ ] springdoc: `/swagger-ui`, `/v3/api-docs`
+- [x] springdoc: `/swagger-ui`, `/v3/api-docs`
 - [x] Unit: `JwtService` (üretme, doğrulama, süresi dolmuş token, oynanmış token)
 - [ ] Integration: tokensız istekte 401, yetkisiz rolde 403, başarılı ve başarısız giriş; yetki ve rol değişikliği aynı token'la hemen geçerli (sadece testte var olan bir controller ile)
 - [x] Push'tan önce: Render'da `JWT_SECRET` tanımlı ve en az 32 karakter (bu faza kadar hiçbir kod okumuyordu; kullanıcı 22 Ara'da kontrol etti)

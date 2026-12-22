@@ -2,11 +2,16 @@
 package com.muhammedsabri.integration.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.DisplayName;
@@ -129,6 +134,42 @@ class SecurityConfigTest {
 				.header(HttpHeaders.ORIGIN, "https://baska-site.example")
 				.header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
 				.andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+	}
+
+	@Test
+	@DisplayName("NFR-API-06 API belgesi girişsiz okunur ve kimlik adreslerinin hepsini içerir")
+	void apiBelgesi() throws Exception {
+		mockMvc.perform(get("/v3/api-docs"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.info.title").value("BorsaLig API"))
+				.andExpect(jsonPath("$.servers[0].url").value("/"))
+				.andExpect(jsonPath("$.paths", hasKey("/api/v1/auth/register")))
+				.andExpect(jsonPath("$.paths", hasKey("/api/v1/auth/login")))
+				.andExpect(jsonPath("$.paths", hasKey("/api/v1/auth/logout")))
+				.andExpect(jsonPath("$.paths", hasKey("/api/v1/users/me")))
+				.andExpect(jsonPath("$.paths", hasKey("/api/v1/users/me/password")))
+				// @AuthenticationPrincipal istemcinin göndereceği bir parametre gibi görünmemeli.
+				.andExpect(jsonPath("$.paths['/api/v1/users/me'].get.parameters").doesNotExist())
+				.andExpect(content().string(not(containsString("passwordHash"))));
+	}
+
+	@Test
+	@DisplayName("NFR-API-06 Swagger'da JWT ile Authorize edilir, kayıt ve giriş token istemez")
+	void swaggerAuthorize() throws Exception {
+		mockMvc.perform(get("/v3/api-docs"))
+				.andExpect(jsonPath("$.components.securitySchemes.bearerAuth.type").value("http"))
+				.andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+				.andExpect(jsonPath("$.security[0]", hasKey("bearerAuth")))
+				.andExpect(jsonPath("$.paths['/api/v1/auth/register'].post.security").isEmpty())
+				.andExpect(jsonPath("$.paths['/api/v1/auth/login'].post.security").isEmpty())
+				.andExpect(jsonPath("$.paths['/api/v1/auth/logout'].post.security").doesNotExist());
+	}
+
+	@Test
+	@DisplayName("NFR-API-06 /swagger-ui girişsiz açılır")
+	void swaggerArayuzu() throws Exception {
+		mockMvc.perform(get("/swagger-ui")).andExpect(redirectedUrl("/swagger-ui/index.html"));
+		mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
 	}
 
 }

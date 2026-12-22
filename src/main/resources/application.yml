@@ -21,6 +21,11 @@ server:
 jwt:
   secret: ${JWT_SECRET}
 
+# Swagger arayüzü. Canlıda da açık: mobil geliştirme bunu kullanır (NFR-API-06).
+springdoc:
+  swagger-ui:
+    path: /swagger-ui
+
 # Fiyat simülatörü canlıda ve local'de açık, test ve ci profillerinde kapalıdır.
 simulator:
   enabled: true
