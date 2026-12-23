@@ -1,9 +1,11 @@
-// P-7.6 – Emir kuralları: alım, satım, ret ve blokaj
+// P-7.6 – Emir kuralları: alım, satım, ret, blokaj, liste ve iptal
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -22,12 +24,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
 
 import com.muhammedsabri.dto.DtoOrder;
 import com.muhammedsabri.dto.DtoOrderIU;
+import com.muhammedsabri.dto.DtoPageIU;
 import com.muhammedsabri.exception.BaseException;
 import com.muhammedsabri.exception.ErrorMessage;
 import com.muhammedsabri.exception.MessageType;
@@ -427,7 +433,105 @@ class OrderServiceImplTest {
 		assertRejected(OrderSide.BUY, 1, "Bu ligden ayrıldınız, emir verilemez");
 	}
 
+	// ---- İptal ----
+
+	@Test
+	@DisplayName("FR-TRD-22 / FR-TRD-27 bekleyen alımın iptalinde sadece o emrin blokajı çözülür, nakit değişmez")
+	void alimIptali() {
+		cash("1000.00");
+		marketOpen(false);
+		buy(5);
+		buy(4);
+
+		DtoOrder order = cancel(orders.getFirst());
+
+		assertThat(order.status()).isEqualTo(OrderStatus.CANCELLED);
+		assertThat(order.reservedAmount()).isNull();
+		assertThat(orders.getFirst().getReservedAmount()).isEqualTo("501.00");
+		// Diğer emrin blokajı (400,00 + 0,80) durur.
+		assertThat(portfolio.getReservedCash()).isEqualTo("400.80");
+		assertThat(portfolio.getCashBalance()).isEqualTo("1000.00");
+	}
+
+	@Test
+	@DisplayName("FR-TRD-22 / FR-TRD-27 bekleyen satışın iptalinde sadece o emrin bloke adedi çözülür, adet değişmez")
+	void satisIptali() {
+		holding(10, 0, "100.0000");
+		marketOpen(false);
+		sell(6);
+		sell(3);
+
+		DtoOrder order = cancel(orders.getFirst());
+
+		assertThat(order.status()).isEqualTo(OrderStatus.CANCELLED);
+		assertThat(order.reservedQuantity()).isNull();
+		assertHolding(10, 3, "100.0000");
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@EnumSource(value = OrderStatus.class, names = "PENDING", mode = EnumSource.Mode.EXCLUDE)
+	@DisplayName("FR-TRD-23 gerçekleşen, reddedilen ve iptal edilmiş emir iptal edilemez, blokaj değişmez")
+	void bekleyenOlmayanIptalEdilemez(OrderStatus status) {
+		marketOpen(false);
+		buy(5);
+		Order order = orders.getFirst();
+		order.setStatus(status);
+
+		assertThatThrownBy(() -> cancel(order)).isInstanceOfSatisfying(BaseException.class, e -> {
+			assertThat(e.getMessageType()).isEqualTo(MessageType.BUSINESS_RULE);
+			assertThat(e).hasMessage("Sadece bekleyen emir iptal edilebilir");
+		});
+		assertThat(order.getStatus()).isEqualTo(status);
+		assertThat(portfolio.getReservedCash()).isEqualTo("501.00");
+	}
+
+	@Test
+	@DisplayName("FR-TRD-22 / INV-07 olmayan emrin iptali 404, başkasının emrininki 403 alır")
+	void iptalSahipligi() {
+		marketOpen(false);
+		buy(5);
+		when(orderRepository.findById(99L)).thenReturn(Optional.empty());
+		when(orderRepository.findById(1L)).thenReturn(Optional.of(orders.getFirst()));
+		when(portfolioService.findOwned(PORTFOLIO, 2L))
+				.thenThrow(new BaseException(new ErrorMessage(MessageType.FORBIDDEN, null)));
+
+		assertThatThrownBy(() -> service.cancel(USER, 99L)).isInstanceOfSatisfying(BaseException.class,
+				e -> assertThat(e.getMessageType()).isEqualTo(MessageType.NO_RECORD_EXIST));
+		assertThatThrownBy(() -> service.cancel(2L, 1L)).isInstanceOfSatisfying(BaseException.class,
+				e -> assertThat(e.getMessageType()).isEqualTo(MessageType.FORBIDDEN));
+		assertThat(orders.getFirst().getStatus()).isEqualTo(OrderStatus.PENDING);
+		assertThat(portfolio.getReservedCash()).isEqualTo("501.00");
+	}
+
+	// ---- Liste ----
+
+	@Test
+	@DisplayName("FR-TRD-18 listede her emir kendi işleminin fiyatını taşır, işlemi olmayan emirde fiyat boştur")
+	void listeIslemleriEslestirir() {
+		buy(1);
+		price("120.0000");
+		buy(2);
+		marketOpen(false);
+		buy(3);
+		for (int i = 0; i < orders.size(); i++) {
+			orders.get(i).setId(i + 1L);
+		}
+		DtoPageIU page = new DtoPageIU(null, null);
+		when(orderRepository.findByPortfolioId(eq(PORTFOLIO), any())).thenReturn(new PageImpl<>(orders));
+		// İşlemler emirlerle aynı sırada gelmek zorunda değildir.
+		when(tradeRepository.findByOrderIdIn(List.of(1L, 2L, 3L))).thenReturn(trades.reversed());
+
+		assertThat(service.list(USER, PORTFOLIO, page).content()).extracting(DtoOrder::id, DtoOrder::price)
+				.containsExactly(tuple(1L, new BigDecimal("100.0000")), tuple(2L, new BigDecimal("120.0000")),
+						tuple(3L, null));
+	}
+
 	// ---- Yardımcılar ----
+
+	private DtoOrder cancel(Order order) {
+		when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+		return service.cancel(USER, 1L);
+	}
 
 	private DtoOrder buy(int quantity) {
 		return service.createOrder(USER, request(INSTRUMENT, OrderSide.BUY, quantity));

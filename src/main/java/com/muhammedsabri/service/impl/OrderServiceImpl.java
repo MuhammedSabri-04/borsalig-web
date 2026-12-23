@@ -1,4 +1,4 @@
-// P-7.3 – Emir servisi: alım, satım, ret ve blokaj
+// P-7.3 – Emir servisi: alım, satım, ret ve blokaj, P-7.4 – liste ve iptal
 package com.muhammedsabri.service.impl;
 
 import java.math.BigDecimal;
@@ -6,12 +6,19 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.muhammedsabri.dto.DtoOrder;
 import com.muhammedsabri.dto.DtoOrderIU;
+import com.muhammedsabri.dto.DtoPage;
+import com.muhammedsabri.dto.DtoPageIU;
 import com.muhammedsabri.exception.BaseException;
 import com.muhammedsabri.exception.ErrorMessage;
 import com.muhammedsabri.exception.MessageType;
@@ -44,6 +51,9 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class OrderServiceImpl implements IOrderService {
 
+	// Aynı saniyede verilen emirlerin sırasını id belirler.
+	private static final Sort NEWEST_FIRST = Sort.by("createdAt", "id").descending();
+
 	private final OrderRepository orderRepository;
 	private final TradeRepository tradeRepository;
 	private final HoldingRepository holdingRepository;
@@ -62,9 +72,8 @@ public class OrderServiceImpl implements IOrderService {
 		Portfolio portfolio = portfolioService.findOwned(request.portfolioId(), userId);
 		Instrument instrument = instrumentRepository.findById(request.instrumentId())
 				.orElseThrow(() -> new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Varlık bulunamadı")));
-		Holding holding = holdingRepository.findByPortfolioIdAndInstrumentId(portfolio.getId(), instrument.getId())
-				.orElse(null);
 		Order order = newOrder(portfolio, instrument, request);
+		Holding holding = findHolding(order);
 
 		// Buraya kadar portföy ve pozisyon değişmedi: ret durumunda commit edilen tek şey REJECTED emirdir.
 		String rejectReason = rejectReason(order, holding);
@@ -79,6 +88,37 @@ public class OrderServiceImpl implements IOrderService {
 		}
 		reserve(order, holding);
 		return DtoOrder.from(order, null);
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public DtoPage<DtoOrder> list(Long userId, Long portfolioId, DtoPageIU page) {
+		portfolioService.findOwned(portfolioId, userId);
+		Page<Order> orders = orderRepository.findByPortfolioId(portfolioId, page.toPageable(NEWEST_FIRST));
+		// Fiyat ve komisyon işlem kaydındadır: sayfadaki emirlerin işlemleri emir başına değil, tek sorguda okunur.
+		Map<Long, Trade> trades = tradeRepository.findByOrderIdIn(orders.getContent().stream().map(Order::getId).toList())
+				.stream().collect(Collectors.toMap(trade -> trade.getOrder().getId(), Function.identity()));
+		return DtoPage.from(orders, order -> DtoOrder.from(order, trades.get(order.getId())));
+	}
+
+	@Override
+	@Transactional
+	public DtoOrder cancel(Long userId, Long orderId) {
+		Order order = orderRepository.findById(orderId)
+				.orElseThrow(() -> new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Emir bulunamadı")));
+		portfolioService.findOwned(order.getPortfolio().getId(), userId);
+		if (order.getStatus() != OrderStatus.PENDING) {
+			throw new BaseException(new ErrorMessage(MessageType.BUSINESS_RULE, "Sadece bekleyen emir iptal edilebilir"));
+		}
+		releaseReservation(order, findHolding(order));
+		order.setStatus(OrderStatus.CANCELLED);
+		return DtoOrder.from(order, null);
+	}
+
+	// Emrin varlığından portföyde hiç yoksa null.
+	private Holding findHolding(Order order) {
+		return holdingRepository
+				.findByPortfolioIdAndInstrumentId(order.getPortfolio().getId(), order.getInstrument().getId()).orElse(null);
 	}
 
 	private Order newOrder(Portfolio portfolio, Instrument instrument, DtoOrderIU request) {
@@ -154,6 +194,17 @@ public class OrderServiceImpl implements IOrderService {
 			holding.setReservedQuantity(holding.getReservedQuantity() + order.getQuantity());
 		}
 		orderRepository.save(order);
+	}
+
+	// reserve'in tersi. order.reservedAmount sıfırlanmaz: ne kadar bloke edildiği geçmiş için kayıtta kalır (FR-TRD-27).
+	private void releaseReservation(Order order, Holding holding) {
+		if (order.getSide() == OrderSide.BUY) {
+			Portfolio portfolio = order.getPortfolio();
+			portfolio.setReservedCash(portfolio.getReservedCash().subtract(order.getReservedAmount()));
+		} else {
+			// Bekleyen satış varken pozisyon mutlaka vardır: bloke adet satılamaz, yani kayıt silinmiş olamaz.
+			holding.setReservedQuantity(holding.getReservedQuantity() - order.getQuantity());
+		}
 	}
 
 	private Trade fill(Order order, Holding holding) {

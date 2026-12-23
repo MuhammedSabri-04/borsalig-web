@@ -1,7 +1,9 @@
-// P-7.7 – Emir verme (API üzerinden, gerçek PostgreSQL ile)
+// P-7.7 – Emir verme, liste ve iptal (API üzerinden, gerçek PostgreSQL ile)
 package com.muhammedsabri.integration.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -246,6 +248,122 @@ class OrderControllerTest extends TradingIntegrationTest {
 				ali.userId());
 		assertRejected(buyWith(portfolioId), "Bu ligden ayrıldınız, emir verilemez");
 		assertInvariants(portfolioId);
+	}
+
+	@Test
+	@DisplayName("FR-TRD-18 / NFR-API-04 25 emir 20'şerlik iki sayfada, yeniden eskiye listelenir")
+	void listeSayfalari() throws Exception {
+		// İlk 5 emir bir dakika sonra: sıralamayı id değil önce zaman belirlemeli.
+		clock.set(LOGIN.plusMinutes(1));
+		for (int i = 1; i <= 25; i++) {
+			if (i == 6) {
+				clock.set(LOGIN);
+			}
+			buy(i % 2 + 1);
+		}
+		Long[] ids = jdbcTemplate.queryForList("SELECT id FROM orders WHERE portfolio_id = ? ORDER BY id", Long.class,
+				ali.portfolioId()).toArray(Long[]::new);
+
+		orders("").andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.content", hasSize(20)))
+				.andExpect(jsonPath("$.data.page").value(0))
+				.andExpect(jsonPath("$.data.size").value(20))
+				.andExpect(jsonPath("$.data.totalElements").value(25))
+				.andExpect(jsonPath("$.data.totalPages").value(2))
+				.andExpect(jsonPath("$.data.content[0].id").value(ids[4]))
+				.andExpect(jsonPath("$.data.content[4].id").value(ids[0]))
+				.andExpect(jsonPath("$.data.content[5].id").value(ids[24]));
+		orders("&page=1&size=20").andExpect(jsonPath("$.data.content", hasSize(5)))
+				.andExpect(jsonPath("$.data.content[4].id").value(ids[5]));
+	}
+
+	// Sırayla: gerçekleşen alım, reddedilen alım, bekleyen satış, bekleyen alım, iptal edilen alım.
+	@Test
+	@DisplayName("FR-TRD-18 / FR-TRD-01 dört durum da listededir, her emirde sadece durumuna ait alanlar doludur")
+	void listedeDortDurum() throws Exception {
+		instrumentId = addInstrument(addMarket("10:00", "18:00", true), addSector());
+		buy(10);
+		buy(1000);
+		clock.set(LOGIN.plusHours(8));
+		sell(6);
+		buy(5);
+		cancel(ali, orderId(buy(4))).andExpect(status().isOk());
+		// Emirler aynı işlemi göstermemeli: fiyat, varlığın bugünkü fiyatı değil gerçekleşme fiyatıdır.
+		setPrice(instrumentId, "250");
+
+		orders("").andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.content[*].status",
+						contains("CANCELLED", "PENDING", "PENDING", "REJECTED", "FILLED")))
+				.andExpect(jsonPath("$.data.content[*].side", contains("BUY", "BUY", "SELL", "BUY", "BUY")))
+				.andExpect(jsonPath("$.data.content[*].quantity", contains(4, 5, 6, 1000, 10)))
+				.andExpect(jsonPath("$.data.content[*].price", contains(null, null, null, null, 100.0)))
+				.andExpect(jsonPath("$.data.content[*].commission", contains(null, null, null, null, 2.0)))
+				.andExpect(jsonPath("$.data.content[*].executedAt",
+						contains(null, null, null, null, "2026-12-21T10:00:00")))
+				.andExpect(jsonPath("$.data.content[*].rejectReason", contains(null, null, null, NO_CASH, null)))
+				.andExpect(jsonPath("$.data.content[*].reservedAmount", contains(null, 501.0, null, null, null)))
+				.andExpect(jsonPath("$.data.content[*].reservedQuantity", contains(null, null, 6, null, null)))
+				.andExpect(jsonPath("$.data.content[0].symbol").isNotEmpty())
+				.andExpect(jsonPath("$.data.content[0].createdAt").value("2026-12-21T18:00:00"));
+		assertInvariants(ali.portfolioId());
+	}
+
+	@Test
+	@DisplayName("FR-TRD-18 / NFR-API-04 portfolioId'siz ve hatalı sayfalı liste 400, olmayan portföy 404 alır")
+	void gecersizListeIstegi() throws Exception {
+		for (String query : new String[] { "", "?portfolioId=abc", "?portfolioId=" + ali.portfolioId() + "&size=101" }) {
+			mockMvc.perform(withToken(get("/api/v1/orders" + query), ali.token())).andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.exception.code").value("1002"));
+		}
+		mockMvc.perform(withToken(get("/api/v1/orders?portfolioId=999999"), ali.token()))
+				.andExpect(status().isNotFound());
+	}
+
+	@Test
+	@DisplayName("FR-TRD-22 / FR-TRD-27 bekleyen alım ve satış iptal edilince 200 CANCELLED döner, blokajlar çözülür")
+	void iptal() throws Exception {
+		instrumentId = addInstrument(addMarket("10:00", "18:00", true), addSector());
+		buy(10);
+		clock.set(LOGIN.plusHours(8));
+
+		for (ResultActions pending : new ResultActions[] { buy(5), sell(6) }) {
+			cancel(ali, orderId(pending)).andExpect(status().isOk())
+					.andExpect(jsonPath("$.data.status").value("CANCELLED"))
+					.andExpect(jsonPath("$.data.reservedAmount").isEmpty())
+					.andExpect(jsonPath("$.data.reservedQuantity").isEmpty());
+		}
+
+		portfolio().andExpect(jsonPath("$.data.cashBalance").value(8998.0))
+				.andExpect(jsonPath("$.data.reservedCash").value(0.0))
+				.andExpect(jsonPath("$.data.holdings[0].quantity").value(10))
+				.andExpect(jsonPath("$.data.holdings[0].reservedQuantity").value(0));
+		// Ne kadar bloke edildiği kayıtta kalır.
+		assertThat(count("orders", "portfolio_id = ? AND status = 'CANCELLED' AND reserved_amount = 501",
+				ali.portfolioId())).isEqualTo(1);
+		assertInvariants(ali.portfolioId());
+	}
+
+	@Test
+	@DisplayName("FR-TRD-23 ikinci iptal ve gerçekleşmiş emrin iptali 422, olmayan emrinki 404 alır")
+	void iptalEdilemez() throws Exception {
+		Long filled = orderId(buy(1));
+		instrumentId = addInstrument(addMarket("11:00", "18:00", true), addSector());
+		Long pending = orderId(buy(1));
+		cancel(ali, pending).andExpect(status().isOk());
+
+		for (Long id : new Long[] { filled, pending }) {
+			cancel(ali, id).andExpect(status().isUnprocessableContent())
+					.andExpect(jsonPath("$.exception.code").value("1004"))
+					.andExpect(jsonPath("$.exception.message").value("Sadece bekleyen emir iptal edilebilir"));
+		}
+		cancel(ali, 999_999L).andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.exception.message").value("Emir bulunamadı"));
+		orders("").andExpect(jsonPath("$.data.content[*].status", contains("CANCELLED", "FILLED")));
+		assertInvariants(ali.portfolioId());
+	}
+
+	private ResultActions orders(String params) throws Exception {
+		return mockMvc.perform(withToken(get("/api/v1/orders?portfolioId=" + ali.portfolioId() + params), ali.token()));
 	}
 
 	private ResultActions buy(int quantity) throws Exception {

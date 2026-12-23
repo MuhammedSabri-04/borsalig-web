@@ -198,7 +198,10 @@ class SecurityConfigTest {
 				.andExpect(jsonPath("$.paths", hasKey("/api/v1/portfolios/{id}/trades")))
 				.andExpect(jsonPath("$.paths['/api/v1/portfolios/{id}/trades'].get.parameters[*].name",
 						containsInAnyOrder("id", "page", "size")))
-				.andExpect(jsonPath("$.paths['/api/v1/orders']", hasKey("post")));
+				.andExpect(jsonPath("$.paths['/api/v1/orders']", hasKey("post")))
+				.andExpect(jsonPath("$.paths['/api/v1/orders/{id}/cancel']", hasKey("post")))
+				.andExpect(jsonPath("$.paths['/api/v1/orders'].get.parameters[*].name",
+						containsInAnyOrder("portfolioId", "page", "size")));
 	}
 
 	@Test

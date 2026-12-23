@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
@@ -103,6 +104,21 @@ class OrderConcurrencyTest extends TradingIntegrationTest {
 		assertInvariants(ali.portfolioId());
 	}
 
+	@Test
+	@DisplayName("FR-TRD-22 / FR-TRD-27 aynı emre çakışan iki iptalde geç kalan 409 alır, blokaj bir kez çözülür")
+	void cakisanIptal() throws Exception {
+		instrumentId = addInstrument(addMarket("11:00", "18:00", true), addSector());
+		Long orderId = orderId(order(ali, OrderSide.BUY, instrumentId, 5));
+		// Blokaj iki kez çözülseydi bu emrinki de giderdi.
+		order(ali, OrderSide.BUY, instrumentId, 4).andExpect(status().isOk());
+
+		late(() -> orderService.cancel(ali.userId(), orderId), () -> cancel(ali, orderId))
+				.andExpect(status().isConflict()).andExpect(jsonPath("$.exception.code").value("1003"));
+
+		assertThat(reservedCash(ali.portfolioId())).isEqualTo("400.80");
+		assertInvariants(ali.portfolioId());
+	}
+
 	// Hata, nakit ve pozisyon değiştikten sonraki son adımda (işlem kaydı) oluşturulur.
 	@Test
 	@DisplayName("FR-TRD-28 işlem kaydı yazılırken hata olursa nakit, pozisyon ve emir önceki hâlinde kalır")
@@ -142,16 +158,21 @@ class OrderConcurrencyTest extends TradingIntegrationTest {
 		assertThat(statuses).filteredOn(status -> status != 200).singleElement().isIn(409, 422);
 	}
 
-	// Aynı emirden iki tane: ilki verilir ama commit edilmeden bekletilir. İkincisi eski portföyü okur ve portföyün
-	// satır kilidinde bekler. İlki commit edilince ikincinin okuduğu version eskimiş olur. İkincinin cevabı döner.
+	// Aynı emirden iki tane.
 	private ResultActions late(OrderSide side, int quantity) {
+		return late(() -> orderService.createOrder(ali.userId(), new DtoOrderIU(ali.portfolioId(), instrumentId, side,
+				OrderType.MARKET, BigDecimal.valueOf(quantity))), () -> order(ali, side, instrumentId, quantity));
+	}
+
+	// İlk işlem yapılır ama commit edilmeden bekletilir. İkincisi eski kayıtları okur ve satır kilidinde bekler.
+	// İlki commit edilince ikincinin okuduğu version eskimiş olur. İkincinin cevabı döner.
+	private ResultActions late(Runnable first, Callable<ResultActions> second) {
 		CompletableFuture<ResultActions> late = new TransactionTemplate(transactionManager).execute(status -> {
-			orderService.createOrder(ali.userId(), new DtoOrderIU(ali.portfolioId(), instrumentId, side, OrderType.MARKET,
-					BigDecimal.valueOf(quantity)));
+			first.run();
 			portfolioRepository.flush();
 			CompletableFuture<ResultActions> request = CompletableFuture.supplyAsync(() -> {
 				try {
-					return order(ali, side, instrumentId, quantity);
+					return second.call();
 				} catch (Exception e) {
 					throw new IllegalStateException(e);
 				}

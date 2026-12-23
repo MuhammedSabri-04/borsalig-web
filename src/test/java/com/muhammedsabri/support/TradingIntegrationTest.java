@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.jayway.jsonpath.JsonPath;
 import com.muhammedsabri.model.LeagueMemberRole;
 import com.muhammedsabri.model.OrderSide;
 import com.muhammedsabri.model.RoleName;
@@ -83,6 +84,15 @@ public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 			throws Exception {
 		return mockMvc.perform(withToken(withBody(post("/api/v1/orders"),
 				orderJson(portfolioId, side, instrumentId, quantity)), investor.token()));
+	}
+
+	protected ResultActions cancel(Investor investor, Long orderId) throws Exception {
+		return mockMvc.perform(withToken(post("/api/v1/orders/" + orderId + "/cancel"), investor.token()));
+	}
+
+	// Cevaptaki emrin id'si.
+	protected static Long orderId(ResultActions response) throws Exception {
+		return JsonPath.<Integer>read(response.andReturn().getResponse().getContentAsString(), "$.data.id").longValue();
 	}
 
 	protected static String orderJson(Long portfolioId, OrderSide side, Long instrumentId, int quantity) {
