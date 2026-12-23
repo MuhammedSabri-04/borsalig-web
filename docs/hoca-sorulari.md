@@ -6,10 +6,10 @@ tags: [borsalig, ydg, sunum]
 
 Her soruda önce söylenecek kısa cevap, gerekirse altında "Detay" var. Detay, hoca üstelerse diye.
 
-**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki) ve Faz 5 (piyasalar ve fiyat simülatörü). Son güncelleme: 22 Aralık 2026.
+**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki), Faz 5 (piyasalar ve fiyat simülatörü) ve Faz 6 (emir ve portföy). Son güncelleme: 23 Aralık 2026.
 
 > [!note] Faz 2'de kod yazılmadı
-> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Kuyruk ve blokaj gibi kurallar `docs/requirements.md`'de yazılı ama henüz kodlanmadı (Faz 6–10). Test saati Faz 5'te kodlandı. Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
+> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Test saati Faz 5'te, kuyruk ve blokaj Faz 6'da kodlandı. Ligler, alarmlar ve AI ajanı `docs/requirements.md`'de yazılı ama henüz kodlanmadı (Faz 7–10). Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
 
 ## Önce bunları bil
 
@@ -196,12 +196,12 @@ Detay: Örnek denetim: ajan işlem geçmişinden nakdi yeniden hesaplıyor (baş
 ### Kapalı piyasada emir neden reddedilmiyor?
 "Gerçek borsadaki gibi: emir bekleyen olarak kuyruğa giriyor, piyasa açılınca verilme sırasına göre o anki fiyattan gerçekleşiyor. Bekleyen emir iptal edilebiliyor."
 
-Detay: Fiyat bu arada değişebildiği için kurallar gerçekleşme anında yeniden denetleniyor; para yetmezse emir "reddedildi" olur. Reddedilen emirler de saklanıyor, kullanıcı geçmişinde görüyor (Midas'taki gibi).
+Detay: Fiyat bu arada değişebildiği için kurallar gerçekleşme anında yeniden denetleniyor; para yetmezse emir "reddedildi" olur. Reddedilen emirler de saklanıyor, kullanıcı geçmişinde görüyor (Midas'taki gibi). Faz 6'da kodlandı, örnek aşağıda: "Akşam verilen emir sabah farklı fiyattan açılırsa?"
 
 ### Blokaj ne demek?
 "Bekleyen alım emri, tutarı kadar parayı bloke ediyor, bankalardaki gibi. Yeni emirler 'kullanılabilir nakit' ile denetleniyor. Böylece aynı parayla iki bekleyen alım verilemiyor."
 
-Detay: Bloke para yine kullanıcının, toplam varlıkta ve lig sıralamasında sayılıyor.
+Detay: Bloke para yine kullanıcının, toplam varlıkta sayılıyor (Faz 7'de lig sıralamasında da sayılacak). Satışta para değil adet bloke ediliyor.
 
 ### Test hangi saatte çalışırsa çalışsın sonuç nasıl aynı kalıyor?
 "Testlerde zaman ve fiyat sabit. Simülatör kapalı, fiyatı test belirliyor. Saat de `Clock` üzerinden okunuyor, testte istediğimiz ana ayarlanıyor."
@@ -243,7 +243,7 @@ Detay: Düz `UNIQUE (user_id, league_id)` yetmez, çünkü PostgreSQL iki NULL'u
 ### Optimistic locking nedir, neden var?
 "`portfolios`, `holdings` ve `orders` tablolarında bir `version` kolonu var. Aynı kaydı iki istek aynı anda okuyup değiştirirse ilk yazan kazanıyor. İkincisi eski sürümle yazmaya çalıştığı için hata alıyor ve bakiye iki kez düşmüyor."
 
-Detay: `OptimisticLockTest` aynı portföyü iki kez okuyor, ilk kayıt geçiyor, ikincisi `ObjectOptimisticLockingFailureException` alıyor. Sonunda version 1 ve nakit ilk yazılan değer. Bu hatanın API'de 409'a dönüştürülmesi Faz 6'da (FR-TRD-19).
+Detay: `OptimisticLockTest` aynı portföyü iki kez okuyor, ilk kayıt geçiyor, ikincisi `ObjectOptimisticLockingFailureException` alıyor. Sonunda version 1 ve nakit ilk yazılan değer. API bu durumda 409 dönüyor (Faz 6, FR-TRD-19).
 
 ### İşlem geçmişi silinebilir mi?
 "Hayır. `trades` emre `RESTRICT` ile bağlı. İşlemi olan bir emri silmeye çalışan kod veritabanından hata alıyor. İşlemi olmayan emirler (reddedilmiş, iptal edilmiş) ise portföyle birlikte siliniyor."
@@ -379,6 +379,60 @@ Detay: Emri, pozisyonu, alarmı veya izleme kaydı olan varlık için de aynı. 
 
 ---
 
+## Emir ve portföy (Faz 6)
+
+> [!note] Henüz canlıda değil
+> Kod ve testler 23 Ara'da bitti, push bekliyor. Push'tan ve canlı denemeden sonra bu not güncellenecek.
+
+### Alım emri verince sırayla ne oluyor?
+"Önce portföy bu kullanıcının mı diye bakıyoruz. Sonra kuralları denetliyoruz: varlık ve piyasa aktif mi, lig sürüyor mu, para yetiyor mu. Piyasa açıksa emir hemen gerçekleşiyor: nakit düşüyor, pozisyon artıyor, işlem kaydı yazılıyor. Kapalıysa emir bekliyor ve tutarı bloke ediliyor."
+
+Detay: Örnek: nakit 10.000, 10 adet @100, komisyon binde 2 → 1.002,00 ödenir, 8.998,00 kalır. Ortalama maliyet adet ağırlıklı (10 @100 + 10 @120 → 110), komisyon ortalamaya katılmıyor. Kod `OrderServiceImpl` içinde.
+
+### Akşam verilen emir sabah farklı fiyattan açılırsa?
+"Emir verildiği fiyattan değil, açılış fiyatından gerçekleşiyor. Akşam 100'den 10 adet alım verildi, 1.002 lira bloke edildi. Sabah 102'den açılırsa 1.022,04, 98'den açılırsa 981,96 ödeniyor. Yeni fiyata para yetmezse emir reddediliyor ve blokaj çözülüyor."
+
+Detay: Kapalı piyasada simülatör durduğu için gece farkını sadece yöneticinin piyasa olayı oluşturuyor. Demoda böyle gösterilebilir: piyasa kapalıyken emir ver, yöneticiyle +%2 olay tetikle, açılışta 102'den gerçekleştiğini göster. `OrderQueueTest` artan, düşen ve aynı kalan fiyatı alım ve satışta deniyor.
+
+### Aynı anda iki satış emri gelirse?
+"Biri geçiyor, diğeri 409 alıyor. İkisi de portföyün aynı sürümünü okuyor, ilk yazan kazanıyor. Geç kalan tekrar denerse adet kalmadığı için 422 alıyor."
+
+Detay: `OrderConcurrencyTest` çakışmayı şansa bırakmıyor: ilk emri veriyor ama commit etmiyor, ikinci isteğin veritabanında kilit beklediğini görünce ilkini commit ediyor. Nakit değişince `flush` çağırıyoruz. Bu satırı kaldırınca aynı varlığın aynı anda iki ilk alımında 409 yerine 500 döndü.
+
+### Emrin ortasında hata olursa?
+"Hiçbir şey değişmiyor. Nakit, pozisyon, emir ve işlem kaydı tek transaction'da. Test, son adımda bilerek hata oluşturuyor ve portföyün önceki hâlinde kaldığını gösteriyor."
+
+### Hata olunca her şey geri alınıyorsa reddedilen emir nasıl saklanıyor?
+"Reddedilen emir için ayrı bir hata sınıfı var. Transaction sadece bu hatada geri alınmıyor. Kullanıcı 422 görüyor, emir de nedeniyle birlikte geçmişinde kalıyor."
+
+Detay: `noRollbackFor = OrderRejectedException.class`. Ret kararı verildiğinde portföyde henüz hiçbir şey değişmemiş oluyor, yani kaydedilen tek şey reddedilen emir.
+
+### Bakiyenin doğru olduğunu nereden biliyorsunuz?
+"Emir testleri sonunda nakdi ve adetleri işlem kayıtlarından baştan hesaplıyor ve kayıtlı değerle karşılaştırıyor. Tutmazsa test kırılıyor."
+
+Detay: Test yardımcısının adı `assertInvariants` (INV-01 ve INV-02). AI ajanı Faz 10'da aynı denetimi API üzerinden yapacak.
+
+### Kuyruk emri işlerken kullanıcı iptal ederse?
+"Hangisi önce biterse o geçerli. Emir ya gerçekleşiyor ya iptal oluyor, ikisi birden olmuyor. İki sırayı da ayrı ayrı test ettik."
+
+### Kuyruktaki bir emir hata verirse diğerleri bekler mi?
+"Hayır. Her emir kendi transaction'ında işleniyor. Hata veren emir blokajıyla beklemede kalıyor ve sonraki turda yeniden deneniyor, sıradaki emir işleniyor."
+
+Detay: Görev 5 saniyede bir çalışıyor (`OrderQueueJob`). Test ve ci profilinde kapalı, kuyruğu test kendisi işletiyor.
+
+### Bir emir başka bekleyen emrin parasını harcayabilir mi?
+"Hayır. İşlenen emrin sadece kendi blokajı çözülüyor, diğerlerininki duruyor."
+
+Detay: Nakit 1.000, iki bekleyen alım: 501,00 ve 400,80 bloke. Fiyat 120'ye çıkınca ilk emir 601,20 istiyor ama 599,20 kullanılabilir, reddediliyor. İkincisi 480,96 ile gerçekleşiyor.
+
+### Testleriniz gerçekten bir şey yakalıyor mu?
+"Evet, denedik. Projenin geçici bir kopyasında emir kodunu 31 yerinden bilerek bozduk: blokajı saymadık, komisyonu yanlış hesapladık, yetki satırını sildik. Her birinde ilgili test kırıldı."
+
+### Neden sadece piyasa emri var, limit emir yok?
+"Kapsamı bilerek dar tuttuk. Limit emirde 'en fazla 100'den al' denir, 102'den açılırsa emir gerçekleşmez. Bizde emir o anki fiyattan gerçekleşiyor."
+
+---
+
 ## Cevaplamadan önce kendini dene
 
 Cevapları kapatıp şunları sesli anlat:
@@ -399,3 +453,6 @@ Cevapları kapatıp şunları sesli anlat:
 14. 401, 403, 409 ve 422'ye birer örnek ver.
 15. Rastgele çalışan simülatörü test nasıl denetliyor, test profilinde neden kapalı?
 16. Fiyat değişirken gelen piyasa olayında kilit ne işe yarıyor? 100 → 101 → 95,95 örneğiyle anlat.
+17. Akşam 100'den verilen emir sabah 102'den açılırsa ne ödenir, para yetmezse ne olur?
+18. Aynı anda gelen iki satıştan neden sadece biri geçer, diğeri hangi kodu alır?
+19. Hata olunca her şey geri alınırken reddedilen emir nasıl saklanıyor?

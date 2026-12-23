@@ -73,7 +73,7 @@ class OrderControllerTest extends TradingIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("FR-TRD-04 / FR-TRD-05 / FR-TRD-06 iki alım, kısmi satış ve tamamını satış: ortalama 110, sonunda pozisyon yok")
+	@DisplayName("FR-TRD-04 / FR-TRD-05 / FR-TRD-06 / INV-01 / INV-02 iki alım, kısmi satış ve tamamını satış: ortalama 110, sonunda pozisyon yok")
 	void alimSatimZinciri() throws Exception {
 		buy(10);
 		setPrice(instrumentId, "120");
@@ -109,7 +109,7 @@ class OrderControllerTest extends TradingIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("FR-TRD-10 / FR-TRD-25 kapalı piyasada alım PENDING olur ve 501,00 bloke edilir, ikinci alıma nakit yetmez")
+	@DisplayName("FR-TRD-10 / FR-TRD-25 / INV-06 kapalı piyasada alım PENDING olur ve 501,00 bloke edilir, ikinci alıma nakit yetmez")
 	void bekleyenAlim() throws Exception {
 		ali = investor("1000.00");
 		instrumentId = addInstrument(addMarket("11:00", "18:00", true), addSector());
@@ -218,7 +218,7 @@ class OrderControllerTest extends TradingIntegrationTest {
 
 	// Lig 11:00'de başlar, 12:00'de biter.
 	@Test
-	@DisplayName("FR-TRD-13 / FR-TRD-14 / FR-LGE-18 lig portföyünde emir sadece lig sürerken kabul edilir")
+	@DisplayName("FR-TRD-13 / FR-TRD-14 / FR-LGE-18 / INV-06 lig portföyünde emir sadece lig sürerken kabul edilir")
 	void ligSuresi() throws Exception {
 		Long leagueId = addLeague(investor("100.00"), LOGIN.plusHours(1), LOGIN.plusHours(2));
 		allowMarket(leagueId, marketId);
@@ -275,6 +275,7 @@ class OrderControllerTest extends TradingIntegrationTest {
 				.andExpect(jsonPath("$.data.content[5].id").value(ids[24]));
 		orders("&page=1&size=20").andExpect(jsonPath("$.data.content", hasSize(5)))
 				.andExpect(jsonPath("$.data.content[4].id").value(ids[5]));
+		assertInvariants(ali.portfolioId());
 	}
 
 	// Sırayla: gerçekleşen alım, reddedilen alım, bekleyen satış, bekleyen alım, iptal edilen alım.

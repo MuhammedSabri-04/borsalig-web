@@ -63,7 +63,7 @@ class OrderAuthorizationTest extends TradingIntegrationTest {
 	// Portföy kendisinin, istek geçerli: 403'ün tek nedeni yetki kodunun olmamasıdır.
 	@ParameterizedTest(name = "{0}")
 	@EnumSource(value = RoleName.class, names = { "ADMIN", "MARKET_MANAGER", "VIEWER" })
-	@DisplayName("FR-TRD-17 / INV-08 ORDER_CREATE yetkisi olmayan rol kendi portföyüne bile emir veremez")
+	@DisplayName("FR-TRD-17 / INV-08 / NFR-SEC-05 ORDER_CREATE yetkisi olmayan rol kendi portföyüne bile emir veremez")
 	void yetkisizRolEmirVeremez(RoleName role) throws Exception {
 		Investor user = account(role, "1000.00");
 

@@ -46,7 +46,7 @@ class OrderConcurrencyTest extends TradingIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("FR-TRD-19 10 adet varken aynı anda iki adet-10 satıştan tam biri geçer, nakit tek satış kadar artar")
+	@DisplayName("FR-TRD-19 / INV-02 10 adet varken aynı anda iki adet-10 satıştan tam biri geçer, nakit tek satış kadar artar")
 	void ayniAndaIkiSatis() throws Exception {
 		ali = investor("10000.00");
 		order(ali, OrderSide.BUY, instrumentId, 10).andExpect(status().isOk());
@@ -60,7 +60,7 @@ class OrderConcurrencyTest extends TradingIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("FR-TRD-19 nakit 1.000 iken aynı anda iki adet-6 @100 alımdan tam biri geçer, nakit eksiye düşmez")
+	@DisplayName("FR-TRD-19 / INV-01 nakit 1.000 iken aynı anda iki adet-6 @100 alımdan tam biri geçer, nakit eksiye düşmez")
 	void ayniAndaIkiAlim() throws Exception {
 		assertOnlyOneSucceeds(together(OrderSide.BUY, 6));
 

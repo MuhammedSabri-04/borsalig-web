@@ -39,7 +39,7 @@ class OrderQueueTest extends TradingIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("FR-TRD-10 / FR-TRD-20 / NFR-TST-03 09:00'da verilen emir 09:59:59'da hâlâ bekler, 10:00'da gerçekleşir")
+	@DisplayName("FR-TRD-10 / FR-TRD-20 / INV-06 / NFR-TST-03 09:00'da verilen emir 09:59:59'da hâlâ bekler, 10:00'da gerçekleşir")
 	void acilisAni() throws Exception {
 		instrumentId = addInstrument(addMarket("10:00", "18:00", true), addSector());
 		setClock("2026-12-21T09:00:00");
@@ -61,9 +61,10 @@ class OrderQueueTest extends TradingIntegrationTest {
 	}
 
 	// Emir 100'den verilir ve 1.002,00 bloke olur. Fiyat gece artar, düşer ya da aynı kalır.
-	// 102: 1.020,00 + 2,04 · 98: 980,00 + 1,96 · 100: 1.000,00 + 2,00
+	// 102: 1.020,00 + 2,04 · 98: 980,00 + 1,96 · 100: 1.000,00 + 2,00 · 105: 1.050,00 + 2,10
 	@ParameterizedTest(name = "gece %{0} → açılış {1}, nakit {2}")
-	@CsvSource({ "2, 102, 8977.96", "-2, 98, 9018.04", "0, 100, 8998.00" })
+	@CsvSource({ "2, 102, 8977.96", "-2, 98, 9018.04", "0, 100, 8998.00",
+			"5, 105, 8947.90" })
 	@DisplayName("FR-TRD-20 / FR-TRD-27 / FR-SIM-08 bekleyen alım verildiği fiyattan değil açılış fiyatından gerçekleşir")
 	void acilisFiyatiylaAlim(String percent, double openingPrice, BigDecimal cash) throws Exception {
 		buy(10).andExpect(jsonPath("$.data.reservedAmount").value(1002.0));
@@ -183,7 +184,37 @@ class OrderQueueTest extends TradingIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("FR-TRD-13 / FR-TRD-21 lig açılıştan önce biterse bekleyen emir gerçekleşmez, REJECTED olur")
+	@DisplayName("FR-TRD-20 / FR-TRD-22 pasifleştirilen piyasada bekleyen emir iptal edilebilir, blokajı çözülür")
+	void pasifPiyasadaIptal() throws Exception {
+		Long orderId = orderId(buy(5));
+		jdbcTemplate.update("UPDATE markets SET active = false WHERE id = ?", marketId);
+
+		cancel(ali, orderId).andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("CANCELLED"));
+
+		assertThat(reservedCash(ali.portfolioId())).isEqualTo("0.00");
+		assertInvariants(ali.portfolioId());
+	}
+
+	// 501,00 bloke edilir, açılışta 98'den 490,00 + 0,98 ödenir.
+	@Test
+	@DisplayName("FR-TRD-25 / FR-TRD-27 fiyat düşünce fazla bloke edilen para geri açılır: nakit 1.000 → 509,02, bloke 0")
+	void fazlaBlokajGeriAcilir() throws Exception {
+		ali = investor("1000.00");
+		buy(5).andExpect(jsonPath("$.data.reservedAmount").value(501.0));
+		setPrice(instrumentId, "98");
+
+		open();
+
+		portfolio().andExpect(jsonPath("$.data.cashBalance").value(509.02))
+				.andExpect(jsonPath("$.data.reservedCash").value(0.0))
+				.andExpect(jsonPath("$.data.availableCash").value(509.02));
+		orders().andExpect(jsonPath("$.data.content[0].status").value("FILLED"))
+				.andExpect(jsonPath("$.data.content[0].reservedAmount").isEmpty());
+		assertInvariants(ali.portfolioId());
+	}
+
+	@Test
+	@DisplayName("FR-TRD-13 / FR-TRD-21 / INV-06 lig açılıştan önce biterse bekleyen emir gerçekleşmez, REJECTED olur")
 	void ligAcilistanOnceBiter() throws Exception {
 		Long leagueId = addLeague(investor("100.00"), LOGIN, OPENING);
 		allowMarket(leagueId, marketId);
