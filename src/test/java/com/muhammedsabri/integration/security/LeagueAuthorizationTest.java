@@ -49,7 +49,7 @@ class LeagueAuthorizationTest extends TradingIntegrationTest {
 
 	@ParameterizedTest(name = "{0}")
 	@EnumSource(RoleName.class)
-	@DisplayName("FR-LGE-10 / FR-LGE-11 dört rol de ligleri görür")
+	@DisplayName("FR-LGE-10 / FR-LGE-11 / FR-LGE-12 dört rol de ligleri ve sıralamayı görür")
 	void herkesGorur(RoleName role) throws Exception {
 		Long leagueId = createLeague(investor("100.00"), LOGIN.plusHours(1), LOGIN.plusHours(2), "BIST");
 		Investor user = account(role, "100.00");
@@ -83,6 +83,6 @@ class LeagueAuthorizationTest extends TradingIntegrationTest {
 	}
 
 	private static List<String> readPaths(Long leagueId) {
-		return List.of(LEAGUES, LEAGUES + "?scope=all", LEAGUES + "/" + leagueId);
+		return List.of(LEAGUES, LEAGUES + "?scope=all", LEAGUES + "/" + leagueId, LEAGUES + "/" + leagueId + "/ranking");
 	}
 }

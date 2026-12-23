@@ -1,10 +1,13 @@
-// P-8.2 – Lig adresleri sözleşmesi, P-8.3 – katılma, üye çıkarma, ayrılma
+// P-8.2 – Lig adresleri sözleşmesi, P-8.3 – katılma, üye çıkarma, ayrılma, P-8.4 – sıralama
 package com.muhammedsabri.controller;
+
+import java.util.List;
 
 import com.muhammedsabri.dto.DtoLeague;
 import com.muhammedsabri.dto.DtoLeagueCreateIU;
 import com.muhammedsabri.dto.DtoLeagueJoinIU;
 import com.muhammedsabri.dto.DtoLeagueQueryIU;
+import com.muhammedsabri.dto.DtoLeagueRank;
 import com.muhammedsabri.dto.DtoLeagueSummary;
 import com.muhammedsabri.dto.DtoLeagueUpdateIU;
 import com.muhammedsabri.dto.DtoPage;
@@ -28,4 +31,6 @@ public interface ILeagueController {
 	RootEntity<Void> removeMember(Long id, Long userId, User currentUser);
 
 	RootEntity<Void> leave(Long id, User currentUser);
+
+	RootEntity<List<DtoLeagueRank>> ranking(Long id);
 }

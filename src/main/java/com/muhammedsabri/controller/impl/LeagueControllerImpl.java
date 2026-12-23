@@ -1,5 +1,7 @@
-// P-8.2 – Lig listesi, detayı ve yönetimi, P-8.3 – katılma, üye çıkarma, ayrılma
+// P-8.2 – Lig listesi, detayı ve yönetimi, P-8.3 – katılma, üye çıkarma, ayrılma, P-8.4 – sıralama
 package com.muhammedsabri.controller.impl;
+
+import java.util.List;
 
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -20,6 +22,7 @@ import com.muhammedsabri.dto.DtoLeague;
 import com.muhammedsabri.dto.DtoLeagueCreateIU;
 import com.muhammedsabri.dto.DtoLeagueJoinIU;
 import com.muhammedsabri.dto.DtoLeagueQueryIU;
+import com.muhammedsabri.dto.DtoLeagueRank;
 import com.muhammedsabri.dto.DtoLeagueSummary;
 import com.muhammedsabri.dto.DtoLeagueUpdateIU;
 import com.muhammedsabri.dto.DtoPage;
@@ -100,5 +103,12 @@ public class LeagueControllerImpl extends RestBaseController implements ILeagueC
 	public RootEntity<Void> leave(@PathVariable Long id, @AuthenticationPrincipal User currentUser) {
 		leagueService.leave(currentUser.getId(), id);
 		return ok(null);
+	}
+
+	@Override
+	@GetMapping("/{id}/ranking")
+	@PreAuthorize("hasAuthority('LEAGUE_READ')")
+	public RootEntity<List<DtoLeagueRank>> ranking(@PathVariable Long id) {
+		return ok(leagueService.ranking(id));
 	}
 }

@@ -1,8 +1,9 @@
-// P-8.6 – Lig kuralları: tarih, piyasa, davet kodu, düzenleme, silme, katılma, üye çıkarma ve ayrılma
+// P-8.6 – Lig kuralları: tarih, piyasa, davet kodu, düzenleme, silme, katılma, üye çıkarma, ayrılma ve sıralama
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
@@ -16,8 +17,11 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -31,6 +35,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.muhammedsabri.dto.DtoLeagueCreateIU;
 import com.muhammedsabri.dto.DtoLeagueJoinIU;
+import com.muhammedsabri.dto.DtoLeagueRank;
 import com.muhammedsabri.dto.DtoLeagueUpdateIU;
 import com.muhammedsabri.exception.BaseException;
 import com.muhammedsabri.exception.FieldValidationException;
@@ -38,6 +43,7 @@ import com.muhammedsabri.exception.MessageType;
 import com.muhammedsabri.model.League;
 import com.muhammedsabri.model.LeagueMember;
 import com.muhammedsabri.model.LeagueMemberRole;
+import com.muhammedsabri.model.LeagueStatus;
 import com.muhammedsabri.model.Market;
 import com.muhammedsabri.model.Portfolio;
 import com.muhammedsabri.model.User;
@@ -47,6 +53,7 @@ import com.muhammedsabri.repository.MarketRepository;
 import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.UserRepository;
 import com.muhammedsabri.service.IOrderService;
+import com.muhammedsabri.service.IPortfolioService;
 import com.muhammedsabri.service.impl.LeagueServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
@@ -70,6 +77,8 @@ class LeagueServiceImplTest {
 	@Mock
 	private UserRepository userRepository;
 	@Mock
+	private IPortfolioService portfolioService;
+	@Mock
 	private IOrderService orderService;
 
 	private LeagueServiceImpl service;
@@ -83,7 +92,7 @@ class LeagueServiceImplTest {
 		ZoneId istanbul = ZoneId.of("Europe/Istanbul");
 		// Karşılaştırmalar saniye hassasiyetindedir, saat bu yüzden küsuratlı.
 		service = new LeagueServiceImpl(leagueRepository, leagueMemberRepository, portfolioRepository, marketRepository,
-				userRepository, orderService, Clock.fixed(NOW.plusNanos(987_654_321).atZone(istanbul).toInstant(), istanbul));
+				userRepository, portfolioService, orderService, Clock.fixed(NOW.plusNanos(987_654_321).atZone(istanbul).toInstant(), istanbul));
 		lenient().when(marketRepository.findAllByOrderById()).thenReturn(List.of(bist, crypto, closed));
 		lenient().when(userRepository.getReferenceById(OWNER)).thenReturn(user(OWNER));
 		lenient().when(userRepository.getReferenceById(OTHER)).thenReturn(user(OTHER));
@@ -379,7 +388,106 @@ class LeagueServiceImplTest {
 		verifyNoInteractions(orderService);
 	}
 
+	// ---- Sıralama ----
+
+	@Test
+	@DisplayName("FR-LGE-12 / INV-05 105.000 (10:00), 105.000 (09:00), 98.000 → önce katılan B 1., A 2., C 3.")
+	void siralama() {
+		rankedLeague(LeagueStatus.PENDING, "100000.00");
+		LeagueMember a = rankedMember(1L, NOW);
+		LeagueMember b = rankedMember(2L, NOW.minusHours(1));
+		LeagueMember c = rankedMember(3L, NOW.minusHours(2));
+		members(a, b, c);
+		currentValues("105000.00", "105000.00", "98000.00");
+
+		assertThat(service.ranking(LEAGUE)).containsExactly(
+				new DtoLeagueRank(1, 2L, "Ali", new BigDecimal("105000.00"), new BigDecimal("5000.00"), NOW.minusHours(1)),
+				new DtoLeagueRank(2, 1L, "Ali", new BigDecimal("105000.00"), new BigDecimal("5000.00"), NOW),
+				new DtoLeagueRank(3, 3L, "Ali", new BigDecimal("98000.00"), new BigDecimal("-2000.00"), NOW.minusHours(2)));
+	}
+
+	@Test
+	@DisplayName("FR-LGE-12 değer ve katılma zamanı aynıysa önce kaydolan öndedir, sıra numarası tekrarlanmaz")
+	void tamEsitlik() {
+		rankedLeague(LeagueStatus.PENDING, "100000.00");
+		members(rankedMember(2L, NOW), rankedMember(1L, NOW));
+		currentValues("100000.00", "100000.00");
+
+		assertThat(service.ranking(LEAGUE)).extracting(DtoLeagueRank::rank, DtoLeagueRank::userId)
+				.containsExactly(tuple(1, 1L), tuple(2, 2L));
+	}
+
+	@Test
+	@DisplayName("FR-LGE-16 bitmiş ligde kayıtlı bitiş değerleri kullanılır, güncel fiyata hiç bakılmaz")
+	void bitmisLiginSiralamasi() {
+		rankedLeague(LeagueStatus.FINISHED, "100000.00");
+		LeagueMember a = rankedMember(1L, NOW);
+		LeagueMember b = rankedMember(2L, NOW);
+		a.setFinalValue(new BigDecimal("99000.00"));
+		b.setFinalValue(new BigDecimal("101000.00"));
+		members(a, b);
+
+		assertThat(service.ranking(LEAGUE)).extracting(DtoLeagueRank::userId, DtoLeagueRank::totalValue)
+				.containsExactly(tuple(2L, new BigDecimal("101000.00")), tuple(1L, new BigDecimal("99000.00")));
+		verifyNoInteractions(portfolioService);
+	}
+
+	@Test
+	@DisplayName("FR-LGE-13 / FR-LGE-15 süresi dolmuş ama henüz bitirilmemiş ligde güncel değer kullanılır")
+	void bitirilmemisLiginSiralamasi() {
+		League league = rankedLeague(LeagueStatus.PENDING, "100000.00");
+		league.setEndAt(NOW.minusSeconds(3));
+		members(rankedMember(1L, NOW));
+		currentValues("100500.00");
+
+		assertThat(service.ranking(LEAGUE)).extracting(DtoLeagueRank::totalValue)
+				.containsExactly(new BigDecimal("100500.00"));
+	}
+
+	@Test
+	@DisplayName("FR-LGE-12 olmayan ligin sıralaması 404 alır")
+	void olmayanLiginSiralamasi() {
+		assertThat(errorOf(() -> service.ranking(99L))).isEqualTo(MessageType.NO_RECORD_EXIST);
+	}
+
 	// ---- Yardımcılar ----
+
+	private League rankedLeague(LeagueStatus savedStatus, String startingBalance) {
+		League league = league(NOW.minusDays(1));
+		league.setStatus(savedStatus);
+		league.setStartingBalance(new BigDecimal(startingBalance));
+		when(leagueRepository.findById(LEAGUE)).thenReturn(Optional.of(league));
+		return league;
+	}
+
+	// Üyelik id'si kullanıcının id'siyle aynı.
+	private static LeagueMember rankedMember(Long userId, LocalDateTime joinedAt) {
+		LeagueMember member = new LeagueMember();
+		member.setId(userId);
+		member.setUser(user(userId));
+		member.setJoinedAt(joinedAt);
+		return member;
+	}
+
+	private void members(LeagueMember... members) {
+		when(leagueMemberRepository.findByLeagueIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(LEAGUE))
+				.thenReturn(List.of(members));
+	}
+
+	// Sırayla 1, 2, 3 numaralı kullanıcıların lig portföylerinin değeri. Portföy id'si = 100 + kullanıcı id'si.
+	private void currentValues(String... values) {
+		List<Portfolio> portfolios = new ArrayList<>();
+		Map<Long, BigDecimal> totalValues = new HashMap<>();
+		for (long userId = 1; userId <= values.length; userId++) {
+			Portfolio portfolio = new Portfolio();
+			portfolio.setId(100 + userId);
+			portfolio.setUser(user(userId));
+			portfolios.add(portfolio);
+			totalValues.put(portfolio.getId(), new BigDecimal(values[(int) userId - 1]));
+		}
+		when(portfolioRepository.findByLeagueId(LEAGUE)).thenReturn(portfolios);
+		when(portfolioService.totalValues(portfolios)).thenReturn(totalValues);
+	}
 
 	private void join() {
 		service.join(OTHER, new DtoLeagueJoinIU(CODE));

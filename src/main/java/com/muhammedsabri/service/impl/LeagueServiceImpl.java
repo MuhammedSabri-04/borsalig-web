@@ -1,6 +1,7 @@
-// P-8.2 – Lig kurma, listeleme, detay, düzenleme ve silme, P-8.3 – katılma, üye çıkarma, ayrılma
+// P-8.2 – Lig kurma, listeleme, detay, düzenleme ve silme, P-8.3 – katılma, üye çıkarma, ayrılma, P-8.4 – sıralama
 package com.muhammedsabri.service.impl;
 
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -14,11 +15,13 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.muhammedsabri.dto.DtoLeague;
@@ -27,6 +30,7 @@ import com.muhammedsabri.dto.DtoLeagueJoinIU;
 import com.muhammedsabri.dto.DtoLeagueMarket;
 import com.muhammedsabri.dto.DtoLeagueMember;
 import com.muhammedsabri.dto.DtoLeagueQueryIU;
+import com.muhammedsabri.dto.DtoLeagueRank;
 import com.muhammedsabri.dto.DtoLeagueSummary;
 import com.muhammedsabri.dto.DtoLeagueUpdateIU;
 import com.muhammedsabri.dto.DtoPage;
@@ -50,6 +54,7 @@ import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.UserRepository;
 import com.muhammedsabri.service.ILeagueService;
 import com.muhammedsabri.service.IOrderService;
+import com.muhammedsabri.service.IPortfolioService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -66,11 +71,16 @@ public class LeagueServiceImpl implements ILeagueService {
 	// Random değil SecureRandom: üretilen kodlara bakarak başka bir ligin kodu tahmin edilemesin.
 	private static final SecureRandom RANDOM = new SecureRandom();
 
+	// Eşitlikte önce katılan, o da eşitse önce kaydolan öndedir (FR-LGE-12).
+	private static final Comparator<RankedMember> BEST_FIRST = Comparator.comparing(RankedMember::totalValue).reversed()
+			.thenComparing(ranked -> ranked.member().getJoinedAt()).thenComparing(ranked -> ranked.member().getId());
+
 	private final LeagueRepository leagueRepository;
 	private final LeagueMemberRepository leagueMemberRepository;
 	private final PortfolioRepository portfolioRepository;
 	private final MarketRepository marketRepository;
 	private final UserRepository userRepository;
+	private final IPortfolioService portfolioService;
 	private final IOrderService orderService;
 	private final Clock clock;
 
@@ -185,6 +195,39 @@ public class LeagueServiceImpl implements ILeagueService {
 			}
 			case FINISHED -> throw businessRule("Biten ligden ayrılamazsınız");
 		}
+	}
+
+	// REPEATABLE_READ: bütün sorgular aynı anın kayıtlarını görür. Yoksa nakit okunduktan sonra gerçekleşen bir alım iki
+	// kez sayılırdı (eski nakit + yeni pozisyon).
+	@Override
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+	public List<DtoLeagueRank> ranking(Long leagueId) {
+		League league = leagueRepository.findById(leagueId).orElseThrow(this::leagueNotFound);
+		List<RankedMember> ranked = rank(league);
+		return IntStream.range(0, ranked.size()).mapToObj(index -> {
+			LeagueMember member = ranked.get(index).member();
+			BigDecimal totalValue = ranked.get(index).totalValue();
+			return new DtoLeagueRank(index + 1, member.getUser().getId(), member.getUser().getDisplayName(), totalValue,
+					totalValue.subtract(league.getStartingBalance()), member.getJoinedAt());
+		}).toList();
+	}
+
+	// Kayıtlı status'a bakılır, statusAt'e değil: süresi dolmuş ama henüz bitirilmemiş ligde finalValue boştur.
+	private List<RankedMember> rank(League league) {
+		boolean finished = league.getStatus() == LeagueStatus.FINISHED;
+		Map<Long, BigDecimal> currentValues = finished ? Map.of() : currentValues(league.getId());
+		return leagueMemberRepository.findByLeagueIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(league.getId()).stream()
+				.map(member -> new RankedMember(member,
+						finished ? member.getFinalValue() : currentValues.get(member.getUser().getId())))
+				.sorted(BEST_FIRST).toList();
+	}
+
+	// Kullanıcı id'si → lig portföyünün güncel fiyatla toplam değeri.
+	private Map<Long, BigDecimal> currentValues(Long leagueId) {
+		List<Portfolio> portfolios = portfolioRepository.findByLeagueId(leagueId);
+		Map<Long, BigDecimal> totalValues = portfolioService.totalValues(portfolios);
+		return portfolios.stream().collect(
+				Collectors.toMap(portfolio -> portfolio.getUser().getId(), portfolio -> totalValues.get(portfolio.getId())));
 	}
 
 	// OWNER'ın yönetim işlemlerinin ortak denetimi: lig yok 404, OWNER değil 403, lig başlamış 422 (FR-LGE-08, 09, 21).
@@ -316,5 +359,8 @@ public class LeagueServiceImpl implements ILeagueService {
 
 	private static BaseException businessRule(String message) {
 		return new BaseException(new ErrorMessage(MessageType.BUSINESS_RULE, message));
+	}
+
+	private record RankedMember(LeagueMember member, BigDecimal totalValue) {
 	}
 }
