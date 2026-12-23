@@ -1,4 +1,4 @@
-// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri
+// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri, P-7.7 – portföy adresleri belgesi
 package com.muhammedsabri.integration.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -187,6 +187,17 @@ class SecurityConfigTest {
 						containsInAnyOrder("market", "sector", "q", "includeInactive", "page", "size")))
 				.andExpect(jsonPath("$.paths['/api/v1/instruments/{id}/prices'].get.parameters[*].name",
 						containsInAnyOrder("id", "limit")));
+	}
+
+	@Test
+	@DisplayName("NFR-API-06 API belgesi portföy adreslerini içerir")
+	void apiBelgesiPortfoy() throws Exception {
+		mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.paths", hasKey("/api/v1/portfolios")))
+				.andExpect(jsonPath("$.paths", hasKey("/api/v1/portfolios/{id}")))
+				.andExpect(jsonPath("$.paths", hasKey("/api/v1/portfolios/{id}/trades")))
+				.andExpect(jsonPath("$.paths['/api/v1/portfolios/{id}/trades'].get.parameters[*].name",
+						containsInAnyOrder("id", "page", "size")));
 	}
 
 	@Test

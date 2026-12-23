@@ -1,9 +1,11 @@
-// P-4.3 – Portfolio repository'si
+// P-4.3 – Portfolio repository'si, P-7.2 – kullanıcının portföyleri
 package com.muhammedsabri.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import com.muhammedsabri.model.Portfolio;
 
@@ -11,4 +13,12 @@ public interface PortfolioRepository extends JpaRepository<Portfolio, Long> {
 
 	// Kişisel portföy: league boş (FR-PRT-01).
 	Optional<Portfolio> findByUserIdAndLeagueIsNull(Long userId);
+
+	// leagueId null ise hepsi. left join: ligi olmayan kişisel portföy de gelsin. Kişisel portföy kayıtta
+	// açıldığı için id sırasında ilk gelir.
+	@Query("""
+			select p from Portfolio p left join fetch p.league l
+			where p.user.id = :userId and (:leagueId is null or l.id = :leagueId)
+			order by p.id""")
+	List<Portfolio> findByUser(Long userId, Long leagueId);
 }
