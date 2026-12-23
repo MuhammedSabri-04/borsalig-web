@@ -261,8 +261,9 @@ Prompt: `docs/prompts/08-ligler.md`.
 - [x] Sıralama (eşitlikte önce katılan önde); lig bitişi `@Scheduled` + kazanan + bildirim
 - [x] Bekleyen emirlerin iptali: lig bitince (FR-TRD-24) ve üye ayrılınca (FR-LGE-23), blokajlarıyla birlikte (Faz 6'dan taşındı)
 - [x] `ITestSupportController`'a ligi bitirme: `POST /api/test/leagues/{id}/finish` (FR-LGE-19, Faz 5'ten taşındı)
-- [ ] Unit: sıralama, lig durum kuralları
-- [ ] Integration: başlamış lige katılım yok, biten ligde emir yok, zamanlanmış bitiş
+- [x] Unit: sıralama, lig durum kuralları
+- [x] Integration: başlamış lige katılım yok, biten ligde emir yok, zamanlanmış bitiş
+- [ ] Push, yeşil pipeline ve canlı deneme (AC-8.18); ardından mobil oturuma verilecek prompt
 
 **Bitti sayılır:** INV-04, 05, 06 testlerle korunuyor.
 

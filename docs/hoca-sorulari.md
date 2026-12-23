@@ -6,10 +6,10 @@ tags: [borsalig, ydg, sunum]
 
 Her soruda önce söylenecek kısa cevap, gerekirse altında "Detay" var. Detay, hoca üstelerse diye.
 
-**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki), Faz 5 (piyasalar ve fiyat simülatörü) ve Faz 6 (emir ve portföy). Son güncelleme: 23 Aralık 2026.
+**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki), Faz 5 (piyasalar ve fiyat simülatörü), Faz 6 (emir ve portföy) ve Faz 7 (ligler). Son güncelleme: 23 Aralık 2026.
 
 > [!note] Faz 2'de kod yazılmadı
-> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Test saati Faz 5'te, kuyruk ve blokaj Faz 6'da kodlandı. Ligler, alarmlar ve AI ajanı `docs/requirements.md`'de yazılı ama henüz kodlanmadı (Faz 7–10). Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
+> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Test saati Faz 5'te, kuyruk ve blokaj Faz 6'da, ligler Faz 7'de kodlandı. Alarmlar ve AI ajanı `docs/requirements.md`'de yazılı ama henüz kodlanmadı (Faz 8–10). Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
 
 ## Önce bunları bil
 
@@ -201,7 +201,7 @@ Detay: Fiyat bu arada değişebildiği için kurallar gerçekleşme anında yeni
 ### Blokaj ne demek?
 "Bekleyen alım emri, tutarı kadar parayı bloke ediyor, bankalardaki gibi. Yeni emirler 'kullanılabilir nakit' ile denetleniyor. Böylece aynı parayla iki bekleyen alım verilemiyor."
 
-Detay: Bloke para yine kullanıcının, toplam varlıkta sayılıyor (Faz 7'de lig sıralamasında da sayılacak). Satışta para değil adet bloke ediliyor.
+Detay: Bloke para yine kullanıcının, toplam varlıkta sayılıyor (lig sıralamasında da sayılıyor). Satışta para değil adet bloke ediliyor.
 
 ### Test hangi saatte çalışırsa çalışsın sonuç nasıl aynı kalıyor?
 "Testlerde zaman ve fiyat sabit. Simülatör kapalı, fiyatı test belirliyor. Saat de `Clock` üzerinden okunuyor, testte istediğimiz ana ayarlanıyor."
@@ -433,6 +433,57 @@ Detay: Nakit 1.000, iki bekleyen alım: 501,00 ve 400,80 bloke. Fiyat 120'ye ç�
 
 ---
 
+## Ligler (Faz 7)
+
+> [!note] Henüz canlıda değil
+> Kod ve testler bitti. Bir lig, paketlenmiş uygulama ve geçici bir veritabanıyla baştan sona denendi. Canlı deneme push'tan sonra yapılacak, o zaman bu not güncellenecek.
+
+### Bir lig baştan sona nasıl işliyor?
+"Biri ligi kuruyor, davet kodunu paylaşıyor. Katılan herkese aynı bakiyeyle ayrı bir portföy açılıyor. Süre dolunca toplam değeri en yüksek olan kazanıyor ve üyelere bildirim oluşuyor."
+
+Detay: Lig başladıktan sonra kimse katılamaz, ayarlar da değişmez. Böylece herkes eşit başlar (INV-04). Bildirimler kaydediliyor, okuma adresleri Faz 8'de gelecek.
+
+### Lig nasıl bitiyor?
+"5 saniyede bir çalışan bir görev süresi dolan ligleri buluyor. Kazananı ve herkesin son değerini kaydediyor, bekleyen emirleri iptal ediyor, bildirimleri oluşturuyor. Hepsi tek transaction'da."
+
+Detay: Bir adım hata verirse hiçbiri kaydedilmez, sonraki turda yeniden denenir. Diğer ligler etkilenmez. Aynı lig ikinci kez işlenmez.
+
+### Görev gecikirse o arada emir verilebilir mi?
+"Hayır. Emir, görevin çalışmasını beklemiyor, saate bakıyor. Bitiş zamanı geldiği anda 422 dönüyor."
+
+Detay: Denemede görev 2,9 saniye sonra çalıştı, o arada verilen emir reddedildi.
+
+### Lig tam biterken emir gelirse?
+"İkisi de lig satırını kilitliyor, biri diğerini bekliyor. Emir önce geldiyse bitiş değerine dahil oluyor, bitiş önce geldiyse emir reddediliyor."
+
+Detay: Emirler `FOR SHARE`, bitiş `FOR UPDATE` alıyor. Bu yüzden emirler birbirini bekletmiyor. Kilidi kaldırınca bitiş değeri 49.999 yerine 50.000 kaydedildi.
+
+### Sıralamada eşitlik olursa?
+"Önce katılan önde. O da aynıysa önce kaydolan. İki kişi aynı sırayı almıyor."
+
+### Lig bittikten sonra fiyat değişince kazanan değişir mi?
+"Hayır. Bitiş değerleri kaydediliyor, sıralama artık onları gösteriyor. Portföy ekranı ise canlı fiyatla devam ediyor, iki sayı bu yüzden farklı olabilir."
+
+### Sıralama hesaplanırken biri alım yaparsa?
+"Bütün sorgular aynı anın kayıtlarını görüyor. Bunun için `REPEATABLE_READ` kullanıyoruz."
+
+Detay: Bu ayar olmadan eski nakit yeni pozisyonla toplandı ve 50.000'lik üye 60.000 ile birinci göründü. Aynı hatayı Faz 6'nın portföy ekranında da bulup düzelttik.
+
+### Kullanıcı "Katıl"a iki kez basarsa?
+"İlk istek ligi kilitliyor, ikincisi bekliyor. Sıra ona gelince üyeliği görüyor ve 409 alıyor."
+
+Detay: Kilidi kaldırınca ikinci istek 500 aldı.
+
+### Rol kontrolü varken neden bir de OWNER kontrolü var?
+"Rol 'lig yönetebilir mi' sorusuna bakıyor, servis 'bu lig senin mi' sorusuna. İkincisi olmasa her yatırımcı başkasının ligini silebilirdi."
+
+### Davet kodunu biri tahmin edemez mi?
+"Kod `SecureRandom` ile üretiliyor, önceki kodlardan sonraki hesaplanamıyor. Sadece üyeler görüyor ve biri çıkarılınca yenileniyor."
+
+Detay: 8 karakter, 31 harf ve rakamdan. Karışan 0, O, 1, I ve L yok.
+
+---
+
 ## Cevaplamadan önce kendini dene
 
 Cevapları kapatıp şunları sesli anlat:
@@ -456,3 +507,5 @@ Cevapları kapatıp şunları sesli anlat:
 17. Akşam 100'den verilen emir sabah 102'den açılırsa ne ödenir, para yetmezse ne olur?
 18. Aynı anda gelen iki satıştan neden sadece biri geçer, diğeri hangi kodu alır?
 19. Hata olunca her şey geri alınırken reddedilen emir nasıl saklanıyor?
+20. Lig bitince sırayla neler oluyor, yarıda hata çıkarsa ne olur?
+21. Lig tam biterken gelen emir neden kazananı yanlış hesaplatamıyor?
