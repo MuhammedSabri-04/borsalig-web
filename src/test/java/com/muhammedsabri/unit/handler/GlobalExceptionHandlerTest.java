@@ -1,4 +1,4 @@
-// P-1.3 – Hata yapısı, P-5.9 – validasyon listesi ve pasif hesap, P-6.7 – servis alan hatası ve sorgu parametreleri
+// P-1.3 – Hata yapısı, P-5.9 – validasyon listesi ve pasif hesap, P-6.7 – servis alan hatası ve sorgu parametreleri, P-7.6 – eşzamanlı değişiklik
 package com.muhammedsabri.unit.handler;
 
 import static org.hamcrest.Matchers.allOf;
@@ -17,7 +17,11 @@ import java.time.ZoneId;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.http.MediaType;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
@@ -245,6 +249,19 @@ class GlobalExceptionHandlerTest {
 						hasItem("Sayfa boyutu en fazla 100 olabilir")));
 	}
 
+	// stale: @Version çakışması. deadlock: PostgreSQL'in çözmek için iptal ettiği işlem. İkisinde de tekrar denemek yeterlidir.
+	@ParameterizedTest(name = "{0}")
+	@ValueSource(strings = { "stale", "deadlock" })
+	@DisplayName("FR-TRD-19 aynı anda değişen kayıt 500 değil 409 döner, mesaj tekrar denemeyi söyler")
+	void esZamanliDegisiklikDoner409(String neden) throws java.lang.Exception {
+		mockMvc.perform(get("/fake/concurrent/" + neden))
+				.andExpect(status().isConflict())
+				.andExpect(jsonPath("$.status").value(409))
+				.andExpect(jsonPath("$.exception.code").value("1003"))
+				.andExpect(jsonPath("$.exception.message")
+						.value("Bu kayıt aynı anda başka bir işlemle değişti, lütfen tekrar deneyin"));
+	}
+
 	@RestController
 	static class FakeController {
 
@@ -305,6 +322,12 @@ class GlobalExceptionHandlerTest {
 		@GetMapping("/fake/page")
 		String page(@Valid DtoPageIU page) {
 			return page.page() + "/" + page.size();
+		}
+
+		@GetMapping("/fake/concurrent/{reason}")
+		String concurrent(@PathVariable("reason") String reason) {
+			throw reason.equals("stale") ? new ObjectOptimisticLockingFailureException("Portfolio", 1L)
+					: new CannotAcquireLockException("deadlock detected");
 		}
 
 		@GetMapping("/fake/boom")

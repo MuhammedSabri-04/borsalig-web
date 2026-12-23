@@ -1,4 +1,4 @@
-// P-1.3 – Hata yapısı, P-5.1 – alan bazlı validasyon listesi ve pasif hesap, P-6.1 – servis alan hatası
+// P-1.3 – Hata yapısı, P-5.1 – alan bazlı validasyon listesi ve pasif hesap, P-6.1 – servis alan hatası, P-7.1 – eşzamanlı değişiklik
 package com.muhammedsabri.handler;
 
 import java.net.InetAddress;
@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -40,6 +41,7 @@ import lombok.extern.slf4j.Slf4j;
 public class GlobalExceptionHandler {
 
     private static final String INVALID_VALUE = "Geçersiz değer";
+    private static final String CONCURRENT_CHANGE = "Bu kayıt aynı anda başka bir işlemle değişti, lütfen tekrar deneyin";
 
     private final Clock clock;
 
@@ -81,6 +83,15 @@ public class GlobalExceptionHandler {
 
         return build(MessageType.VALIDATION_ERROR,
                 List.of(new ApiFieldError(exception.getField(), exception.getMessage())), request);
+    }
+
+    // Aynı portföye aynı anda gelen iki emirden kaybeden (FR-TRD-19). Üst sınıf yakalanır: @Version çakışması da
+    // veritabanının karşılıklı kilitlenmeyi (deadlock) çözmek için iptal ettiği işlem de bunun alt sınıfıdır.
+    @ExceptionHandler(value = { ConcurrencyFailureException.class })
+    public ResponseEntity<ApiError<String>> handleConcurrentChange(ConcurrencyFailureException exception,
+            WebRequest request) {
+
+        return build(MessageType.CONFLICT, CONCURRENT_CHANGE, request);
     }
 
     @ExceptionHandler(value = { HttpMessageNotReadableException.class })

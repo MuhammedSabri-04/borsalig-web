@@ -1,4 +1,4 @@
-// P-6.8 – Simülatör ve piyasa olayı adresleri (API üzerinden, gerçek PostgreSQL ile)
+// P-6.8 – Simülatör ve piyasa olayı adresleri (API üzerinden, gerçek PostgreSQL ile), P-7.7 – sayı olarak yazılan enum
 package com.muhammedsabri.integration.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -134,6 +134,20 @@ class SimulatorControllerTest extends AuthIntegrationTest {
 				.andExpect(jsonPath("$.exception.message").value("Piyasa bulunamadı"));
 		event("SECTOR", 999999L, "-5").andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.exception.message").value("Sektör bulunamadı"));
+	}
+
+	// Ayar olmasa Jackson 1'i enum'un sırası sayar ve SECTOR olarak kabul ederdi (application.yml, P-7.1).
+	@Test
+	@DisplayName("FR-SIM-08 / NFR-API-08 sayı olarak yazılan hedef türü 400 alır, fiyat değişmez")
+	void sayiOlarakHedefTuru() throws Exception {
+		Long id = addInstrument(addMarket("00:00", "00:00", true), sectorId);
+
+		mockMvc.perform(withToken(withBody(post(EVENTS), """
+				{"targetType": 1, "targetId": %d, "percent": -5}""".formatted(sectorId)), manager))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.exception.code").value("1002"));
+
+		assertThat(price(id)).isEqualByComparingTo("100.0000");
 	}
 
 	private ResultActions event(String type, Long id, String percent) throws Exception {

@@ -13,6 +13,12 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  # Sabit değerler sadece adıyla kabul edilir ("BUY"). Bu ayar olmasa Jackson "side": 0 değerini listedeki
+  # ilk enum (BUY) sayar ve yanlış yazılmış istek gerçek bir emre dönüşürdü (FR-TRD-09).
+  jackson:
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
 
 # Render portu PORT değişkeniyle bildirir, yerelde 8080.
 server:
