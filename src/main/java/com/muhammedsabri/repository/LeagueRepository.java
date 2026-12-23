@@ -1,8 +1,10 @@
-// P-4.3 – League repository'si, P-8.1 – lig satırının kilitlenmesi
+// P-4.3 – League repository'si, P-8.1 – lig satırının kilitlenmesi, P-8.2 – liste
 package com.muhammedsabri.repository;
 
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -27,4 +29,10 @@ public interface LeagueRepository extends JpaRepository<League, Long> {
 	@Lock(LockModeType.PESSIMISTIC_WRITE)
 	@Query("select l from League l where l.inviteCode = :inviteCode")
 	Optional<League> findByInviteCodeForUpdate(String inviteCode);
+
+	boolean existsByInviteCode(String inviteCode);
+
+	// Kullanıcının ligleri. Süren ligden ayrıldıysa üyelik kaydı durduğu için o lig de gelir (FR-LGE-10).
+	@Query("select l from League l where exists (select 1 from LeagueMember m where m.league = l and m.user.id = :userId)")
+	Page<League> findByMember(Long userId, Pageable pageable);
 }

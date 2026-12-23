@@ -1,0 +1,24 @@
+// P-8.2 – Lig adresleri sözleşmesi
+package com.muhammedsabri.controller;
+
+import com.muhammedsabri.dto.DtoLeague;
+import com.muhammedsabri.dto.DtoLeagueCreateIU;
+import com.muhammedsabri.dto.DtoLeagueQueryIU;
+import com.muhammedsabri.dto.DtoLeagueSummary;
+import com.muhammedsabri.dto.DtoLeagueUpdateIU;
+import com.muhammedsabri.dto.DtoPage;
+import com.muhammedsabri.dto.DtoPageIU;
+import com.muhammedsabri.model.User;
+
+public interface ILeagueController {
+
+	RootEntity<DtoPage<DtoLeagueSummary>> list(DtoLeagueQueryIU query, DtoPageIU page, User currentUser);
+
+	RootEntity<DtoLeague> get(Long id, User currentUser);
+
+	RootEntity<DtoLeague> create(DtoLeagueCreateIU request, User currentUser);
+
+	RootEntity<DtoLeague> update(Long id, DtoLeagueUpdateIU request, User currentUser);
+
+	RootEntity<Void> delete(Long id, User currentUser);
+}

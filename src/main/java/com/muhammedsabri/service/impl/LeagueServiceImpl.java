@@ -1,0 +1,249 @@
+// P-8.2 – Lig kurma, listeleme, detay, düzenleme ve silme
+package com.muhammedsabri.service.impl;
+
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.muhammedsabri.dto.DtoLeague;
+import com.muhammedsabri.dto.DtoLeagueCreateIU;
+import com.muhammedsabri.dto.DtoLeagueMarket;
+import com.muhammedsabri.dto.DtoLeagueMember;
+import com.muhammedsabri.dto.DtoLeagueQueryIU;
+import com.muhammedsabri.dto.DtoLeagueSummary;
+import com.muhammedsabri.dto.DtoLeagueUpdateIU;
+import com.muhammedsabri.dto.DtoPage;
+import com.muhammedsabri.dto.DtoPageIU;
+import com.muhammedsabri.exception.BaseException;
+import com.muhammedsabri.exception.ErrorMessage;
+import com.muhammedsabri.exception.FieldValidationException;
+import com.muhammedsabri.exception.MessageType;
+import com.muhammedsabri.model.League;
+import com.muhammedsabri.model.LeagueMember;
+import com.muhammedsabri.model.LeagueMemberRole;
+import com.muhammedsabri.model.LeagueStatus;
+import com.muhammedsabri.model.Market;
+import com.muhammedsabri.model.Portfolio;
+import com.muhammedsabri.model.User;
+import com.muhammedsabri.repository.LeagueMemberRepository;
+import com.muhammedsabri.repository.LeagueMemberRepository.MemberCount;
+import com.muhammedsabri.repository.LeagueRepository;
+import com.muhammedsabri.repository.MarketRepository;
+import com.muhammedsabri.repository.PortfolioRepository;
+import com.muhammedsabri.repository.UserRepository;
+import com.muhammedsabri.service.ILeagueService;
+
+import lombok.RequiredArgsConstructor;
+
+// Ligi değiştiren her metot önce lig satırını kilitler (LeagueRepository.find...ForUpdate), kurallara ondan sonra bakar.
+@Service
+@RequiredArgsConstructor
+public class LeagueServiceImpl implements ILeagueService {
+
+	private static final Sort NEWEST_FIRST = Sort.by("id").descending();
+
+	// Elle yazılırken karışan 0, O, 1, I ve L yok (FR-LGE-01).
+	private static final String CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+	private static final int CODE_LENGTH = 8;
+	// Random değil SecureRandom: üretilen kodlara bakarak başka bir ligin kodu tahmin edilemesin.
+	private static final SecureRandom RANDOM = new SecureRandom();
+
+	private final LeagueRepository leagueRepository;
+	private final LeagueMemberRepository leagueMemberRepository;
+	private final PortfolioRepository portfolioRepository;
+	private final MarketRepository marketRepository;
+	private final UserRepository userRepository;
+	private final Clock clock;
+
+	@Override
+	@Transactional
+	public DtoLeague create(Long userId, DtoLeagueCreateIU request) {
+		User owner = userRepository.getReferenceById(userId);
+		League league = new League();
+		league.setOwner(owner);
+		league.setName(request.name());
+		league.setStartingBalance(request.startingBalance().setScale(2));
+		league.setInviteCode(newInviteCode());
+		setDates(league, request.startAt(), request.endAt());
+		setMarkets(league, request.marketCodes());
+		leagueRepository.save(league);
+		addMember(league, owner, LeagueMemberRole.OWNER);
+		return toDto(league, userId);
+	}
+
+	// Üye sayıları ve kullanıcının üyelikleri sayfadaki bütün ligler için birer sorguda okunur.
+	@Override
+	@Transactional(readOnly = true)
+	public DtoPage<DtoLeagueSummary> list(Long userId, DtoLeagueQueryIU query, DtoPageIU page) {
+		Pageable pageable = page.toPageable(NEWEST_FIRST);
+		Page<League> leagues = query.scope().equals("all") ? leagueRepository.findAll(pageable)
+				: leagueRepository.findByMember(userId, pageable);
+		List<Long> leagueIds = leagues.getContent().stream().map(League::getId).toList();
+		Map<Long, Integer> memberCounts = leagueMemberRepository.countMembers(leagueIds).stream()
+				.collect(Collectors.toMap(MemberCount::getLeagueId, MemberCount::getMemberCount));
+		Map<Long, LeagueMember> memberships = leagueMemberRepository.findByUserIdAndLeagueIdIn(userId, leagueIds).stream()
+				.collect(Collectors.toMap(member -> member.getLeague().getId(), Function.identity()));
+		LocalDateTime now = now();
+		return DtoPage.from(leagues, league -> {
+			LeagueMember membership = memberships.get(league.getId());
+			return DtoLeagueSummary.from(league, now, memberCounts.getOrDefault(league.getId(), 0),
+					membership == null ? null : membership.getLeftAt());
+		});
+	}
+
+	@Override
+	@Transactional(readOnly = true)
+	public DtoLeague get(Long userId, Long leagueId) {
+		return toDto(leagueRepository.findById(leagueId).orElseThrow(this::leagueNotFound), userId);
+	}
+
+	@Override
+	@Transactional
+	public DtoLeague update(Long userId, Long leagueId, DtoLeagueUpdateIU request) {
+		League league = lockOwnPendingLeague(userId, leagueId, "Lig başladı, ayarları değiştirilemez");
+		// compareTo: 50000 ile 50000.00 aynı tutardır, equals farklı sayardı.
+		if (request.startingBalance() != null && request.startingBalance().compareTo(league.getStartingBalance()) != 0) {
+			throw businessRule("Başlangıç bakiyesi lig kurulduktan sonra değiştirilemez");
+		}
+		league.setName(request.name());
+		setDates(league, request.startAt(), request.endAt());
+		setMarkets(league, request.marketCodes());
+		return toDto(league, userId);
+	}
+
+	// Üyelikleri, lig portföylerini ve izinli piyasaları veritabanı ligle birlikte siler (ON DELETE CASCADE).
+	// Başlamamış ligde gerçekleşmiş işlem olamaz (FR-TRD-14), yani silinen bir işlem geçmişi yoktur.
+	@Override
+	@Transactional
+	public void delete(Long userId, Long leagueId) {
+		leagueRepository.delete(lockOwnPendingLeague(userId, leagueId, "Lig başladı, silinemez"));
+	}
+
+	// OWNER'ın yönetim işlemlerinin ortak denetimi: lig yok 404, OWNER değil 403, lig başlamış 422 (FR-LGE-08, 21).
+	private League lockOwnPendingLeague(Long userId, Long leagueId, String startedMessage) {
+		League league = leagueRepository.findByIdForUpdate(leagueId).orElseThrow(this::leagueNotFound);
+		if (!league.getOwner().getId().equals(userId)) {
+			throw new BaseException(new ErrorMessage(MessageType.FORBIDDEN, null));
+		}
+		if (league.statusAt(now()) != LeagueStatus.PENDING) {
+			throw businessRule(startedMessage);
+		}
+		return league;
+	}
+
+	// Lig portföyü sadece burada açılır: nakit her zaman ligin başlangıç bakiyesidir (INV-04).
+	private void addMember(League league, User user, LeagueMemberRole role) {
+		LeagueMember member = new LeagueMember();
+		member.setLeague(league);
+		member.setUser(user);
+		member.setRole(role);
+		member.setJoinedAt(now());
+		leagueMemberRepository.save(member);
+
+		Portfolio portfolio = new Portfolio();
+		portfolio.setUser(user);
+		portfolio.setLeague(league);
+		portfolio.setCashBalance(league.getStartingBalance());
+		portfolio.setStartingBalance(league.getStartingBalance());
+		portfolioRepository.save(portfolio);
+	}
+
+	// Üst sınır olmasa çok uzak bir tarih veritabanına sığmaz ve istek 500 dönerdi (FR-LGE-02).
+	private void setDates(League league, LocalDateTime requestedStart, LocalDateTime requestedEnd) {
+		LocalDateTime now = now();
+		LocalDateTime startAt = requestedStart.truncatedTo(ChronoUnit.SECONDS);
+		LocalDateTime endAt = requestedEnd.truncatedTo(ChronoUnit.SECONDS);
+		if (!startAt.isAfter(now)) {
+			throw new FieldValidationException("startAt", "Başlangıç zamanı gelecekte olmalı");
+		}
+		if (startAt.isAfter(now.plusYears(1))) {
+			throw new FieldValidationException("startAt", "Lig en geç bir yıl içinde başlamalı");
+		}
+		if (!endAt.isAfter(startAt)) {
+			throw new FieldValidationException("endAt", "Bitiş zamanı başlangıçtan sonra olmalı");
+		}
+		if (endAt.isAfter(startAt.plusYears(1))) {
+			throw new FieldValidationException("endAt", "Lig en fazla bir yıl sürebilir");
+		}
+		league.setStartAt(startAt);
+		league.setEndAt(endAt);
+	}
+
+	private void setMarkets(League league, List<String> codes) {
+		Set<Market> selected = findMarkets(codes, league.getMarkets());
+		league.getMarkets().clear();
+		league.getMarkets().addAll(selected);
+	}
+
+	// Kullanıcının yazdığı kod sorguya gitmez, piyasalar okunup Java'da eşleştirilir (tabloda birkaç satır var).
+	// Ligde zaten olan piyasa sonradan pasifleştiyse kalabilir, yoksa OWNER ligin adını bile değiştiremezdi.
+	private Set<Market> findMarkets(List<String> codes, Set<Market> current) {
+		Map<String, Market> byCode = marketRepository.findAllByOrderById().stream()
+				.collect(Collectors.toMap(Market::getCode, Function.identity()));
+		Set<Market> selected = new HashSet<>();
+		for (String code : codes) {
+			Market market = byCode.get(code);
+			if (market == null) {
+				throw notFound("Seçilen piyasa bulunamadı");
+			}
+			if (!market.isActive() && !current.contains(market)) {
+				throw businessRule("Pasif piyasa lige eklenemez");
+			}
+			selected.add(market);
+		}
+		return selected;
+	}
+
+	private String newInviteCode() {
+		String code;
+		do {
+			code = RANDOM.ints(CODE_LENGTH, 0, CODE_ALPHABET.length())
+					.mapToObj(index -> String.valueOf(CODE_ALPHABET.charAt(index))).collect(Collectors.joining());
+		} while (leagueRepository.existsByInviteCode(code));
+		return code;
+	}
+
+	private DtoLeague toDto(League league, Long userId) {
+		LeagueMember membership = leagueMemberRepository.findByLeagueIdAndUserId(league.getId(), userId).orElse(null);
+		boolean currentMember = membership != null && membership.getLeftAt() == null;
+		List<DtoLeagueMember> members = leagueMemberRepository
+				.findByLeagueIdAndLeftAtIsNullOrderByJoinedAtAscIdAsc(league.getId()).stream().map(DtoLeagueMember::from)
+				.toList();
+		return new DtoLeague(league.getId(), league.getName(), league.statusAt(now()), league.getStartAt(),
+				league.getEndAt(), league.getStartingBalance(), currentMember ? league.getInviteCode() : null,
+				league.getOwner().getId(), league.getOwner().getDisplayName(),
+				league.getMarkets().stream().sorted(Comparator.comparing(Market::getId)).map(DtoLeagueMarket::from).toList(),
+				members, members.size(), membership == null ? null : membership.getRole(),
+				membership == null ? null : membership.getLeftAt());
+	}
+
+	private LocalDateTime now() {
+		return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+	}
+
+	private BaseException leagueNotFound() {
+		return notFound("Lig bulunamadı");
+	}
+
+	private static BaseException notFound(String message) {
+		return new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, message));
+	}
+
+	private static BaseException businessRule(String message) {
+		return new BaseException(new ErrorMessage(MessageType.BUSINESS_RULE, message));
+	}
+}

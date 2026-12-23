@@ -68,8 +68,8 @@ Liglerin kullanacağı parçalar. /api/v1 cevapları değişmez.
 ```text
 DTO'lar (dto paketi, record):
 - DtoLeagueCreateIU(name, startingBalance, startAt, endAt, marketCodes):
-  name: record'un kurucusunda strip edilir, sonra @NotBlank, @Size(3–50), kontrol karakteri reddi
-  startingBalance: @NotNull, 1.000–10.000.000, @Digits(integer = 8, fraction = 2)
+  name: record'un kurucusunda strip edilir, sonra @NotNull, @Size(3–50), kontrol karakteri reddi
+  startingBalance: @NotNull, 1.000–10.000.000, @Digits(integer = 19, fraction = 2); çok büyük tutar sadece aralık mesajını alır
   startAt, endAt: LocalDateTime, @NotNull, @JsonFormat(lenient = OptBoolean.FALSE)
   marketCodes: @NotEmpty List<String>
 - DtoLeagueUpdateIU: aynı alanlar ve kurallar; startingBalance isteğe bağlıdır ve anotasyonsuzdur.
@@ -179,11 +179,11 @@ unit/dto/LeagueDtoValidationTest: FR-LGE-02 ad boşluklar atılınca 2 karakters
 
 ### P-8.7 – Integration testler
 ```text
-@Tag("integration"), TradingIntegrationTest'i extend eder. Lig bu testlerde gerçek adreslerle kurulur; TradingIntegrationTest'teki SQL'li yardımcılar Faz 6 testleri için kalır. Saat POST /api/test/clock veya MutableClock ile ilerletilir.
+@Tag("integration"), TradingIntegrationTest'i extend eder. Lig bu testlerde gerçek adreslerle kurulur (TradingIntegrationTest.createLeague); SQL'li addLeague ve joinLeague Faz 6 testleri ve başlamış lig gibi API'nin kurdurmadığı durumlar için kalır. Saat POST /api/test/clock veya MutableClock ile ilerletilir.
 
 integration/controller/LeagueControllerTest:
 - FR-LGE-01 kurma: durum PENDING, kuran OWNER, portföyde startingBalance nakit
-- FR-LGE-02 her alan kuralı 400 ve doğru field; "Z" ve "+03:00" içeren zaman 400; 300000 yılı 400 (500 değil); bilinmeyen piyasa 404
+- FR-LGE-02 her alan kuralı 400 ve doğru field; "Z" ve "+03:00" içeren zaman 400; 300000 yılı 400 (500 değil); bilinmeyen piyasa 404; aynı kurallar düzenlemede de geçerli
 - FR-LGE-03, 04, 05, 06 katılma, küçük harfli ve boşluklu kod, yanlış kod 404, başlamış lig 422, ikinci katılma ve OWNER 409; ret sonrası üye ve portföy sayısı aynı
 - FR-LGE-07, 08, 21 düzenleme ve silme; silinince detay 404 ve üyelerin kişisel portföyleri duruyor; içinde REJECTED emir olan lig de silinir
 - FR-LGE-09 çıkarılan üyenin eski kodla katılması 404, yeni kodla 200
@@ -268,4 +268,5 @@ integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs bu fazın adresle
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
 | 23 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Koddan önce riskli noktalar projenin geçici bir kopyasında, gerçek PostgreSQL 16 ile denendi: lig biterken verilen emir (kilitli ve kilitsiz), kod yenilenirken katılma, ligi silme, saat dilimli ve çok uzak tarih | Dört kural kullanıcının kararı (23 Ara): çıkarılan üyede kodun yenilenmesi, biten ligde portföyün canlı kalması, bekleyen emrin hep `CANCELLED` olması, ayrılan üyenin listede ve sayıda yer almaması. Dosyayı kullanıcı onayladı | `2ccc286` |
-| 23 Ara | P-8.1 (testleri P-8.6 ve P-8.7'den) | Claude Opus 5.6 (Claude Code, VS Code) | Lig satırı kilidi (`LeagueRepository`), emir, iptal ve kuyrukta "önce kilit, sonra oku", `cancelPendingOrders`, `totalValues`, `INotificationService` + impl. Yeni testler: `LeagueConcurrencyTest` 4, `NotificationServiceImplTest` 1; `OrderServiceImplTest` 42 → 46, `PortfolioServiceImplTest` 8 → 9; `OrderQueueTest`'te biten lig testi yeni kurala göre değişti. Unit 207/207, integration 244/244 yeşil. Geçici kopyalarda 7 bozma denendi, hepsi yakalandı: kilidin kaldırılması (üç yerde), geç alınması, emirleri birbirine bekletmesi, kuyruğun biten ligin emrini reddetmesi, iptalde blokajın kalması | Test listesine kilit sırası, lig biterken gelen iptal ve kuyruk eklendi | |
+| 23 Ara | P-8.1 (testleri P-8.6 ve P-8.7'den) | Claude Opus 5.6 (Claude Code, VS Code) | Lig satırı kilidi (`LeagueRepository`), emir, iptal ve kuyrukta "önce kilit, sonra oku", `cancelPendingOrders`, `totalValues`, `INotificationService` + impl. Yeni testler: `LeagueConcurrencyTest` 4, `NotificationServiceImplTest` 1; `OrderServiceImplTest` 42 → 46, `PortfolioServiceImplTest` 8 → 9; `OrderQueueTest`'te biten lig testi yeni kurala göre değişti. Unit 207/207, integration 244/244 yeşil. Geçici kopyalarda 7 bozma denendi, hepsi yakalandı: kilidin kaldırılması (üç yerde), geç alınması, emirleri birbirine bekletmesi, kuyruğun biten ligin emrini reddetmesi, iptalde blokajın kalması | Test listesine kilit sırası, lig biterken gelen iptal ve kuyruk eklendi | `46bb07c` |
+| 23 Ara | P-8.2 (testleri P-8.6 ve P-8.7'den) | Claude Opus 5.6 (Claude Code, VS Code) | `ILeagueService` + impl, `ILeagueController` + impl (5 işlem), 7 DTO, lig ve üyelik sorguları. Yeni testler: `LeagueServiceImplTest` 11, `LeagueDtoValidationTest` 13, `LeagueControllerTest` 22, `LeagueAuthorizationTest` 8, `SecurityConfigTest`'e lig adresleri 1. Unit 231/231, integration 275/275 yeşil. Geçici kopyalarda 21 bozma denendi, hepsi yakalandı (ör. kilidin ve sahiplik denetiminin kaldırılması, tarih sınırlarının bir saniye kayması, `Z`'nin kabul edilmesi, ayrılan üyenin kodu görmesi, yetki satırlarının silinmesi) | Ad ve bakiye anotasyonları tek hatada tek mesaj dönecek biçimde değişti (`@NotNull`, `integer = 19`). Düzenleme isteğinde tarih kuralının testi eksikti, eklendi. Katılma adresi P-8.3'te geleceği için bu adımda üyeler testte SQL ile eklendi | |

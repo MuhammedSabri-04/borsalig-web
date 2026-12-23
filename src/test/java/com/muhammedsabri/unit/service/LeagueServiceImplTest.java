@@ -1,0 +1,305 @@
+// P-8.6 – Lig kuralları: tarih, piyasa, davet kodu, düzenleme ve silme
+package com.muhammedsabri.unit.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.muhammedsabri.dto.DtoLeagueCreateIU;
+import com.muhammedsabri.dto.DtoLeagueUpdateIU;
+import com.muhammedsabri.exception.BaseException;
+import com.muhammedsabri.exception.FieldValidationException;
+import com.muhammedsabri.exception.MessageType;
+import com.muhammedsabri.model.League;
+import com.muhammedsabri.model.LeagueMember;
+import com.muhammedsabri.model.LeagueMemberRole;
+import com.muhammedsabri.model.Market;
+import com.muhammedsabri.model.Portfolio;
+import com.muhammedsabri.model.User;
+import com.muhammedsabri.repository.LeagueMemberRepository;
+import com.muhammedsabri.repository.LeagueRepository;
+import com.muhammedsabri.repository.MarketRepository;
+import com.muhammedsabri.repository.PortfolioRepository;
+import com.muhammedsabri.repository.UserRepository;
+import com.muhammedsabri.service.impl.LeagueServiceImpl;
+
+@ExtendWith(MockitoExtension.class)
+class LeagueServiceImplTest {
+
+	private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 21, 10, 0);
+	private static final Long OWNER = 1L;
+	private static final Long OTHER = 2L;
+	private static final Long LEAGUE = 5L;
+
+	@Mock
+	private LeagueRepository leagueRepository;
+	@Mock
+	private LeagueMemberRepository leagueMemberRepository;
+	@Mock
+	private PortfolioRepository portfolioRepository;
+	@Mock
+	private MarketRepository marketRepository;
+	@Mock
+	private UserRepository userRepository;
+
+	private LeagueServiceImpl service;
+
+	private final Market bist = market(1L, "BIST", true);
+	private final Market crypto = market(2L, "CRYPTO", true);
+	private final Market closed = market(3L, "KAPALI", false);
+
+	@BeforeEach
+	void setUp() {
+		ZoneId istanbul = ZoneId.of("Europe/Istanbul");
+		// Karşılaştırmalar saniye hassasiyetindedir, saat bu yüzden küsuratlı.
+		service = new LeagueServiceImpl(leagueRepository, leagueMemberRepository, portfolioRepository, marketRepository,
+				userRepository, Clock.fixed(NOW.plusNanos(987_654_321).atZone(istanbul).toInstant(), istanbul));
+		lenient().when(marketRepository.findAllByOrderById()).thenReturn(List.of(bist, crypto, closed));
+		lenient().when(userRepository.getReferenceById(OWNER)).thenReturn(user(OWNER));
+	}
+
+	// ---- Kurma ----
+
+	@Test
+	@DisplayName("FR-LGE-01 / INV-04 kuran kişi OWNER üye olur, portföyü ligin başlangıç bakiyesiyle açılır")
+	void kurma() {
+		create(NOW.plusHours(1), NOW.plusHours(2), "BIST", "CRYPTO", "BIST");
+
+		League league = savedLeague();
+		assertThat(league.getOwner().getId()).isEqualTo(OWNER);
+		assertThat(league.getStartingBalance()).isEqualTo("50000.00");
+		assertThat(league.getMarkets()).containsExactlyInAnyOrder(bist, crypto);
+		ArgumentCaptor<LeagueMember> member = ArgumentCaptor.forClass(LeagueMember.class);
+		verify(leagueMemberRepository).save(member.capture());
+		assertThat(member.getValue().getRole()).isEqualTo(LeagueMemberRole.OWNER);
+		assertThat(member.getValue().getJoinedAt()).isEqualTo(NOW);
+		ArgumentCaptor<Portfolio> portfolio = ArgumentCaptor.forClass(Portfolio.class);
+		verify(portfolioRepository).save(portfolio.capture());
+		assertThat(portfolio.getValue().getLeague()).isSameAs(league);
+		assertThat(portfolio.getValue().getCashBalance()).isEqualTo("50000.00");
+		assertThat(portfolio.getValue().getStartingBalance()).isEqualTo("50000.00");
+		assertThat(portfolio.getValue().getReservedCash()).isZero();
+	}
+
+	@Test
+	@DisplayName("FR-LGE-01 davet kodu 8 karakterdir ve karışan 0, O, 1, I, L karakterlerini içermez")
+	void davetKodu() {
+		for (int i = 0; i < 200; i++) {
+			create(NOW.plusHours(1), NOW.plusHours(2), "BIST");
+		}
+
+		ArgumentCaptor<League> leagues = ArgumentCaptor.forClass(League.class);
+		verify(leagueRepository, times(200)).save(leagues.capture());
+		assertThat(leagues.getAllValues()).extracting(League::getInviteCode).doesNotHaveDuplicates()
+				.allSatisfy(code -> assertThat(code).matches("[A-HJKMNP-Z2-9]{8}"));
+	}
+
+	@Test
+	@DisplayName("FR-LGE-01 üretilen kod başka bir ligdeyse yenisi üretilir")
+	void kayitliKod() {
+		when(leagueRepository.existsByInviteCode(anyString())).thenReturn(true, false);
+
+		create(NOW.plusHours(1), NOW.plusHours(2), "BIST");
+
+		ArgumentCaptor<String> tried = ArgumentCaptor.forClass(String.class);
+		verify(leagueRepository, times(2)).existsByInviteCode(tried.capture());
+		assertThat(savedLeague().getInviteCode()).isEqualTo(tried.getAllValues().getLast())
+				.isNotEqualTo(tried.getAllValues().getFirst());
+	}
+
+	// ---- Tarih ve piyasa ----
+
+	@Test
+	@DisplayName("FR-LGE-02 başlangıç gelecekte ve en geç bir yıl içindedir: şimdi ret, 1 sn sonrası ve tam 1 yıl kabul")
+	void baslangicSiniri() {
+		assertFieldError("startAt", "Başlangıç zamanı gelecekte olmalı", NOW, NOW.plusHours(1));
+		assertFieldError("startAt", "Lig en geç bir yıl içinde başlamalı", NOW.plusYears(1).plusSeconds(1),
+				NOW.plusYears(1).plusDays(1));
+
+		create(NOW.plusSeconds(1), NOW.plusHours(1), "BIST");
+		create(NOW.plusYears(1), NOW.plusYears(1).plusDays(1), "BIST");
+		verify(leagueRepository, times(2)).save(any());
+	}
+
+	@Test
+	@DisplayName("FR-LGE-02 bitiş başlangıçtan sonradır ve lig en fazla bir yıl sürer, tam 1 yıl kabul")
+	void bitisSiniri() {
+		LocalDateTime start = NOW.plusDays(1);
+		assertFieldError("endAt", "Bitiş zamanı başlangıçtan sonra olmalı", start, start);
+		assertFieldError("endAt", "Bitiş zamanı başlangıçtan sonra olmalı", start, start.minusHours(1));
+		assertFieldError("endAt", "Lig en fazla bir yıl sürebilir", start, start.plusYears(1).plusSeconds(1));
+		// Saniyenin altı atılır: aynı saniyedeki bitiş, başlangıçla aynı andır.
+		assertFieldError("endAt", "Bitiş zamanı başlangıçtan sonra olmalı", start, start.plusNanos(500_000_000));
+
+		create(start, start.plusSeconds(1), "BIST");
+		create(start, start.plusYears(1), "BIST");
+		verify(leagueRepository, times(2)).save(any());
+	}
+
+	@Test
+	@DisplayName("FR-LGE-02 bilinmeyen piyasa 404, pasif piyasa 422 alır, lig kaydedilmez")
+	void piyasaKurallari() {
+		assertThat(errorOf(() -> create(NOW.plusHours(1), NOW.plusHours(2), "BIST", "YOK")))
+				.isEqualTo(MessageType.NO_RECORD_EXIST);
+		assertThat(errorOf(() -> create(NOW.plusHours(1), NOW.plusHours(2), (String) null)))
+				.isEqualTo(MessageType.NO_RECORD_EXIST);
+		assertThat(errorOf(() -> create(NOW.plusHours(1), NOW.plusHours(2), "BIST", "KAPALI")))
+				.isEqualTo(MessageType.BUSINESS_RULE);
+		verify(leagueRepository, never()).save(any());
+	}
+
+	// ---- Düzenleme ve silme ----
+
+	@Test
+	@DisplayName("FR-LGE-07 OWNER başlamamış ligin adını, tarihlerini ve piyasalarını değiştirir")
+	void duzenleme() {
+		League league = league(NOW.plusHours(1));
+
+		service.update(OWNER, LEAGUE, update("Yeni Ad", null, "CRYPTO"));
+
+		assertThat(league.getName()).isEqualTo("Yeni Ad");
+		assertThat(league.getStartAt()).isEqualTo(NOW.plusDays(2));
+		assertThat(league.getEndAt()).isEqualTo(NOW.plusDays(3));
+		assertThat(league.getMarkets()).containsExactly(crypto);
+	}
+
+	@Test
+	@DisplayName("FR-LGE-07 / INV-04 başlangıç bakiyesi değiştirilemez; aynı tutar (50000 ve 50000.00) sorun değildir")
+	void bakiyeDegismez() {
+		League league = league(NOW.plusHours(1));
+
+		assertThat(errorOf(() -> service.update(OWNER, LEAGUE, update("Yeni Ad", "50000.01", "BIST"))))
+				.isEqualTo(MessageType.BUSINESS_RULE);
+		assertThat(league.getName()).isEqualTo("Deneme Ligi");
+
+		service.update(OWNER, LEAGUE, update("Yeni Ad", "50000", "BIST"));
+		assertThat(league.getName()).isEqualTo("Yeni Ad");
+		assertThat(league.getStartingBalance()).isEqualTo("50000.00");
+	}
+
+	@Test
+	@DisplayName("FR-LGE-02 ligde zaten olan piyasa sonradan pasifleştiyse düzenlemede kalabilir, yeni pasif piyasa eklenemez")
+	void pasiflesenPiyasa() {
+		League league = league(NOW.plusHours(1));
+		assertThat(errorOf(() -> service.update(OWNER, LEAGUE, update("Yeni Ad", null, "BIST", "KAPALI"))))
+				.isEqualTo(MessageType.BUSINESS_RULE);
+
+		bist.setActive(false);
+		service.update(OWNER, LEAGUE, update("Yeni Ad", null, "BIST", "CRYPTO"));
+		assertThat(league.getMarkets()).containsExactlyInAnyOrder(bist, crypto);
+	}
+
+	@Test
+	@DisplayName("FR-LGE-08 / FR-LGE-21 tam başlangıç anında düzenleme ve silme 422 alır, bir saniye önce kabul edilir")
+	void baslangicAni() {
+		League league = league(NOW);
+		assertThat(errorOf(() -> service.update(OWNER, LEAGUE, update("Yeni Ad", null, "BIST"))))
+				.isEqualTo(MessageType.BUSINESS_RULE);
+		assertThat(errorOf(() -> service.delete(OWNER, LEAGUE))).isEqualTo(MessageType.BUSINESS_RULE);
+		verify(leagueRepository, never()).delete(any());
+
+		league.setStartAt(NOW.plusSeconds(1));
+		service.delete(OWNER, LEAGUE);
+		verify(leagueRepository).delete(league);
+		service.update(OWNER, LEAGUE, update("Yeni Ad", null, "BIST"));
+		assertThat(league.getName()).isEqualTo("Yeni Ad");
+	}
+
+	@Test
+	@DisplayName("FR-LGE-08 / FR-LGE-21 OWNER olmayan 403, olmayan lig 404 alır")
+	void sadeceOwner() {
+		league(NOW.plusHours(1));
+		when(leagueRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
+
+		assertThat(errorOf(() -> service.update(OTHER, LEAGUE, update("Yeni Ad", null, "BIST"))))
+				.isEqualTo(MessageType.FORBIDDEN);
+		assertThat(errorOf(() -> service.delete(OTHER, LEAGUE))).isEqualTo(MessageType.FORBIDDEN);
+		assertThat(errorOf(() -> service.delete(OWNER, 99L))).isEqualTo(MessageType.NO_RECORD_EXIST);
+		verify(leagueRepository, never()).delete(any());
+	}
+
+	// ---- Yardımcılar ----
+
+	private void create(LocalDateTime startAt, LocalDateTime endAt, String... marketCodes) {
+		// Arrays.asList: List.of null kabul etmez, istekte ise [null] gelebilir.
+		service.create(OWNER, new DtoLeagueCreateIU("Deneme Ligi", new BigDecimal("50000"), startAt, endAt,
+				Arrays.asList(marketCodes)));
+	}
+
+	private static DtoLeagueUpdateIU update(String name, String startingBalance, String... marketCodes) {
+		return new DtoLeagueUpdateIU(name, startingBalance == null ? null : new BigDecimal(startingBalance),
+				NOW.plusDays(2), NOW.plusDays(3), List.of(marketCodes));
+	}
+
+	private void assertFieldError(String field, String message, LocalDateTime startAt, LocalDateTime endAt) {
+		assertThatThrownBy(() -> create(startAt, endAt, "BIST"))
+				.isInstanceOfSatisfying(FieldValidationException.class, e -> {
+					assertThat(e.getField()).isEqualTo(field);
+					assertThat(e).hasMessage(message);
+				});
+	}
+
+	private League savedLeague() {
+		ArgumentCaptor<League> league = ArgumentCaptor.forClass(League.class);
+		verify(leagueRepository).save(league.capture());
+		return league.getValue();
+	}
+
+	private static MessageType errorOf(ThrowingCallable call) {
+		BaseException[] error = new BaseException[1];
+		assertThatThrownBy(call).isInstanceOfSatisfying(BaseException.class, e -> error[0] = e);
+		return error[0].getMessageType();
+	}
+
+	// OWNER'ın kurduğu, BIST'te işlem yapılan kayıtlı lig.
+	private League league(LocalDateTime startAt) {
+		League league = new League();
+		league.setId(LEAGUE);
+		league.setName("Deneme Ligi");
+		league.setOwner(user(OWNER));
+		league.setStartingBalance(new BigDecimal("50000.00"));
+		league.setStartAt(startAt);
+		league.setEndAt(NOW.plusDays(1));
+		league.getMarkets().add(bist);
+		when(leagueRepository.findByIdForUpdate(LEAGUE)).thenReturn(Optional.of(league));
+		return league;
+	}
+
+	private static User user(Long id) {
+		User user = new User();
+		user.setId(id);
+		user.setDisplayName("Ali");
+		return user;
+	}
+
+	private static Market market(Long id, String code, boolean active) {
+		Market market = new Market();
+		market.setId(id);
+		market.setCode(code);
+		market.setActive(active);
+		return market;
+	}
+}

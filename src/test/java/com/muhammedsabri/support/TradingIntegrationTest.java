@@ -1,4 +1,4 @@
-// P-7.7 – Emir ve portföy integration testlerinin ortak hazırlığı, P-8.7 – çakışma kalıbı ortak
+// P-7.7 – Emir ve portföy integration testlerinin ortak hazırlığı, P-8.7 – çakışma kalıbı ve lig kurma
 package com.muhammedsabri.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,6 +12,8 @@ import java.time.LocalDateTime;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
@@ -25,7 +27,8 @@ import com.muhammedsabri.model.RoleName;
 import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.UserRepository;
 
-// Lig ve üyelik burada SQL ile kurulur: testin konusu lig adresleri değil, emirdir.
+// addLeague ve joinLeague ligi SQL ile kurar: başlamış ya da bitmiş lig gibi API'nin kurdurmadığı durumlar için.
+// Lig testleri createLeague ile gerçek adresi kullanır.
 public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 
 	@Autowired
@@ -49,11 +52,11 @@ public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 		String token = register(email);
 		Long userId = userRepository.findByEmail(email).orElseThrow().getId();
 		Long portfolioId = portfolioRepository.findByUserIdAndLeagueIsNull(userId).orElseThrow().getId();
-		jdbcTemplate.update("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = ?) WHERE id = ?", role.name(),
-				userId);
 		jdbcTemplate.update("UPDATE portfolios SET cash_balance = ?, starting_balance = ? WHERE id = ?",
 				new BigDecimal(cash), new BigDecimal(cash), portfolioId);
-		return new Investor(token, userId, portfolioId);
+		Investor user = new Investor(token, userId, portfolioId);
+		changeRole(user, role);
+		return user;
 	}
 
 	// Başlangıç bakiyesi 50.000 olan lig, sahibi OWNER üye olarak.
@@ -81,6 +84,29 @@ public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 	// Ligde bu piyasada işlem yapılabilir (FR-LGE-02).
 	protected void allowMarket(Long leagueId, Long marketId) {
 		jdbcTemplate.update("INSERT INTO league_markets (league_id, market_id) VALUES (?, ?)", leagueId, marketId);
+	}
+
+	// API ile kurulan, başlangıç bakiyesi 50.000 olan lig. id'sini döner.
+	protected Long createLeague(Investor owner, LocalDateTime startAt, LocalDateTime endAt, String... marketCodes)
+			throws Exception {
+		return JsonPath.<Integer>read(mockMvc
+				.perform(withToken(withBody(post("/api/v1/leagues"),
+						leagueJson("Deneme Ligi", "50000", startAt.toString(), endAt.toString(), marketCodes)), owner.token()))
+				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.data.id").longValue();
+	}
+
+	// startingBalance JSON'a olduğu gibi yazılır ("null" da olabilir).
+	protected static String leagueJson(String name, String startingBalance, String startAt, String endAt,
+			String... marketCodes) {
+		String codes = Stream.of(marketCodes).map(code -> '"' + code + '"').collect(Collectors.joining(", "));
+		return """
+				{"name": "%s", "startingBalance": %s, "startAt": "%s", "endAt": "%s", "marketCodes": [%s]}"""
+				.formatted(name, startingBalance, startAt, endAt, codes);
+	}
+
+	protected void changeRole(Investor user, RoleName role) {
+		jdbcTemplate.update("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = ?) WHERE id = ?", role.name(),
+				user.userId());
 	}
 
 	// ---- Emir ----
