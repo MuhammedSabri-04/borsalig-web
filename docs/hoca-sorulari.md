@@ -181,7 +181,7 @@ Detay: Sıra `requirements.md` → `docs/prompts/NN-modul.md` → kod → test. 
 ### Gereksinim numaraları neden önemli?
 "Her testin adında gereksinim numarası var. AI ajanı numarası hiçbir testte geçmeyen gereksinimi 'testi eksik' diye raporluyor. Mobil projedeki izlenebilirlik tablosu da aynı numaraları kullanıyor."
 
-Detay: 145 fonksiyonel (FR), 31 fonksiyonel olmayan (NFR) gereksinim, 8 invariant. Numara bir kez verilince değişmez, kalkan gereksinim silinmez, "iptal" yazılır.
+Detay: 147 fonksiyonel (FR), 32 fonksiyonel olmayan (NFR) gereksinim, 8 invariant. Numara bir kez verilince değişmez, kalkan gereksinim silinmez, "iptal" yazılır.
 
 ### Gereksinim ile invariant arasındaki fark ne?
 "Gereksinim tek bir isteğin ne yapacağını söyler: 'yetersiz bakiyeyle alım 422 döner'. Invariant ise hangi istek gelirse gelsin hep doğru kalması gereken durumdur: 'nakit hiçbir zaman eksiye düşmez'."
