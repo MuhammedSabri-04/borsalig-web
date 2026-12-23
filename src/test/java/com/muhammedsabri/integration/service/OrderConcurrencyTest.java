@@ -2,15 +2,12 @@
 package com.muhammedsabri.integration.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.TimeUnit;
@@ -20,8 +17,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import com.muhammedsabri.dto.DtoOrderIU;
 import com.muhammedsabri.model.OrderSide;
@@ -33,8 +28,6 @@ class OrderConcurrencyTest extends TradingIntegrationTest {
 
 	@Autowired
 	private IOrderService orderService;
-	@Autowired
-	private PlatformTransactionManager transactionManager;
 
 	private Investor ali;
 	private Long instrumentId;
@@ -226,29 +219,6 @@ class OrderConcurrencyTest extends TradingIntegrationTest {
 	private ResultActions late(OrderSide side, int quantity) {
 		return late(() -> orderService.createOrder(ali.userId(), new DtoOrderIU(ali.portfolioId(), instrumentId, side,
 				OrderType.MARKET, BigDecimal.valueOf(quantity))), () -> order(ali, side, instrumentId, quantity));
-	}
-
-	// İlk işlem yapılır ama commit edilmeden bekletilir. İkincisi eski kayıtları okur ve satır kilidinde bekler.
-	// İlki commit edilince ikincinin okuduğu version eskimiş olur. İkincinin cevabı döner.
-	private ResultActions late(Runnable first, Callable<ResultActions> second) {
-		CompletableFuture<ResultActions> late = new TransactionTemplate(transactionManager).execute(status -> {
-			first.run();
-			portfolioRepository.flush();
-			CompletableFuture<ResultActions> request = CompletableFuture.supplyAsync(() -> {
-				try {
-					return second.call();
-				} catch (Exception e) {
-					throw new IllegalStateException(e);
-				}
-			});
-			await().atMost(Duration.ofSeconds(10)).until(this::someoneWaitsForLock);
-			return request;
-		});
-		return late.orTimeout(20, TimeUnit.SECONDS).join();
-	}
-
-	private boolean someoneWaitsForLock() {
-		return count("pg_stat_activity", "wait_event_type = 'Lock' AND datname = current_database()") > 0;
 	}
 
 	private List<Map<String, Object>> state() {

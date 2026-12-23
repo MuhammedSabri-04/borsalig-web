@@ -1,4 +1,4 @@
-// P-4.3 – Portfolio repository'si, P-7.2 – kullanıcının portföyleri
+// P-4.3 – Portfolio repository'si, P-7.2 – kullanıcının portföyleri, P-8.1 – ligin portföyleri
 package com.muhammedsabri.repository;
 
 import java.util.List;
@@ -21,4 +21,12 @@ public interface PortfolioRepository extends JpaRepository<Portfolio, Long> {
 			where p.user.id = :userId and (:leagueId is null or l.id = :leagueId)
 			order by p.id""")
 	List<Portfolio> findByUser(Long userId, Long leagueId);
+
+	// Portföy nesnesi okunmadan sadece ligi: emir önce ligi kilitler, portföyü ondan sonra okur. Kişisel portföyde boş.
+	@Query("select p.league.id from Portfolio p where p.id = :portfolioId")
+	Optional<Long> findLeagueId(Long portfolioId);
+
+	List<Portfolio> findByLeagueId(Long leagueId);
+
+	Optional<Portfolio> findByUserIdAndLeagueId(Long userId, Long leagueId);
 }

@@ -1,7 +1,10 @@
-// P-7.2 – Portföy servisi sözleşmesi
+// P-7.2 – Portföy servisi sözleşmesi, P-8.1 – toplam değer
 package com.muhammedsabri.service;
 
+import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 import com.muhammedsabri.dto.DtoPage;
 import com.muhammedsabri.dto.DtoPageIU;
@@ -21,4 +24,8 @@ public interface IPortfolioService {
 	DtoPortfolio get(Long userId, Long portfolioId);
 
 	DtoPage<DtoTrade> trades(Long userId, Long portfolioId, DtoPageIU page);
+
+	// Portföy id'si → bloke dahil nakit + pozisyonların güncel değeri. Portföy listesi ve lig sıralaması aynı hesabı
+	// kullanır, bu yüzden iki ekranda aynı sayı görünür (INV-03, INV-05).
+	Map<Long, BigDecimal> totalValues(Collection<Portfolio> portfolios);
 }

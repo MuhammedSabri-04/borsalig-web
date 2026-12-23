@@ -1,4 +1,4 @@
-// P-7.3 – Emir servisi: alım, satım, ret ve blokaj, P-7.4 – liste ve iptal, P-7.5 – bekleyen emir
+// P-7.3 – Emir servisi: alım, satım, ret ve blokaj, P-7.4 – liste ve iptal, P-7.5 – bekleyen emir, P-8.1 – lig kilidi
 package com.muhammedsabri.service.impl;
 
 import java.math.BigDecimal;
@@ -6,7 +6,9 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -36,6 +38,7 @@ import com.muhammedsabri.model.Trade;
 import com.muhammedsabri.repository.HoldingRepository;
 import com.muhammedsabri.repository.InstrumentRepository;
 import com.muhammedsabri.repository.LeagueMemberRepository;
+import com.muhammedsabri.repository.LeagueRepository;
 import com.muhammedsabri.repository.OrderRepository;
 import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.TradeRepository;
@@ -59,6 +62,7 @@ public class OrderServiceImpl implements IOrderService {
 	private final HoldingRepository holdingRepository;
 	private final PortfolioRepository portfolioRepository;
 	private final InstrumentRepository instrumentRepository;
+	private final LeagueRepository leagueRepository;
 	private final LeagueMemberRepository leagueMemberRepository;
 	private final IPortfolioService portfolioService;
 	private final IMarketService marketService;
@@ -69,6 +73,7 @@ public class OrderServiceImpl implements IOrderService {
 	@Override
 	@Transactional(noRollbackFor = OrderRejectedException.class)
 	public DtoOrder createOrder(Long userId, DtoOrderIU request) {
+		lockLeague(portfolioRepository.findLeagueId(request.portfolioId()));
 		Portfolio portfolio = portfolioService.findOwned(request.portfolioId(), userId);
 		Instrument instrument = instrumentRepository.findById(request.instrumentId())
 				.orElseThrow(() -> new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Varlık bulunamadı")));
@@ -102,15 +107,21 @@ public class OrderServiceImpl implements IOrderService {
 	@Override
 	@Transactional
 	public DtoOrder cancel(Long userId, Long orderId) {
+		lockLeague(orderRepository.findLeagueId(orderId));
 		Order order = orderRepository.findById(orderId)
 				.orElseThrow(() -> new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Emir bulunamadı")));
 		portfolioService.findOwned(order.getPortfolio().getId(), userId);
 		if (order.getStatus() != OrderStatus.PENDING) {
 			throw new BaseException(new ErrorMessage(MessageType.BUSINESS_RULE, "Sadece bekleyen emir iptal edilebilir"));
 		}
-		releaseReservation(order, findHolding(order));
-		order.setStatus(OrderStatus.CANCELLED);
+		cancelPending(order);
 		return DtoOrder.from(order, null);
+	}
+
+	@Override
+	@Transactional
+	public void cancelPendingOrders(Collection<Long> portfolioIds) {
+		orderRepository.findByPortfolioIdInAndStatus(portfolioIds, OrderStatus.PENDING).forEach(this::cancelPending);
 	}
 
 	// Emrin verildiği andaki fiyat burada hiç kullanılmaz: açılış fiyatı yükselmiş, düşmüş ya da aynı kalmış olabilir,
@@ -118,10 +129,17 @@ public class OrderServiceImpl implements IOrderService {
 	@Override
 	@Transactional
 	public void processPendingOrder(Long orderId) {
+		lockLeague(orderRepository.findLeagueId(orderId));
 		Order order = orderRepository.findById(orderId).orElse(null);
 		// Kuyruk listeyi okuduktan sonra kullanıcı iptal etmiş ya da piyasa kapanmış olabilir.
 		if (order == null || order.getStatus() != OrderStatus.PENDING
 				|| !marketService.isOpen(order.getInstrument().getMarket())) {
+			return;
+		}
+		// Süresi dolmuş ligin emrini lig bitişi iptal eder. Burada reddedilseydi sonuç, hangi görevin önce çalıştığına
+		// göre REJECTED ya da CANCELLED olurdu (FR-TRD-21, 24).
+		League league = order.getPortfolio().getLeague();
+		if (league != null && league.statusAt(now()) == LeagueStatus.FINISHED) {
 			return;
 		}
 		Holding holding = findHolding(order);
@@ -135,6 +153,17 @@ public class OrderServiceImpl implements IOrderService {
 			return;
 		}
 		fill(order, holding);
+	}
+
+	// Portföy ve emir bundan SONRA okunur: kilidi beklerken lig bitmiş ya da kullanıcı ayrılmış olabilir. Kilit olmasa
+	// lig biterken verilen emir, bitmiş ligde sonsuza kadar PENDING kalabilirdi. Kişisel portföyde kilit yoktur.
+	private void lockLeague(Optional<Long> leagueId) {
+		leagueId.ifPresent(leagueRepository::findByIdForShare);
+	}
+
+	private void cancelPending(Order order) {
+		releaseReservation(order, findHolding(order));
+		order.setStatus(OrderStatus.CANCELLED);
 	}
 
 	private void reject(Order order, String reason) {

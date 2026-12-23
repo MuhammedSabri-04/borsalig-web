@@ -1,5 +1,7 @@
-// P-7.3 – Emir servisi sözleşmesi, P-7.4 – liste ve iptal, P-7.5 – bekleyen emrin işlenmesi
+// P-7.3 – Emir servisi sözleşmesi, P-7.4 – liste ve iptal, P-7.5 – bekleyen emrin işlenmesi, P-8.1 – toplu iptal
 package com.muhammedsabri.service;
+
+import java.util.Collection;
 
 import com.muhammedsabri.dto.DtoOrder;
 import com.muhammedsabri.dto.DtoOrderIU;
@@ -20,4 +22,8 @@ public interface IOrderService {
 
 	// Kuyruk çağırır: bekleyen emri o andaki fiyatla gerçekleştirir, kural tutmuyorsa hata vermeden REJECTED yapar.
 	void processPendingOrder(Long orderId);
+
+	// Lig bitince veya üye ligden ayrılınca: bu portföylerin bekleyen emirleri iptal edilir, blokajları çözülür
+	// (FR-TRD-24, FR-LGE-23). Çağıran lig satırını önceden kilitlemiş olmalıdır.
+	void cancelPendingOrders(Collection<Long> portfolioIds);
 }

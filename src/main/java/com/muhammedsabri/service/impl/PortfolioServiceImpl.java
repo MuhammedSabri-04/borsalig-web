@@ -1,10 +1,11 @@
-// P-7.2 – Portföy listesi, değerleme, sahiplik ve işlem geçmişi
+// P-7.2 – Portföy listesi, değerleme, sahiplik ve işlem geçmişi, P-8.1 – toplam değer
 package com.muhammedsabri.service.impl;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -65,13 +66,11 @@ public class PortfolioServiceImpl implements IPortfolioService {
 	@Override
 	public List<DtoPortfolioSummary> list(Long userId, Long leagueId) {
 		List<Portfolio> portfolios = portfolioRepository.findByUser(userId, leagueId);
-		Map<Long, List<Holding>> holdings = holdingRepository
-				.findByPortfolioIdInOrderByInstrumentSymbol(portfolios.stream().map(Portfolio::getId).toList()).stream()
-				.collect(Collectors.groupingBy(holding -> holding.getPortfolio().getId()));
+		Map<Long, BigDecimal> totalValues = totalValues(portfolios);
 		Map<Long, LeagueMember> memberships = memberships(userId, portfolios);
 		LocalDateTime now = LocalDateTime.now(clock);
 		return portfolios.stream()
-				.map(portfolio -> toSummary(portfolio, holdings.getOrDefault(portfolio.getId(), List.of()), memberships, now))
+				.map(portfolio -> toSummary(portfolio, totalValues.get(portfolio.getId()), memberships, now))
 				.toList();
 	}
 
@@ -94,6 +93,15 @@ public class PortfolioServiceImpl implements IPortfolioService {
 				DtoTrade::from);
 	}
 
+	@Override
+	public Map<Long, BigDecimal> totalValues(Collection<Portfolio> portfolios) {
+		Map<Long, List<Holding>> holdings = holdingRepository
+				.findByPortfolioIdInOrderByInstrumentSymbol(portfolios.stream().map(Portfolio::getId).toList()).stream()
+				.collect(Collectors.groupingBy(holding -> holding.getPortfolio().getId()));
+		return portfolios.stream().collect(Collectors.toMap(Portfolio::getId, portfolio -> portfolio.getCashBalance()
+				.add(holdingsValue(holdings.getOrDefault(portfolio.getId(), List.of())))));
+	}
+
 	private Map<Long, LeagueMember> memberships(Long userId, List<Portfolio> portfolios) {
 		List<Long> leagueIds = portfolios.stream().map(Portfolio::getLeague).filter(Objects::nonNull).map(League::getId)
 				.toList();
@@ -101,9 +109,8 @@ public class PortfolioServiceImpl implements IPortfolioService {
 				.collect(Collectors.toMap(member -> member.getLeague().getId(), Function.identity()));
 	}
 
-	private DtoPortfolioSummary toSummary(Portfolio portfolio, List<Holding> holdings,
+	private DtoPortfolioSummary toSummary(Portfolio portfolio, BigDecimal totalValue,
 			Map<Long, LeagueMember> memberships, LocalDateTime now) {
-		BigDecimal totalValue = portfolio.getCashBalance().add(holdingsValue(holdings));
 		League league = portfolio.getLeague();
 		if (league == null) {
 			return new DtoPortfolioSummary(portfolio.getId(), null, null, null, null, portfolio.getCashBalance(),

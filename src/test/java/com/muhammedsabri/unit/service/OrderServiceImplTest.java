@@ -1,4 +1,4 @@
-// P-7.6 – Emir kuralları: alım, satım, ret, blokaj, liste, iptal ve kuyruk
+// P-7.6 – Emir kuralları: alım, satım, ret, blokaj, liste, iptal ve kuyruk, P-8.6 – lig bitince toplu iptal ve kilit
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,7 +9,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -54,6 +56,7 @@ import com.muhammedsabri.model.User;
 import com.muhammedsabri.repository.HoldingRepository;
 import com.muhammedsabri.repository.InstrumentRepository;
 import com.muhammedsabri.repository.LeagueMemberRepository;
+import com.muhammedsabri.repository.LeagueRepository;
 import com.muhammedsabri.repository.OrderRepository;
 import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.TradeRepository;
@@ -82,6 +85,8 @@ class OrderServiceImplTest {
 	@Mock
 	private InstrumentRepository instrumentRepository;
 	@Mock
+	private LeagueRepository leagueRepository;
+	@Mock
 	private LeagueMemberRepository leagueMemberRepository;
 	@Mock
 	private IPortfolioService portfolioService;
@@ -103,7 +108,7 @@ class OrderServiceImplTest {
 		// Kayıtlar saniyeye yuvarlanır, saat bu yüzden küsuratlı.
 		Clock clock = Clock.fixed(NOW.plusNanos(987_654_321).atZone(istanbul).toInstant(), istanbul);
 		service = new OrderServiceImpl(orderRepository, tradeRepository, holdingRepository, portfolioRepository,
-				instrumentRepository, leagueMemberRepository, portfolioService, marketService, clock);
+				instrumentRepository, leagueRepository, leagueMemberRepository, portfolioService, marketService, clock);
 
 		User user = new User();
 		user.setId(USER);
@@ -623,6 +628,84 @@ class OrderServiceImplTest {
 		assertThat(portfolio.getCashBalance()).isEqualTo("10000.00");
 		assertThat(portfolio.getReservedCash()).isEqualTo("0.00");
 		assertThat(trades).isEmpty();
+	}
+
+	// ---- Lig bitişi ----
+
+	@Test
+	@DisplayName("FR-TRD-21 / FR-TRD-24 kuyruk, süresi dolmuş veya erken bitirilmiş ligin emrine dokunmaz")
+	void bitenLiginBekleyenEmri() {
+		League league = league(NOW.minusHours(1), NOW.plusSeconds(1));
+		marketOpen(false);
+		buy(5);
+		Order order = orders.getFirst();
+
+		league.setEndAt(NOW);
+		open(order);
+		assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+
+		league.setEndAt(NOW.plusHours(1));
+		league.setStatus(LeagueStatus.FINISHED);
+		open(order);
+		assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+		assertThat(portfolio.getReservedCash()).isEqualTo("501.00");
+
+		league.setStatus(LeagueStatus.PENDING);
+		league.setEndAt(NOW.plusSeconds(1));
+		open(order);
+		assertThat(order.getStatus()).isEqualTo(OrderStatus.FILLED);
+	}
+
+	@Test
+	@DisplayName("FR-TRD-24 / FR-TRD-27 toplu iptal alımın nakdini ve satışın adedini çözer, nakit ve adet değişmez")
+	void topluIptal() {
+		holding(15, 0, "100.0000");
+		marketOpen(false);
+		buy(5);
+		sell(6);
+		when(orderRepository.findByPortfolioIdInAndStatus(List.of(PORTFOLIO), OrderStatus.PENDING))
+				.thenReturn(List.copyOf(orders));
+
+		service.cancelPendingOrders(List.of(PORTFOLIO));
+
+		assertThat(orders).extracting(Order::getStatus).containsExactly(OrderStatus.CANCELLED, OrderStatus.CANCELLED);
+		assertThat(portfolio.getReservedCash()).isEqualTo("0.00");
+		assertThat(portfolio.getCashBalance()).isEqualTo("10000.00");
+		assertHolding(15, 0, "100.0000");
+		assertThat(trades).isEmpty();
+	}
+
+	// Sıra ters olsaydı kilit beklerken biten ligin eski hâline göre karar verilirdi.
+	@Test
+	@DisplayName("FR-TRD-24 / INV-06 lig portföyünde önce lig kilitlenir, portföy ve emir ondan sonra okunur")
+	void onceLigKilitlenir() {
+		league(NOW.minusHours(1), NOW.plusHours(1));
+		when(portfolioRepository.findLeagueId(PORTFOLIO)).thenReturn(Optional.of(LEAGUE));
+		when(orderRepository.findLeagueId(1L)).thenReturn(Optional.of(LEAGUE));
+		InOrder order = inOrder(leagueRepository, portfolioService, orderRepository);
+
+		marketOpen(false);
+		buy(5);
+		order.verify(leagueRepository).findByIdForShare(LEAGUE);
+		order.verify(portfolioService).findOwned(PORTFOLIO, USER);
+
+		open(orders.getFirst());
+		order.verify(leagueRepository).findByIdForShare(LEAGUE);
+		order.verify(orderRepository).findById(1L);
+
+		marketOpen(false);
+		buy(5);
+		cancel(orders.getLast());
+		order.verify(leagueRepository, times(2)).findByIdForShare(LEAGUE);
+		order.verify(orderRepository).findById(1L);
+	}
+
+	@Test
+	@DisplayName("FR-TRD-02 kişisel portföyün emri hiçbir ligi kilitlemez")
+	void kisiselPortfoydeKilitYok() {
+		buy(5);
+
+		verifyNoInteractions(leagueRepository);
 	}
 
 	// ---- Liste ----

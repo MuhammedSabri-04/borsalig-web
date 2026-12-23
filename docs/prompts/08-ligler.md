@@ -173,6 +173,7 @@ unit/service/PortfolioServiceImplTest: INV-03 totalValues bloke nakdi içerir, p
 unit/service/OrderServiceImplTest:
 - FR-TRD-24 cancelPendingOrders alımın nakdini ve satışın adedini çözer, sadece PENDING emirler değişir
 - FR-TRD-21 süresi dolmuş ligin bekleyen emrine kuyruk dokunmaz
+- FR-TRD-24 / INV-06 emir, iptal ve kuyrukta önce lig kilitlenir, portföy ve emir ondan sonra okunur; kişisel portföyde kilit yok
 unit/dto/LeagueDtoValidationTest: FR-LGE-02 ad boşluklar atılınca 2 karakterse ret, 3 ve 50 kabul, 51 ret; bakiye 999,99 ret, 1.000 ve 10.000.000 kabul, 10.000.000,01 ve 3 ondalık ret; piyasasız ret · FR-LGE-10 scope boşsa mine, bilinmeyen değer ret.
 ```
 
@@ -202,8 +203,9 @@ integration/service/LeagueFinishTest:
 - FR-LGE-15 / FR-NTF-05 ayrılmamış her üyeye bir bildirim, metinde kazananın adı
 - FR-LGE-19 test adresi süren ligi endAt'ten önce bitirir, başlamamış lig 422, bitmiş lig 200
 - Bir adım hata verince (geçici CHECK kısıtı) hiçbir şey değişmez, sonraki turda lig biter
-integration/service/LeagueConcurrencyTest (OrderConcurrencyTest'teki late kalıbıyla, çakışma kesin kurulur):
-- FR-TRD-24 / INV-06 lig biterken verilen emir bekler ve 422 alır, bitmiş ligde PENDING emir kalmaz
+integration/service/LeagueConcurrencyTest (late kalıbıyla, çakışma kesin kurulur; kalıp OrderConcurrencyTest'ten TradingIntegrationTest'e taşınır. Bitiş P-8.5'e kadar kilit + toplu iptalle taklit edilir):
+- FR-TRD-24 / INV-06 lig biterken verilen emir bekler ve 422 alır, bitmiş ligde PENDING emir kalmaz; aynı anda gelen iptal 422 alır, kuyruk emri gerçekleştirmez
+- FR-TRD-02 aynı ligdeki iki üyenin emirleri birbirini bekletmez
 - FR-LGE-06 aynı kullanıcının aynı anda iki katılması: biri 200, diğeri 409, tek üyelik ve tek portföy
 - FR-LGE-09 kod yenilenirken eski kodla katılma 404
 - FR-LGE-17 aynı anda iki bitirme: üye başına tek bildirim
@@ -265,4 +267,5 @@ integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs bu fazın adresle
 
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
-| 23 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Koddan önce riskli noktalar projenin geçici bir kopyasında, gerçek PostgreSQL 16 ile denendi: lig biterken verilen emir (kilitli ve kilitsiz), kod yenilenirken katılma, ligi silme, saat dilimli ve çok uzak tarih | Dört kural kullanıcının kararı (23 Ara): çıkarılan üyede kodun yenilenmesi, biten ligde portföyün canlı kalması, bekleyen emrin hep `CANCELLED` olması, ayrılan üyenin listede ve sayıda yer almaması. Dosyayı kullanıcı onayladı | |
+| 23 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Koddan önce riskli noktalar projenin geçici bir kopyasında, gerçek PostgreSQL 16 ile denendi: lig biterken verilen emir (kilitli ve kilitsiz), kod yenilenirken katılma, ligi silme, saat dilimli ve çok uzak tarih | Dört kural kullanıcının kararı (23 Ara): çıkarılan üyede kodun yenilenmesi, biten ligde portföyün canlı kalması, bekleyen emrin hep `CANCELLED` olması, ayrılan üyenin listede ve sayıda yer almaması. Dosyayı kullanıcı onayladı | `2ccc286` |
+| 23 Ara | P-8.1 (testleri P-8.6 ve P-8.7'den) | Claude Opus 5.6 (Claude Code, VS Code) | Lig satırı kilidi (`LeagueRepository`), emir, iptal ve kuyrukta "önce kilit, sonra oku", `cancelPendingOrders`, `totalValues`, `INotificationService` + impl. Yeni testler: `LeagueConcurrencyTest` 4, `NotificationServiceImplTest` 1; `OrderServiceImplTest` 42 → 46, `PortfolioServiceImplTest` 8 → 9; `OrderQueueTest`'te biten lig testi yeni kurala göre değişti. Unit 207/207, integration 244/244 yeşil. Geçici kopyalarda 7 bozma denendi, hepsi yakalandı: kilidin kaldırılması (üç yerde), geç alınması, emirleri birbirine bekletmesi, kuyruğun biten ligin emrini reddetmesi, iptalde blokajın kalması | Test listesine kilit sırası, lig biterken gelen iptal ve kuyruk eklendi | |

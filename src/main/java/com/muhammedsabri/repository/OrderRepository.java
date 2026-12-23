@@ -1,8 +1,9 @@
-// P-4.3 – Order repository'si, P-7.4 – portföyün emirleri, P-7.5 – bekleyen emirler
+// P-4.3 – Order repository'si, P-7.4 – portföyün emirleri, P-7.5 – bekleyen emirler, P-8.1 – emrin ligi
 package com.muhammedsabri.repository;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -11,6 +12,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import com.muhammedsabri.model.Order;
+import com.muhammedsabri.model.OrderStatus;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
@@ -23,4 +25,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 			where o.status = PENDING and o.instrument.market.id in :marketIds
 			order by o.createdAt, o.id""")
 	List<Long> findPendingIds(Collection<Long> marketIds);
+
+	// Emir okunmadan önce kilitlenecek lig (P-8.1). Kişisel portföyün emrinde boş.
+	@Query("select o.portfolio.league.id from Order o where o.id = :orderId")
+	Optional<Long> findLeagueId(Long orderId);
+
+	List<Order> findByPortfolioIdInAndStatus(Collection<Long> portfolioIds, OrderStatus status);
 }

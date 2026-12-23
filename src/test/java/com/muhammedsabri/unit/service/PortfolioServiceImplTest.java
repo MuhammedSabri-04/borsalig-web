@@ -1,4 +1,4 @@
-// P-7.6 – Portföy değerleme, sahiplik ve liste
+// P-7.6 – Portföy değerleme, sahiplik ve liste, P-8.6 – toplam değer
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -168,6 +169,21 @@ class PortfolioServiceImplTest {
 		when(portfolioRepository.findByUser(OWNER, 5L)).thenReturn(List.of(leaguePortfolio));
 
 		assertThat(service.list(OWNER, 5L)).singleElement().extracting(DtoPortfolioSummary::leftAt).isNull();
+	}
+
+	@Test
+	@DisplayName("INV-03 / INV-05 toplam değer bloke nakdi içerir, pozisyonu olmayan portföyde nakde eşittir")
+	void toplamDegerler() {
+		Portfolio withHolding = portfolio("50000.00", "39980.00", "501.00");
+		Portfolio cashOnly = portfolio("50000.00", "50000.00", "0.00");
+		cashOnly.setId(11L);
+		Holding holding = holding("THYAO", 100, 0, "100.0000", "101.2000");
+		holding.setPortfolio(withHolding);
+		when(holdingRepository.findByPortfolioIdInOrderByInstrumentSymbol(List.of(PORTFOLIO, 11L)))
+				.thenReturn(List.of(holding));
+
+		assertThat(service.totalValues(List.of(withHolding, cashOnly)))
+				.isEqualTo(Map.of(PORTFOLIO, new BigDecimal("50100.00"), 11L, new BigDecimal("50000.00")));
 	}
 
 	private DtoPortfolio get(Portfolio portfolio, Holding... holdings) {

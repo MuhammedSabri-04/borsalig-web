@@ -1,15 +1,22 @@
-// P-7.7 – Emir ve portföy integration testlerinin ortak hazırlığı
+// P-7.7 – Emir ve portföy integration testlerinin ortak hazırlığı, P-8.7 – çakışma kalıbı ortak
 package com.muhammedsabri.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.jayway.jsonpath.JsonPath;
 import com.muhammedsabri.model.LeagueMemberRole;
@@ -18,13 +25,15 @@ import com.muhammedsabri.model.RoleName;
 import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.UserRepository;
 
-// Lig adresleri Faz 7'de gelir, o zamana kadar lig ve üyelik SQL ile kurulur.
+// Lig ve üyelik burada SQL ile kurulur: testin konusu lig adresleri değil, emirdir.
 public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 
 	@Autowired
 	protected UserRepository userRepository;
 	@Autowired
 	protected PortfolioRepository portfolioRepository;
+	@Autowired
+	protected PlatformTransactionManager transactionManager;
 
 	// portfolioId: kayıtta açılan kişisel portföy.
 	protected record Investor(String token, Long userId, Long portfolioId) {
@@ -158,6 +167,31 @@ public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 					OR coalesce(e.expected_reserved, 0) <> coalesce(h.reserved_quantity, 0)
 					OR h.reserved_quantity > h.quantity""", portfolioId, portfolioId))
 				.as("INV-02: adet = alınan − satılan, bloke adet = bekleyen satışlar").isEmpty();
+	}
+
+	// ---- Çakışma ----
+
+	// İlk işlem yapılır ama commit edilmeden bekletilir. İkincisi eski kayıtları okur ve satır kilidinde bekler.
+	// İlki commit edilince ikincinin okuduğu version eskimiş olur. İkincinin cevabı döner.
+	protected ResultActions late(Runnable first, Callable<ResultActions> second) {
+		CompletableFuture<ResultActions> late = new TransactionTemplate(transactionManager).execute(status -> {
+			first.run();
+			portfolioRepository.flush();
+			CompletableFuture<ResultActions> request = CompletableFuture.supplyAsync(() -> {
+				try {
+					return second.call();
+				} catch (Exception e) {
+					throw new IllegalStateException(e);
+				}
+			});
+			await().atMost(Duration.ofSeconds(10)).until(this::someoneWaitsForLock);
+			return request;
+		});
+		return late.orTimeout(20, TimeUnit.SECONDS).join();
+	}
+
+	private boolean someoneWaitsForLock() {
+		return count("pg_stat_activity", "wait_event_type = 'Lock' AND datname = current_database()") > 0;
 	}
 
 	private void addMember(Long leagueId, Investor investor, LeagueMemberRole role) {

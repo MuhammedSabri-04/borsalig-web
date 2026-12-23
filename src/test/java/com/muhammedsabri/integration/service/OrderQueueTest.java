@@ -214,7 +214,7 @@ class OrderQueueTest extends TradingIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("FR-TRD-13 / FR-TRD-21 / INV-06 lig açılıştan önce biterse bekleyen emir gerçekleşmez, REJECTED olur")
+	@DisplayName("FR-TRD-21 / INV-06 lig açılıştan önce biterse kuyruk emri gerçekleştirmez ve reddetmez, lig bitişine bırakır")
 	void ligAcilistanOnceBiter() throws Exception {
 		Long leagueId = addLeague(investor("100.00"), LOGIN, OPENING);
 		allowMarket(leagueId, marketId);
@@ -223,9 +223,7 @@ class OrderQueueTest extends TradingIntegrationTest {
 
 		open();
 
-		assertStatus(orderId, "REJECTED");
-		assertThat(jdbcTemplate.queryForObject("SELECT reject_reason FROM orders WHERE id = ?", String.class, orderId))
-				.isEqualTo("Lig bitti, emir verilemez");
+		assertStatus(orderId, "PENDING");
 		assertThat(cash(portfolioId)).isEqualTo("50000.00");
 		assertInvariants(portfolioId);
 	}
