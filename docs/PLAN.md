@@ -254,6 +254,9 @@ Prompt: `docs/prompts/07-emir-ve-portfoy.md`. Lig portföyünün emir kuralları
 
 ## Faz 7 – Ligler
 
+Prompt: `docs/prompts/08-ligler.md`.
+
+- [x] Prompt dokümanı (P-8.1 … P-8.7) kullanıcı onayladı ve commit'lendi
 - [ ] Lig oluşturma, davet koduyla katılma, üye çıkarma (OWNER), her üyeye ayrı portföy, izinli piyasalar
 - [ ] Sıralama (eşitlikte önce katılan önde); lig bitişi `@Scheduled` + kazanan + bildirim
 - [ ] Bekleyen emirlerin iptali: lig bitince (FR-TRD-24) ve üye ayrılınca (FR-LGE-23), blokajlarıyla birlikte (Faz 6'dan taşındı)

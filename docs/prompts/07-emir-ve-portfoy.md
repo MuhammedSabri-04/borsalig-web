@@ -140,7 +140,7 @@ IOrderController + impl/OrderControllerImpl (@RequestMapping("/api/v1/orders")):
 ```text
 - OrderRepository: List<Long> findPendingIds(Collection<Long> marketIds): status PENDING, instrument.market.id listede; createdAt sonra id sırasıyla (FR-TRD-20).
 - IOrderService: void processPendingOrder(Long orderId), @Transactional. Bir emri işler:
-  1) Emri ve pozisyonu yeniden oku. Emir yoksa, artık PENDING değilse (kullanıcı iptal etti) ya da piyasa açık değilse hiçbir şey yapmadan dön.
+  1) Emri ve pozisyonu yeniden oku. Emir yoksa, artık PENDING değilse (kullanıcı iptal etti) ya da piyasa açık değilse hiçbir şey yapmadan dön. (Faz 7, P-8.1: portföyün ligi varsa önce lig satırı kilitlenir; ligin süresi dolmuşsa da dönülür, emri lig bitişi iptal eder.)
   2) releaseReservation: önce emrin KENDİ blokajı çözülür. Diğer bekleyen emirlerin blokajı durur, onların parasıyla işlem yapılmaz.
   3) rejectReason güncel fiyatla yeniden sorulur (FR-TRD-21). Emrin verildiği andaki fiyat hiçbir hesapta kullanılmaz: emir piyasa emridir, açılış fiyatı ne ise ondan gerçekleşir. Neden varsa emir REJECTED olur ve neden yazılır; hata FIRLATILMAZ, karşıda istek yapan kimse yoktur. Yoksa P-7.3'teki fill.
 - IOrderQueueService + impl/OrderQueueServiceImpl: void processPending(). @Transactional YOK. Açık piyasaları bulur (aktif piyasalar + isOpen), açık piyasa yoksa döner, findPendingIds'teki her emir için orderService.processPendingOrder çağırır. Bir emirde hata olursa loglanır ve sıradakine geçilir; o emir PENDING kalır, sonraki turda yeniden denenir. Ayrı sınıf olması şart: aynı sınıf içinden çağrılan metotta @Transactional çalışmaz, bütün emirler tek transaction olurdu.
