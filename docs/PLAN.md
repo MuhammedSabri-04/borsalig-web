@@ -8,7 +8,7 @@ tags: [borsalig, ydg, plan]
 > Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
 > Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
 
-**Şu an:** Faz 6: kod ve testler bitti (23 Ara), push ve canlı doğrulama kaldı
+**Şu an:** Faz 7 (Faz 6 bitti 23 Ara)
 
 **İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
 
@@ -246,7 +246,7 @@ Prompt: `docs/prompts/07-emir-ve-portfoy.md`. Lig portföyünün emir kuralları
 - [x] Kapalı piyasa: emir kuyruğu, blokaj, iptal; `OrderQueueJob` ve `POST /api/test/orders/process-pending` (K10, NFR-TST-03)
 - [x] Unit: yetersiz bakiye, fazla satış, komisyon, ortalama maliyet, 0/negatif miktar, kapalı piyasa. Beklenen değerler elle hesaplanır.
 - [x] Integration: ortada hata olursa rollback, aynı anda iki satış, başkasının portföyüne erişim reddi, İzleyici emir veremez (403)
-- [ ] Push, yeşil pipeline ve canlı deneme (AC-7.24); ardından mobil oturuma verilecek prompt
+- [x] Push, yeşil pipeline ve canlı deneme (AC-7.24); ardından mobil oturuma verilecek prompt
 
 **Bitti sayılır:** INV-01, 02, 03, 07, 08 testlerle korunuyor.
 

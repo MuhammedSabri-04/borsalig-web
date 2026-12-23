@@ -381,8 +381,8 @@ Detay: Emri, pozisyonu, alarmı veya izleme kaydı olan varlık için de aynı. 
 
 ## Emir ve portföy (Faz 6)
 
-> [!note] Henüz canlıda değil
-> Kod ve testler 23 Ara'da bitti, push bekliyor. Push'tan ve canlı denemeden sonra bu not güncellenecek.
+> [!note] Canlıda
+> Faz 6 canlıda (commit `48a6593`, 23 Ara'da alım, satış, bekleyen emir ve iptal denendi). Kuyruk sadece uygulama uyanıkken çalışır: uygulama uyuyorsa bekleyen emir, uyandığında ve piyasa o an açıksa gerçekleşir.
 
 ### Alım emri verince sırayla ne oluyor?
 "Önce portföy bu kullanıcının mı diye bakıyoruz. Sonra kuralları denetliyoruz: varlık ve piyasa aktif mi, lig sürüyor mu, para yetiyor mu. Piyasa açıksa emir hemen gerçekleşiyor: nakit düşüyor, pozisyon artıyor, işlem kaydı yazılıyor. Kapalıysa emir bekliyor ve tutarı bloke ediliyor."
@@ -392,7 +392,7 @@ Detay: Örnek: nakit 10.000, 10 adet @100, komisyon binde 2 → 1.002,00 ödenir
 ### Akşam verilen emir sabah farklı fiyattan açılırsa?
 "Emir verildiği fiyattan değil, açılış fiyatından gerçekleşiyor. Akşam 100'den 10 adet alım verildi, 1.002 lira bloke edildi. Sabah 102'den açılırsa 1.022,04, 98'den açılırsa 981,96 ödeniyor. Yeni fiyata para yetmezse emir reddediliyor ve blokaj çözülüyor."
 
-Detay: Kapalı piyasada simülatör durduğu için gece farkını sadece yöneticinin piyasa olayı oluşturuyor. Demoda böyle gösterilebilir: piyasa kapalıyken emir ver, yöneticiyle +%2 olay tetikle, açılışta 102'den gerçekleştiğini göster. `OrderQueueTest` artan, düşen ve aynı kalan fiyatı alım ve satışta deniyor.
+Detay: Kapalı piyasada simülatör durduğu için büyük bir gece farkını sadece yöneticinin piyasa olayı oluşturuyor. Açılışta simülatörün ilk adımı fiyatı biraz oynatabilir: canlıda 250,6959'dan verilen AAPL emri açılışta 250,5456'dan gerçekleşti. Demoda böyle gösterilebilir: piyasa kapalıyken emir ver, yöneticiyle +%2 olay tetikle, açılışta 102'den gerçekleştiğini göster. `OrderQueueTest` artan, düşen ve aynı kalan fiyatı alım ve satışta deniyor.
 
 ### Aynı anda iki satış emri gelirse?
 "Biri geçiyor, diğeri 409 alıyor. İkisi de portföyün aynı sürümünü okuyor, ilk yazan kazanıyor. Geç kalan tekrar denerse adet kalmadığı için 422 alıyor."
