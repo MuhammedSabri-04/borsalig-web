@@ -1,4 +1,4 @@
-// P-8.7 – Lig kurma, listeleme, detay, düzenleme ve silme (API üzerinden, gerçek PostgreSQL ile)
+// P-8.7 – Lig kurma, listeleme, detay, düzenleme, silme, katılma, üye çıkarma ve ayrılma (API üzerinden, gerçek PostgreSQL ile)
 package com.muhammedsabri.integration.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -131,7 +132,7 @@ class LeagueControllerTest extends TradingIntegrationTest {
 		Long first = createLeague(ali, START, END, "BIST");
 		Long second = createLeague(ali, START, END, "BIST");
 		Long notMine = createLeague(veli, START, END, "BIST");
-		joinLeague(second, veli);
+		join(veli, inviteCode(second)).andExpect(status().isOk());
 
 		read(LEAGUES, ali).andExpect(status().isOk())
 				.andExpect(jsonPath("$.data.content[*].id", contains(second.intValue(), first.intValue())))
@@ -158,10 +159,9 @@ class LeagueControllerTest extends TradingIntegrationTest {
 	@Test
 	@DisplayName("FR-LGE-10 / FR-LGE-11 / FR-LGE-23 ayrılan üye sayıda ve üyelerde yer almaz, kendi listesinde leftAt ile kalır")
 	void ayrilanUye() throws Exception {
-		Long leagueId = createLeague(ali, START, END, "BIST");
-		joinLeague(leagueId, veli);
-		jdbcTemplate.update("UPDATE league_members SET left_at = ? WHERE league_id = ? AND user_id = ?", START, leagueId,
-				veli.userId());
+		Long leagueId = leagueWithVeli("BIST");
+		clock.set(START);
+		leave(veli, leagueId).andExpect(status().isOk());
 
 		read(LEAGUES, veli).andExpect(jsonPath("$.data.content[*].id", contains(leagueId.intValue())))
 				.andExpect(jsonPath("$.data.content[0].memberCount").value(1))
@@ -197,7 +197,7 @@ class LeagueControllerTest extends TradingIntegrationTest {
 				.andExpect(jsonPath("$.data.inviteCode").isEmpty())
 				.andExpect(jsonPath("$.data.myRole").isEmpty())
 				.andExpect(jsonPath("$.data.ownerId").value(ali.userId()));
-		joinLeague(leagueId, veli);
+		join(veli, inviteCode(leagueId)).andExpect(status().isOk());
 		detail(leagueId, veli).andExpect(jsonPath("$.data.inviteCode").isNotEmpty())
 				.andExpect(jsonPath("$.data.myRole").value("MEMBER"))
 				.andExpect(jsonPath("$.data.members[*].role", contains("OWNER", "MEMBER")));
@@ -238,8 +238,7 @@ class LeagueControllerTest extends TradingIntegrationTest {
 	@Test
 	@DisplayName("FR-LGE-07 / FR-LGE-08 / INV-04 farklı bakiye 422, OWNER olmayan üye 403, başlamış lig 422 alır; lig değişmez")
 	void duzenlenemez() throws Exception {
-		Long leagueId = createLeague(ali, START, END, "BIST");
-		joinLeague(leagueId, veli);
+		Long leagueId = leagueWithVeli("BIST");
 
 		update(leagueId, ali, "60000").andExpect(status().isUnprocessableContent())
 				.andExpect(jsonPath("$.exception.code").value("1004"));
@@ -277,8 +276,8 @@ class LeagueControllerTest extends TradingIntegrationTest {
 	@DisplayName("FR-LGE-21 OWNER başlamamış ligi siler: üyelikler ve lig portföyleri de gider, kişisel portföyler kalır")
 	void silme() throws Exception {
 		Long marketId = addMarket("00:00", "00:00", true);
-		Long leagueId = createLeague(ali, START, END, marketCode(marketId));
-		Long portfolioId = joinLeague(leagueId, veli);
+		Long leagueId = leagueWithVeli(marketCode(marketId));
+		Long portfolioId = leaguePortfolio(veli, leagueId);
 		order(veli, portfolioId, OrderSide.BUY, addInstrument(marketId, addSector()), 1)
 				.andExpect(status().isUnprocessableContent());
 
@@ -295,8 +294,7 @@ class LeagueControllerTest extends TradingIntegrationTest {
 	@Test
 	@DisplayName("FR-LGE-21 OWNER olmayan 403, başlamış veya bitmiş lig 422 alır; lig silinmez")
 	void silinemez() throws Exception {
-		Long leagueId = createLeague(ali, START, END, "BIST");
-		joinLeague(leagueId, veli);
+		Long leagueId = leagueWithVeli("BIST");
 
 		send(delete(LEAGUES + "/" + leagueId), veli).andExpect(status().isForbidden());
 		for (LocalDateTime now : new LocalDateTime[] { START, END }) {
@@ -306,7 +304,190 @@ class LeagueControllerTest extends TradingIntegrationTest {
 		detail(leagueId, ali).andExpect(status().isOk()).andExpect(jsonPath("$.data.memberCount").value(2));
 	}
 
+	// ---- Katılma ----
+
+	@Test
+	@DisplayName("FR-LGE-03 / INV-04 davet koduyla katılan MEMBER olur, 50.000 nakitli ve pozisyonsuz portföyü açılır")
+	void katilma() throws Exception {
+		Long leagueId = createLeague(ali, START, END, "BIST");
+		clock.set(LOGIN.plusMinutes(5));
+
+		// Mesajdan kopyalanmış gibi: küçük harf, önünde boşluk, sonunda satır sonu.
+		join(veli, " " + inviteCode(leagueId).toLowerCase(Locale.ROOT) + "\\n").andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.id").value(leagueId))
+				.andExpect(jsonPath("$.data.myRole").value("MEMBER"))
+				.andExpect(jsonPath("$.data.inviteCode").value(inviteCode(leagueId)))
+				.andExpect(jsonPath("$.data.memberCount").value(2))
+				.andExpect(jsonPath("$.data.members[*].userId",
+						contains(ali.userId().intValue(), veli.userId().intValue())))
+				.andExpect(jsonPath("$.data.members[1].displayName").value("Ali"))
+				.andExpect(jsonPath("$.data.members[1].joinedAt").value("2026-12-21T10:05:00"));
+
+		read("/api/v1/portfolios?leagueId=" + leagueId, veli).andExpect(jsonPath("$.data", hasSize(1)))
+				.andExpect(jsonPath("$.data[0].cashBalance").value(50000.0))
+				.andExpect(jsonPath("$.data[0].totalValue").value(50000.0));
+		assertThat(count("holdings", "portfolio_id = ?", leaguePortfolio(veli, leagueId))).isZero();
+	}
+
+	@Test
+	@DisplayName("FR-LGE-04 / NFR-API-05 hiçbir lige ait olmayan kod 404, boş kod 400 alır")
+	void gecersizKod() throws Exception {
+		String code = inviteCode(createLeague(ali, START, END, "BIST"));
+
+		for (String unknown : new String[] { code.substring(1), code + "A", "00000000", "%", "şifre", "\\ud800" }) {
+			join(veli, unknown).andExpect(status().isNotFound()).andExpect(jsonPath("$.exception.code").value("1001"));
+		}
+		for (String invalid : new String[] { "", "   ", code + "\\u0000" }) {
+			join(veli, invalid).andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.exception.message[0].field").value("inviteCode"));
+		}
+	}
+
+	@Test
+	@DisplayName("FR-LGE-05 başlamış ve bitmiş lige katılma 422 alır, üye ve portföy oluşmaz")
+	void baslamisLigeKatilma() throws Exception {
+		Long leagueId = createLeague(ali, START, END, "BIST");
+
+		for (LocalDateTime now : new LocalDateTime[] { START, END }) {
+			clock.set(now);
+			join(veli, inviteCode(leagueId)).andExpect(status().isUnprocessableContent())
+					.andExpect(jsonPath("$.exception.code").value("1004"));
+		}
+		assertMembers(leagueId, 1);
+	}
+
+	@Test
+	@DisplayName("FR-LGE-06 zaten üye olan ve OWNER yeniden katılınca 409 alır, tek üyelik ve tek portföy kalır")
+	void ikinciKatilma() throws Exception {
+		Long leagueId = leagueWithVeli("BIST");
+
+		for (Investor member : new Investor[] { ali, veli }) {
+			join(member, inviteCode(leagueId)).andExpect(status().isConflict())
+					.andExpect(jsonPath("$.exception.code").value("1003"))
+					.andExpect(jsonPath("$.exception.message").value("Zaten bu ligin üyesisiniz"));
+		}
+		assertMembers(leagueId, 2);
+	}
+
+	// ---- Üye çıkarma ----
+
+	@Test
+	@DisplayName("FR-LGE-09 çıkarılan üyenin üyeliği ve portföyü silinir, eski kod 404 verir, yeni kodla geri dönebilir")
+	void uyeCikarma() throws Exception {
+		Long marketId = addMarket("00:00", "00:00", true);
+		Long leagueId = leagueWithVeli(marketCode(marketId));
+		String oldCode = inviteCode(leagueId);
+		// Başlamamış ligdeki emir REJECTED olarak saklanır, portföyle birlikte o da silinir.
+		order(veli, leaguePortfolio(veli, leagueId), OrderSide.BUY, addInstrument(marketId, addSector()), 1)
+				.andExpect(status().isUnprocessableContent());
+
+		remove(ali, leagueId, veli.userId()).andExpect(status().isOk()).andExpect(jsonPath("$.result").value(true));
+
+		assertMembers(leagueId, 1);
+		read(LEAGUES, veli).andExpect(jsonPath("$.data.content", hasSize(0)));
+		read("/api/v1/portfolios", veli).andExpect(jsonPath("$.data[*].id", contains(veli.portfolioId().intValue())));
+		join(veli, oldCode).andExpect(status().isNotFound());
+		join(veli, inviteCode(leagueId)).andExpect(status().isOk());
+		assertMembers(leagueId, 2);
+	}
+
+	@Test
+	@DisplayName("FR-LGE-09 OWNER kendini çıkaramaz (422), üye olmayan 404, OWNER olmayan 403, başlamış lig 422; kod değişmez")
+	void uyeCikarilamaz() throws Exception {
+		Long leagueId = leagueWithVeli("BIST");
+		String code = inviteCode(leagueId);
+		Investor other = investor("100.00");
+
+		remove(ali, leagueId, ali.userId()).andExpect(status().isUnprocessableContent());
+		remove(ali, leagueId, other.userId()).andExpect(status().isNotFound());
+		remove(ali, 999_999L, veli.userId()).andExpect(status().isNotFound());
+		remove(veli, leagueId, ali.userId()).andExpect(status().isForbidden());
+		remove(other, leagueId, veli.userId()).andExpect(status().isForbidden());
+		clock.set(START);
+		remove(ali, leagueId, veli.userId()).andExpect(status().isUnprocessableContent());
+
+		assertMembers(leagueId, 2);
+		assertThat(inviteCode(leagueId)).isEqualTo(code);
+	}
+
+	// ---- Ayrılma ----
+
+	@Test
+	@DisplayName("FR-LGE-22 başlamamış ligden ayrılınca üyelik ve portföy silinir, aynı kodla yeniden katılabilir")
+	void baslamamisLigdenAyrilma() throws Exception {
+		Long leagueId = leagueWithVeli("BIST");
+		String code = inviteCode(leagueId);
+
+		leave(veli, leagueId).andExpect(status().isOk()).andExpect(jsonPath("$.result").value(true));
+
+		assertMembers(leagueId, 1);
+		read(LEAGUES, veli).andExpect(jsonPath("$.data.content", hasSize(0)));
+		leave(veli, leagueId).andExpect(status().isNotFound());
+		join(veli, code).andExpect(status().isOk());
+		assertMembers(leagueId, 2);
+	}
+
+	// Alım: 5 adet, fiyat 100 → tutar 500 + komisyon 1,00 = bloke 501,00.
+	@Test
+	@DisplayName("FR-LGE-23 / INV-01 / INV-06 süren ligden ayrılınca bekleyen emir iptal olur, portföy okunur, emir ve katılma 422")
+	void surenLigdenAyrilma() throws Exception {
+		Long marketId = addMarket("13:00", "18:00", true);
+		Long instrumentId = addInstrument(marketId, addSector());
+		Long leagueId = leagueWithVeli(marketCode(marketId));
+		Long portfolioId = leaguePortfolio(veli, leagueId);
+		clock.set(START);
+		Long orderId = orderId(order(veli, portfolioId, OrderSide.BUY, instrumentId, 5).andExpect(status().isOk()));
+		Long aliOrder = orderId(order(ali, leaguePortfolio(ali, leagueId), OrderSide.BUY, instrumentId, 5));
+		assertThat(reservedCash(portfolioId)).isEqualTo("501.00");
+
+		leave(veli, leagueId).andExpect(status().isOk());
+
+		assertThat(count("orders", "id = ? AND status = 'CANCELLED'", orderId)).isEqualTo(1);
+		assertThat(count("orders", "id = ? AND status = 'PENDING'", aliOrder)).isEqualTo(1);
+		assertThat(cash(portfolioId)).isEqualTo("50000.00");
+		assertThat(reservedCash(portfolioId)).isEqualTo("0.00");
+		assertInvariants(portfolioId);
+		read("/api/v1/portfolios?leagueId=" + leagueId, veli)
+				.andExpect(jsonPath("$.data[0].leftAt").value("2026-12-21T11:00:00"))
+				.andExpect(jsonPath("$.data[0].leagueStatus").value("ACTIVE"));
+		read("/api/v1/portfolios/" + portfolioId, veli).andExpect(status().isOk());
+		order(veli, portfolioId, OrderSide.BUY, instrumentId, 1).andExpect(status().isUnprocessableContent());
+		join(veli, inviteCode(leagueId)).andExpect(status().isUnprocessableContent())
+				.andExpect(jsonPath("$.exception.message").value("Lig başladı, artık katılamazsınız"));
+		leave(veli, leagueId).andExpect(status().isNotFound());
+	}
+
+	@Test
+	@DisplayName("FR-LGE-24 OWNER 422, biten ligin üyesi 422, üye olmayan ve olmayan lig 404 alır")
+	void ayrilamaz() throws Exception {
+		Long leagueId = leagueWithVeli("BIST");
+
+		leave(ali, leagueId).andExpect(status().isUnprocessableContent())
+				.andExpect(jsonPath("$.exception.message").value("Ligi kuran ayrılamaz, ligi silebilirsiniz"));
+		leave(investor("100.00"), leagueId).andExpect(status().isNotFound());
+		leave(veli, 999_999L).andExpect(status().isNotFound());
+		clock.set(END);
+		leave(veli, leagueId).andExpect(status().isUnprocessableContent());
+		assertMembers(leagueId, 2);
+	}
+
 	// ---- Yardımcılar ----
+
+	// Ali'nin kurduğu, Veli'nin davet koduyla katıldığı lig.
+	private Long leagueWithVeli(String... marketCodes) throws Exception {
+		Long leagueId = createLeague(ali, START, END, marketCodes);
+		join(veli, inviteCode(leagueId)).andExpect(status().isOk());
+		return leagueId;
+	}
+
+	private ResultActions remove(Investor user, Long leagueId, Long memberUserId) throws Exception {
+		return send(delete(LEAGUES + "/" + leagueId + "/members/" + memberUserId), user);
+	}
+
+	private void assertMembers(Long leagueId, int expected) {
+		assertThat(count("league_members", "league_id = ? AND left_at IS NULL", leagueId)).isEqualTo(expected);
+		assertThat(count("portfolios", "league_id = ?", leagueId)).isEqualTo(expected);
+	}
 
 	private ResultActions send(MockHttpServletRequestBuilder request,
 			Investor user) throws Exception {

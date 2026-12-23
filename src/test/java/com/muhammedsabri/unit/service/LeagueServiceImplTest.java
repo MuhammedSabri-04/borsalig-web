@@ -1,4 +1,4 @@
-// P-8.6 – Lig kuralları: tarih, piyasa, davet kodu, düzenleme ve silme
+// P-8.6 – Lig kuralları: tarih, piyasa, davet kodu, düzenleme, silme, katılma, üye çıkarma ve ayrılma
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,6 +9,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -29,6 +30,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.muhammedsabri.dto.DtoLeagueCreateIU;
+import com.muhammedsabri.dto.DtoLeagueJoinIU;
 import com.muhammedsabri.dto.DtoLeagueUpdateIU;
 import com.muhammedsabri.exception.BaseException;
 import com.muhammedsabri.exception.FieldValidationException;
@@ -44,6 +46,7 @@ import com.muhammedsabri.repository.LeagueRepository;
 import com.muhammedsabri.repository.MarketRepository;
 import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.UserRepository;
+import com.muhammedsabri.service.IOrderService;
 import com.muhammedsabri.service.impl.LeagueServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
@@ -53,6 +56,8 @@ class LeagueServiceImplTest {
 	private static final Long OWNER = 1L;
 	private static final Long OTHER = 2L;
 	private static final Long LEAGUE = 5L;
+	private static final Long PORTFOLIO = 7L;
+	private static final String CODE = "ABCD2345";
 
 	@Mock
 	private LeagueRepository leagueRepository;
@@ -64,6 +69,8 @@ class LeagueServiceImplTest {
 	private MarketRepository marketRepository;
 	@Mock
 	private UserRepository userRepository;
+	@Mock
+	private IOrderService orderService;
 
 	private LeagueServiceImpl service;
 
@@ -76,9 +83,10 @@ class LeagueServiceImplTest {
 		ZoneId istanbul = ZoneId.of("Europe/Istanbul");
 		// Karşılaştırmalar saniye hassasiyetindedir, saat bu yüzden küsuratlı.
 		service = new LeagueServiceImpl(leagueRepository, leagueMemberRepository, portfolioRepository, marketRepository,
-				userRepository, Clock.fixed(NOW.plusNanos(987_654_321).atZone(istanbul).toInstant(), istanbul));
+				userRepository, orderService, Clock.fixed(NOW.plusNanos(987_654_321).atZone(istanbul).toInstant(), istanbul));
 		lenient().when(marketRepository.findAllByOrderById()).thenReturn(List.of(bist, crypto, closed));
 		lenient().when(userRepository.getReferenceById(OWNER)).thenReturn(user(OWNER));
+		lenient().when(userRepository.getReferenceById(OTHER)).thenReturn(user(OTHER));
 	}
 
 	// ---- Kurma ----
@@ -241,7 +249,158 @@ class LeagueServiceImplTest {
 		verify(leagueRepository, never()).delete(any());
 	}
 
+	// ---- Katılma ----
+
+	@Test
+	@DisplayName("FR-LGE-03 / INV-04 küçük harfli kod kabul edilir, MEMBER üyelik ve ligin bakiyesiyle portföy açılır")
+	void katilma() {
+		League league = league(NOW.plusHours(1));
+
+		service.join(OTHER, new DtoLeagueJoinIU(" abcd2345 "));
+
+		ArgumentCaptor<LeagueMember> member = ArgumentCaptor.forClass(LeagueMember.class);
+		verify(leagueMemberRepository).save(member.capture());
+		assertThat(member.getValue().getLeague()).isSameAs(league);
+		assertThat(member.getValue().getUser().getId()).isEqualTo(OTHER);
+		assertThat(member.getValue().getRole()).isEqualTo(LeagueMemberRole.MEMBER);
+		assertThat(member.getValue().getJoinedAt()).isEqualTo(NOW);
+		ArgumentCaptor<Portfolio> portfolio = ArgumentCaptor.forClass(Portfolio.class);
+		verify(portfolioRepository).save(portfolio.capture());
+		assertThat(portfolio.getValue().getUser().getId()).isEqualTo(OTHER);
+		assertThat(portfolio.getValue().getCashBalance()).isEqualTo("50000.00");
+	}
+
+	@Test
+	@DisplayName("FR-LGE-05 / FR-LGE-04 tam başlangıç anında katılma 422, bir saniye önce kabul; olmayan kod 404")
+	void katilmaSiniri() {
+		League league = league(NOW);
+		assertThat(errorOf(this::join)).isEqualTo(MessageType.BUSINESS_RULE);
+		assertThat(errorOf(() -> service.join(OTHER, new DtoLeagueJoinIU("ABCD2346"))))
+				.isEqualTo(MessageType.NO_RECORD_EXIST);
+		verify(leagueMemberRepository, never()).save(any());
+		verify(portfolioRepository, never()).save(any());
+
+		league.setStartAt(NOW.plusSeconds(1));
+		join();
+		verify(leagueMemberRepository).save(any());
+	}
+
+	@Test
+	@DisplayName("FR-LGE-06 / FR-LGE-23 üye ikinci kez katılınca 409 alır; süren ligden ayrılmış kişi üye değildir, 422 alır")
+	void ikinciKatilma() {
+		LeagueMember member = member(league(NOW), OTHER, LeagueMemberRole.MEMBER);
+		assertThat(errorOf(this::join)).isEqualTo(MessageType.CONFLICT);
+
+		member.setLeftAt(NOW);
+		assertThat(errorOf(this::join)).isEqualTo(MessageType.BUSINESS_RULE);
+		verify(leagueMemberRepository, never()).save(any());
+	}
+
+	// ---- Üye çıkarma ----
+
+	@Test
+	@DisplayName("FR-LGE-09 OWNER üyeyi çıkarınca üyelik ve lig portföyü silinir, davet kodu yenilenir")
+	void uyeCikarma() {
+		League league = league(NOW.plusSeconds(1));
+		LeagueMember member = member(league, OTHER, LeagueMemberRole.MEMBER);
+		Portfolio portfolio = portfolio(OTHER);
+
+		service.removeMember(OWNER, LEAGUE, OTHER);
+
+		verify(leagueMemberRepository).delete(member);
+		verify(portfolioRepository).delete(portfolio);
+		assertThat(league.getInviteCode()).isNotEqualTo(CODE).matches("[A-HJKMNP-Z2-9]{8}");
+	}
+
+	@Test
+	@DisplayName("FR-LGE-09 kendini çıkarma 422, üye olmayan 404, OWNER olmayan 403, tam başlangıç anında 422; kod aynı kalır")
+	void uyeCikarilamaz() {
+		League league = league(NOW.plusSeconds(1));
+		assertThat(errorOf(() -> service.removeMember(OWNER, LEAGUE, OWNER))).isEqualTo(MessageType.BUSINESS_RULE);
+		assertThat(errorOf(() -> service.removeMember(OWNER, LEAGUE, OTHER))).isEqualTo(MessageType.NO_RECORD_EXIST);
+		assertThat(errorOf(() -> service.removeMember(OTHER, LEAGUE, 3L))).isEqualTo(MessageType.FORBIDDEN);
+		league.setStartAt(NOW);
+		assertThat(errorOf(() -> service.removeMember(OWNER, LEAGUE, OTHER))).isEqualTo(MessageType.BUSINESS_RULE);
+
+		verify(leagueMemberRepository, never()).delete(any());
+		assertThat(league.getInviteCode()).isEqualTo(CODE);
+	}
+
+	// ---- Ayrılma ----
+
+	@Test
+	@DisplayName("FR-LGE-22 başlamamış ligden ayrılınca üyelik ve portföy silinir, davet kodu aynı kalır")
+	void baslamamisLigdenAyrilma() {
+		League league = league(NOW.plusSeconds(1));
+		LeagueMember member = member(league, OTHER, LeagueMemberRole.MEMBER);
+		Portfolio portfolio = portfolio(OTHER);
+
+		service.leave(OTHER, LEAGUE);
+
+		verify(leagueMemberRepository).delete(member);
+		verify(portfolioRepository).delete(portfolio);
+		verifyNoInteractions(orderService);
+		assertThat(league.getInviteCode()).isEqualTo(CODE);
+	}
+
+	@Test
+	@DisplayName("FR-LGE-23 süren ligden ayrılınca leftAt dolar, bekleyen emirler iptal edilir, üyelik ve portföy silinmez")
+	void surenLigdenAyrilma() {
+		LeagueMember member = member(league(NOW), OTHER, LeagueMemberRole.MEMBER);
+		portfolio(OTHER);
+
+		service.leave(OTHER, LEAGUE);
+
+		assertThat(member.getLeftAt()).isEqualTo(NOW);
+		verify(orderService).cancelPendingOrders(List.of(PORTFOLIO));
+		verify(leagueMemberRepository, never()).delete(any());
+		verify(portfolioRepository, never()).delete(any());
+	}
+
+	@Test
+	@DisplayName("FR-LGE-24 OWNER ve tam bitiş anında üye 422; üye olmayan, zaten ayrılmış ve olmayan lig 404 alır")
+	void ayrilamaz() {
+		League league = league(NOW.minusDays(1));
+		member(league, OWNER, LeagueMemberRole.OWNER);
+		LeagueMember member = member(league, OTHER, LeagueMemberRole.MEMBER);
+		when(leagueRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
+
+		assertThat(errorOf(() -> service.leave(OWNER, LEAGUE))).isEqualTo(MessageType.BUSINESS_RULE);
+		assertThat(errorOf(() -> service.leave(3L, LEAGUE))).isEqualTo(MessageType.NO_RECORD_EXIST);
+		assertThat(errorOf(() -> service.leave(OTHER, 99L))).isEqualTo(MessageType.NO_RECORD_EXIST);
+		league.setEndAt(NOW);
+		assertThat(errorOf(() -> service.leave(OTHER, LEAGUE))).isEqualTo(MessageType.BUSINESS_RULE);
+		assertThat(member.getLeftAt()).isNull();
+
+		league.setEndAt(NOW.plusSeconds(1));
+		member.setLeftAt(NOW.minusHours(1));
+		assertThat(errorOf(() -> service.leave(OTHER, LEAGUE))).isEqualTo(MessageType.NO_RECORD_EXIST);
+		assertThat(member.getLeftAt()).isEqualTo(NOW.minusHours(1));
+		verifyNoInteractions(orderService);
+	}
+
 	// ---- Yardımcılar ----
+
+	private void join() {
+		service.join(OTHER, new DtoLeagueJoinIU(CODE));
+	}
+
+	private LeagueMember member(League league, Long userId, LeagueMemberRole role) {
+		LeagueMember member = new LeagueMember();
+		member.setLeague(league);
+		member.setUser(user(userId));
+		member.setRole(role);
+		// lenient: aynı testte üye olmayan bir kullanıcıyla da çağrılabilir.
+		lenient().when(leagueMemberRepository.findByLeagueIdAndUserId(LEAGUE, userId)).thenReturn(Optional.of(member));
+		return member;
+	}
+
+	private Portfolio portfolio(Long userId) {
+		Portfolio portfolio = new Portfolio();
+		portfolio.setId(PORTFOLIO);
+		when(portfolioRepository.findByUserIdAndLeagueId(userId, LEAGUE)).thenReturn(Optional.of(portfolio));
+		return portfolio;
+	}
 
 	private void create(LocalDateTime startAt, LocalDateTime endAt, String... marketCodes) {
 		// Arrays.asList: List.of null kabul etmez, istekte ise [null] gelebilir.
@@ -281,10 +440,12 @@ class LeagueServiceImplTest {
 		league.setName("Deneme Ligi");
 		league.setOwner(user(OWNER));
 		league.setStartingBalance(new BigDecimal("50000.00"));
+		league.setInviteCode(CODE);
 		league.setStartAt(startAt);
 		league.setEndAt(NOW.plusDays(1));
 		league.getMarkets().add(bist);
-		when(leagueRepository.findByIdForUpdate(LEAGUE)).thenReturn(Optional.of(league));
+		lenient().when(leagueRepository.findByIdForUpdate(LEAGUE)).thenReturn(Optional.of(league));
+		lenient().when(leagueRepository.findByInviteCodeForUpdate(CODE)).thenReturn(Optional.of(league));
 		return league;
 	}
 

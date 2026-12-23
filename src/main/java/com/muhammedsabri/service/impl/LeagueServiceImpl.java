@@ -1,4 +1,4 @@
-// P-8.2 – Lig kurma, listeleme, detay, düzenleme ve silme
+// P-8.2 – Lig kurma, listeleme, detay, düzenleme ve silme, P-8.3 – katılma, üye çıkarma, ayrılma
 package com.muhammedsabri.service.impl;
 
 import java.security.SecureRandom;
@@ -8,7 +8,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -21,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.muhammedsabri.dto.DtoLeague;
 import com.muhammedsabri.dto.DtoLeagueCreateIU;
+import com.muhammedsabri.dto.DtoLeagueJoinIU;
 import com.muhammedsabri.dto.DtoLeagueMarket;
 import com.muhammedsabri.dto.DtoLeagueMember;
 import com.muhammedsabri.dto.DtoLeagueQueryIU;
@@ -46,6 +49,7 @@ import com.muhammedsabri.repository.MarketRepository;
 import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.UserRepository;
 import com.muhammedsabri.service.ILeagueService;
+import com.muhammedsabri.service.IOrderService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -67,6 +71,7 @@ public class LeagueServiceImpl implements ILeagueService {
 	private final PortfolioRepository portfolioRepository;
 	private final MarketRepository marketRepository;
 	private final UserRepository userRepository;
+	private final IOrderService orderService;
 	private final Clock clock;
 
 	@Override
@@ -133,7 +138,56 @@ public class LeagueServiceImpl implements ILeagueService {
 		leagueRepository.delete(lockOwnPendingLeague(userId, leagueId, "Lig başladı, silinemez"));
 	}
 
-	// OWNER'ın yönetim işlemlerinin ortak denetimi: lig yok 404, OWNER değil 403, lig başlamış 422 (FR-LGE-08, 21).
+	// Aynı anda iki kez katılma ayrıca denetlenmez: ikinci istek lig kilidini bekler, sonra üyeliği görüp 409 alır.
+	@Override
+	@Transactional
+	public DtoLeague join(Long userId, DtoLeagueJoinIU request) {
+		// Locale.ROOT: sunucunun dili Türkçe olsa "i" harfi "İ" olurdu.
+		League league = leagueRepository.findByInviteCodeForUpdate(request.inviteCode().toUpperCase(Locale.ROOT))
+				.orElseThrow(() -> notFound("Bu davet koduyla bir lig bulunamadı"));
+		if (findCurrentMember(league.getId(), userId).isPresent()) {
+			throw new BaseException(new ErrorMessage(MessageType.CONFLICT, "Zaten bu ligin üyesisiniz"));
+		}
+		// Süren ligden ayrılmış kişi de buraya düşer: üyelik kaydı durur ama lig başlamıştır (FR-LGE-23).
+		if (league.statusAt(now()) != LeagueStatus.PENDING) {
+			throw businessRule("Lig başladı, artık katılamazsınız");
+		}
+		addMember(league, userRepository.getReferenceById(userId), LeagueMemberRole.MEMBER);
+		return toDto(league, userId);
+	}
+
+	@Override
+	@Transactional
+	public void removeMember(Long userId, Long leagueId, Long memberUserId) {
+		League league = lockOwnPendingLeague(userId, leagueId, "Lig başladı, üye çıkarılamaz");
+		if (memberUserId.equals(userId)) {
+			throw businessRule("Ligi kuran çıkarılamaz, ligi silebilirsiniz");
+		}
+		deleteMember(findCurrentMember(leagueId, memberUserId).orElseThrow(() -> notFound("Üye bulunamadı")));
+		// Çıkarılan üye eski kodla hemen geri girebilirdi (FR-LGE-09).
+		league.setInviteCode(newInviteCode());
+	}
+
+	@Override
+	@Transactional
+	public void leave(Long userId, Long leagueId) {
+		League league = leagueRepository.findByIdForUpdate(leagueId).orElseThrow(this::leagueNotFound);
+		LeagueMember member = findCurrentMember(leagueId, userId)
+				.orElseThrow(() -> notFound("Bu ligin üyesi değilsiniz"));
+		if (member.getRole() == LeagueMemberRole.OWNER) {
+			throw businessRule("Ligi kuran ayrılamaz, ligi silebilirsiniz");
+		}
+		switch (league.statusAt(now())) {
+			case PENDING -> deleteMember(member);
+			case ACTIVE -> {
+				member.setLeftAt(now());
+				orderService.cancelPendingOrders(List.of(leaguePortfolio(member).getId()));
+			}
+			case FINISHED -> throw businessRule("Biten ligden ayrılamazsınız");
+		}
+	}
+
+	// OWNER'ın yönetim işlemlerinin ortak denetimi: lig yok 404, OWNER değil 403, lig başlamış 422 (FR-LGE-08, 09, 21).
 	private League lockOwnPendingLeague(Long userId, Long leagueId, String startedMessage) {
 		League league = leagueRepository.findByIdForUpdate(leagueId).orElseThrow(this::leagueNotFound);
 		if (!league.getOwner().getId().equals(userId)) {
@@ -145,7 +199,7 @@ public class LeagueServiceImpl implements ILeagueService {
 		return league;
 	}
 
-	// Lig portföyü sadece burada açılır: nakit her zaman ligin başlangıç bakiyesidir (INV-04).
+	// Lig portföyü sadece burada, kurarken ve katılırken açılır: nakit her zaman ligin başlangıç bakiyesidir (INV-04).
 	private void addMember(League league, User user, LeagueMemberRole role) {
 		LeagueMember member = new LeagueMember();
 		member.setLeague(league);
@@ -160,6 +214,23 @@ public class LeagueServiceImpl implements ILeagueService {
 		portfolio.setCashBalance(league.getStartingBalance());
 		portfolio.setStartingBalance(league.getStartingBalance());
 		portfolioRepository.save(portfolio);
+	}
+
+	// Sadece başlamamış ligde: portföyde gerçekleşmiş işlem yoktur, reddedilen emirleri veritabanı siler.
+	private void deleteMember(LeagueMember member) {
+		portfolioRepository.delete(leaguePortfolio(member));
+		leagueMemberRepository.delete(member);
+	}
+
+	private Portfolio leaguePortfolio(LeagueMember member) {
+		return portfolioRepository.findByUserIdAndLeagueId(member.getUser().getId(), member.getLeague().getId())
+				.orElseThrow();
+	}
+
+	// Süren ligden ayrılanın kaydı durur ama artık üye sayılmaz.
+	private Optional<LeagueMember> findCurrentMember(Long leagueId, Long userId) {
+		return leagueMemberRepository.findByLeagueIdAndUserId(leagueId, userId)
+				.filter(member -> member.getLeftAt() == null);
 	}
 
 	// Üst sınır olmasa çok uzak bir tarih veritabanına sığmaz ve istek 500 dönerdi (FR-LGE-02).

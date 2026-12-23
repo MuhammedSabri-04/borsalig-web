@@ -95,6 +95,27 @@ public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 				.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.data.id").longValue();
 	}
 
+	protected String inviteCode(Long leagueId) {
+		return jdbcTemplate.queryForObject("SELECT invite_code FROM leagues WHERE id = ?", String.class, leagueId);
+	}
+
+	// Davet koduyla, gerçek adresten katılma.
+	protected ResultActions join(Investor user, String inviteCode) throws Exception {
+		return mockMvc.perform(withToken(withBody(post("/api/v1/leagues/join"), joinJson(inviteCode)), user.token()));
+	}
+
+	protected static String joinJson(String inviteCode) {
+		return "{\"inviteCode\": \"%s\"}".formatted(inviteCode);
+	}
+
+	protected ResultActions leave(Investor user, Long leagueId) throws Exception {
+		return mockMvc.perform(withToken(post("/api/v1/leagues/" + leagueId + "/leave"), user.token()));
+	}
+
+	protected Long leaguePortfolio(Investor user, Long leagueId) {
+		return portfolioRepository.findByUserIdAndLeagueId(user.userId(), leagueId).orElseThrow().getId();
+	}
+
 	// startingBalance JSON'a olduğu gibi yazılır ("null" da olabilir).
 	protected static String leagueJson(String name, String startingBalance, String startAt, String endAt,
 			String... marketCodes) {

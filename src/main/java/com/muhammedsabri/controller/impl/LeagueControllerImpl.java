@@ -1,4 +1,4 @@
-// P-8.2 – Lig listesi, detayı ve yönetimi
+// P-8.2 – Lig listesi, detayı ve yönetimi, P-8.3 – katılma, üye çıkarma, ayrılma
 package com.muhammedsabri.controller.impl;
 
 import org.springdoc.core.annotations.ParameterObject;
@@ -18,6 +18,7 @@ import com.muhammedsabri.controller.RestBaseController;
 import com.muhammedsabri.controller.RootEntity;
 import com.muhammedsabri.dto.DtoLeague;
 import com.muhammedsabri.dto.DtoLeagueCreateIU;
+import com.muhammedsabri.dto.DtoLeagueJoinIU;
 import com.muhammedsabri.dto.DtoLeagueQueryIU;
 import com.muhammedsabri.dto.DtoLeagueSummary;
 import com.muhammedsabri.dto.DtoLeagueUpdateIU;
@@ -73,6 +74,31 @@ public class LeagueControllerImpl extends RestBaseController implements ILeagueC
 	@PreAuthorize("hasAuthority('LEAGUE_CREATE')")
 	public RootEntity<Void> delete(@PathVariable Long id, @AuthenticationPrincipal User currentUser) {
 		leagueService.delete(currentUser.getId(), id);
+		return ok(null);
+	}
+
+	@Override
+	@PostMapping("/join")
+	@PreAuthorize("hasAuthority('LEAGUE_JOIN')")
+	public RootEntity<DtoLeague> join(@Valid @RequestBody DtoLeagueJoinIU request,
+			@AuthenticationPrincipal User currentUser) {
+		return ok(leagueService.join(currentUser.getId(), request));
+	}
+
+	@Override
+	@DeleteMapping("/{id}/members/{userId}")
+	@PreAuthorize("hasAuthority('LEAGUE_CREATE')")
+	public RootEntity<Void> removeMember(@PathVariable Long id, @PathVariable Long userId,
+			@AuthenticationPrincipal User currentUser) {
+		leagueService.removeMember(currentUser.getId(), id, userId);
+		return ok(null);
+	}
+
+	@Override
+	@PostMapping("/{id}/leave")
+	@PreAuthorize("hasAuthority('LEAGUE_JOIN')")
+	public RootEntity<Void> leave(@PathVariable Long id, @AuthenticationPrincipal User currentUser) {
+		leagueService.leave(currentUser.getId(), id);
 		return ok(null);
 	}
 }

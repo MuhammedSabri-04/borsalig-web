@@ -213,6 +213,9 @@ class SecurityConfigTest {
 				.andExpect(jsonPath("$.paths['/api/v1/leagues/{id}']", hasKey("get")))
 				.andExpect(jsonPath("$.paths['/api/v1/leagues/{id}']", hasKey("put")))
 				.andExpect(jsonPath("$.paths['/api/v1/leagues/{id}']", hasKey("delete")))
+				.andExpect(jsonPath("$.paths['/api/v1/leagues/join']", hasKey("post")))
+				.andExpect(jsonPath("$.paths['/api/v1/leagues/{id}/leave']", hasKey("post")))
+				.andExpect(jsonPath("$.paths['/api/v1/leagues/{id}/members/{userId}']", hasKey("delete")))
 				.andExpect(jsonPath("$.paths['/api/v1/leagues'].get.parameters[*].name",
 						containsInAnyOrder("scope", "page", "size")));
 	}

@@ -1,8 +1,9 @@
-// P-8.2 – Lig servisi sözleşmesi
+// P-8.2 – Lig servisi sözleşmesi, P-8.3 – katılma, üye çıkarma, ayrılma
 package com.muhammedsabri.service;
 
 import com.muhammedsabri.dto.DtoLeague;
 import com.muhammedsabri.dto.DtoLeagueCreateIU;
+import com.muhammedsabri.dto.DtoLeagueJoinIU;
 import com.muhammedsabri.dto.DtoLeagueQueryIU;
 import com.muhammedsabri.dto.DtoLeagueSummary;
 import com.muhammedsabri.dto.DtoLeagueUpdateIU;
@@ -23,4 +24,13 @@ public interface ILeagueService {
 	DtoLeague update(Long userId, Long leagueId, DtoLeagueUpdateIU request);
 
 	void delete(Long userId, Long leagueId);
+
+	// Davet koduyla, sadece başlamamış lige. Lig portföyü ligin başlangıç bakiyesiyle açılır.
+	DtoLeague join(Long userId, DtoLeagueJoinIU request);
+
+	// Sadece OWNER, sadece başlamamış ligde. Üyelik ve lig portföyü silinir, davet kodu yenilenir.
+	void removeMember(Long userId, Long leagueId, Long memberUserId);
+
+	// Başlamamış ligde üyelik ve portföy silinir. Süren ligde ikisi de kalır, bekleyen emirler iptal edilir.
+	void leave(Long userId, Long leagueId);
 }

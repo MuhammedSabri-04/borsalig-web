@@ -15,6 +15,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import com.muhammedsabri.dto.DtoLeagueCreateIU;
+import com.muhammedsabri.dto.DtoLeagueJoinIU;
 import com.muhammedsabri.dto.DtoLeagueQueryIU;
 import com.muhammedsabri.dto.DtoLeagueUpdateIU;
 
@@ -96,6 +97,16 @@ class LeagueDtoValidationTest {
 		assertThat(validator.validate(new DtoLeagueQueryIU("mine"))).isEmpty();
 		assertThat(validator.validate(new DtoLeagueQueryIU("all"))).isEmpty();
 		assertThat(messages(new DtoLeagueQueryIU("ALL"))).containsExactly("Kapsam mine veya all olmalı");
+	}
+
+	@Test
+	@DisplayName("FR-LGE-03 davet kodunun başındaki ve sonundaki boşluklar atılır, boş kod geçersizdir")
+	void davetKodu() {
+		assertThat(new DtoLeagueJoinIU(" abcd2345\n").inviteCode()).isEqualTo("abcd2345");
+		assertThat(messages(new DtoLeagueJoinIU(" abcd2345\n"))).isEmpty();
+		assertThat(messages(new DtoLeagueJoinIU("  "))).containsExactly("Davet kodu boş olamaz");
+		assertThat(messages(new DtoLeagueJoinIU(null))).containsExactly("Davet kodu boş olamaz");
+		assertThat(messages(new DtoLeagueJoinIU("ABCD\u00002345"))).containsExactly("Davet kodu geçersiz karakter içeriyor");
 	}
 
 	private static List<String> nameErrors(String name) {

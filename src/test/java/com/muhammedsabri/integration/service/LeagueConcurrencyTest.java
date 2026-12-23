@@ -1,4 +1,4 @@
-// P-8.7 – Lig biterken gelen emir, iptal ve kuyruk (gerçek PostgreSQL kilitleriyle)
+// P-8.7 – Aynı anda gelen lig, üyelik ve emir işlemleri (gerçek PostgreSQL kilitleriyle)
 package com.muhammedsabri.integration.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -16,11 +16,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import com.muhammedsabri.dto.DtoLeagueJoinIU;
 import com.muhammedsabri.dto.DtoOrderIU;
 import com.muhammedsabri.model.LeagueStatus;
 import com.muhammedsabri.model.OrderSide;
 import com.muhammedsabri.model.OrderType;
 import com.muhammedsabri.repository.LeagueRepository;
+import com.muhammedsabri.service.ILeagueService;
 import com.muhammedsabri.service.IOrderService;
 import com.muhammedsabri.support.TradingIntegrationTest;
 
@@ -31,6 +33,8 @@ class LeagueConcurrencyTest extends TradingIntegrationTest {
 	private LeagueRepository leagueRepository;
 	@Autowired
 	private IOrderService orderService;
+	@Autowired
+	private ILeagueService leagueService;
 
 	private Investor ali;
 	private Investor veli;
@@ -100,6 +104,64 @@ class LeagueConcurrencyTest extends TradingIntegrationTest {
 				}
 			}).orTimeout(10, TimeUnit.SECONDS).join()).isEqualTo(200);
 		});
+	}
+
+	// ---- Üyelik ----
+
+	// Telefonda "Katıl" düğmesine iki kez basmak.
+	@Test
+	@DisplayName("FR-LGE-06 aynı kişinin aynı anda iki katılma isteğinden biri 409 alır, tek üyelik ve tek portföy oluşur")
+	void ayniAndaIkiKatilma() throws Exception {
+		Long pending = createLeague(veli, LOGIN.plusHours(1), LOGIN.plusHours(2), "BIST");
+		String code = inviteCode(pending);
+
+		late(() -> leagueService.join(ali.userId(), new DtoLeagueJoinIU(code)), () -> join(ali, code))
+				.andExpect(status().isConflict());
+
+		assertThat(count("league_members", "league_id = ? AND user_id = ?", pending, ali.userId())).isEqualTo(1);
+		assertThat(count("portfolios", "league_id = ? AND user_id = ?", pending, ali.userId())).isEqualTo(1);
+	}
+
+	@Test
+	@DisplayName("FR-LGE-09 üye çıkarılıp kod yenilenirken eski kodla gelen katılma 404 alır")
+	void kodYenilenirkenKatilma() throws Exception {
+		Long pending = createLeague(veli, LOGIN.plusHours(1), LOGIN.plusHours(2), "BIST");
+		String oldCode = inviteCode(pending);
+		join(ali, oldCode).andExpect(status().isOk());
+
+		late(() -> leagueService.removeMember(veli.userId(), pending, ali.userId()), () -> join(ali, oldCode))
+				.andExpect(status().isNotFound());
+
+		assertThat(count("league_members", "league_id = ?", pending)).isEqualTo(1);
+	}
+
+	@Test
+	@DisplayName("FR-LGE-21 / FR-LGE-04 lig silinirken gelen katılma 404 alır, 500 değil")
+	void silinirkenKatilma() throws Exception {
+		Long pending = createLeague(veli, LOGIN.plusHours(1), LOGIN.plusHours(2), "BIST");
+		String code = inviteCode(pending);
+
+		late(() -> leagueService.delete(veli.userId(), pending), () -> join(ali, code)).andExpect(status().isNotFound());
+	}
+
+	@Test
+	@DisplayName("FR-LGE-23 / INV-06 üye ayrılırken verdiği emir 422 alır, bekleyen emir kalmaz")
+	void ayrilirkenEmir() throws Exception {
+		late(() -> leagueService.leave(ali.userId(), leagueId),
+				() -> order(ali, aliPortfolio, OrderSide.BUY, instrumentId, 5)).andExpect(status().isUnprocessableContent())
+				.andExpect(jsonPath("$.exception.message").value("Bu ligden ayrıldınız, emir verilemez"));
+
+		assertNothingPending();
+	}
+
+	@Test
+	@DisplayName("FR-LGE-23 / INV-06 emir verilirken gelen ayrılma emri bekler ve onu da iptal eder")
+	void emirVerilirkenAyrilma() throws Exception {
+		late(() -> orderService.createOrder(ali.userId(), new DtoOrderIU(aliPortfolio, instrumentId, OrderSide.BUY,
+				OrderType.MARKET, BigDecimal.valueOf(5))), () -> leave(ali, leagueId)).andExpect(status().isOk());
+
+		assertThat(count("orders", "portfolio_id = ? AND status = 'CANCELLED'", aliPortfolio)).isEqualTo(1);
+		assertNothingPending();
 	}
 
 	// Lig bitişinin emirleri ilgilendiren kısmı.
