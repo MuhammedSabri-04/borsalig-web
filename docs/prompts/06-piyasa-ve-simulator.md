@@ -298,7 +298,7 @@ Her yeni test sınıfının ilk satırı: // P-6.7 veya P-6.8 – <kısa açıkl
 | `./mvnw test "-Dgroups=integration"` | ✅ 22 Ara: 159 test, 0 hata. MarketControllerTest 14, InstrumentControllerTest 26, SimulatorControllerTest 8, TestSupportControllerTest 7, MarketAuthorizationTest 18, PriceServiceTest 4, LiveProfileTest 3, SecurityConfigTest 17, önceki fazlardan 62 |
 | `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"`, Swagger'da fiyatın değiştiğini izle, piyasa olayı tetikle, simülatörü durdur | ✅ 22 Ara: aynı adımlar Swagger yerine HTTP istekleriyle, yerel veritabanıyla denendi. BTC 12 saniyede 94.837,1086 → 95.013,3079; simülatör durdurulunca 12 saniye aynı kaldı; Bankacılık'a −%5 → 2 varlık, GARAN 130,0000 → 123,5000; yüzde 0 → 400; her dakikanın başında 14 kayıt; Yatırımcı token'ıyla `/admin/simulator` 403; `/api/test/**` 404 |
 | AC-6.1…6.24 | ✅ 22 Ara: yukarıdaki testlerle karşılandı. Geçici bir kopyada kilit, `@DynamicUpdate`, sıfıra doğru yuvarlama ve `@EnableScheduling` kaldırılınca ilgili testler kırıldı, yani testler bu kuralları gerçekten koruyor |
-| Pipeline ve canlı (AC-6.25, push sonrası) | |
+| Pipeline ve canlı (AC-6.25, push sonrası) | ✅ 22 Ara: [pipeline](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/51142145598) baştan sona yeşil, canlıdaki commit `0052d01`. Canlıda piyasalar ve 14 varlık listelendi, BTC 10 saniyede 94.263,8329 → 93.945,4120, geçmişe dakikada bir kayıt yazıldı, `q=TÜRK` ve `q=yollari` THYAO'yu buldu, `/api/test/clock` ve `/api/test/prices/THYAO` geçerli token'la 404, Yatırımcı token'ıyla `/admin/simulator` 403 |
 
 ## Kullanım kaydı
 

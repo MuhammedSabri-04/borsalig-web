@@ -330,8 +330,8 @@ Detay: Tarayıcı `Accept: text/html` gönderiyor, Spring de JSON hata cevabın�
 
 ## Piyasalar ve fiyat simülatörü (Faz 5)
 
-> [!note] Henüz canlıda değil
-> Faz 5 yerelde çalışıyor ve testleri yeşil (22 Ara), ama push edilmedi. Push'tan sonra bu not güncellenmeli.
+> [!note] Canlıda
+> Faz 5 canlıda (commit `0052d01`, 22 Ara'da piyasa listesi, arama ve kendiliğinden değişen fiyat denendi). Simülatör sadece uygulama uyanıkken çalışır: demodan önce uygulama uyandırılınca fiyatlar kaldığı yerden devam eder.
 
 ### Fiyatlar nereden geliyor?
 "Gerçek borsa verisi değil, uygulamanın kendi simülatörü. Açık piyasalardaki varlıkların fiyatı 5 saniyede bir küçük bir oranda rastgele değişiyor."
