@@ -1,0 +1,237 @@
+// P-7.3 – Emir servisi: alım, satım, ret ve blokaj
+package com.muhammedsabri.service.impl;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.muhammedsabri.dto.DtoOrder;
+import com.muhammedsabri.dto.DtoOrderIU;
+import com.muhammedsabri.exception.BaseException;
+import com.muhammedsabri.exception.ErrorMessage;
+import com.muhammedsabri.exception.MessageType;
+import com.muhammedsabri.exception.OrderRejectedException;
+import com.muhammedsabri.model.Holding;
+import com.muhammedsabri.model.Instrument;
+import com.muhammedsabri.model.League;
+import com.muhammedsabri.model.LeagueStatus;
+import com.muhammedsabri.model.Market;
+import com.muhammedsabri.model.Order;
+import com.muhammedsabri.model.OrderSide;
+import com.muhammedsabri.model.OrderStatus;
+import com.muhammedsabri.model.Portfolio;
+import com.muhammedsabri.model.Trade;
+import com.muhammedsabri.repository.HoldingRepository;
+import com.muhammedsabri.repository.InstrumentRepository;
+import com.muhammedsabri.repository.LeagueMemberRepository;
+import com.muhammedsabri.repository.OrderRepository;
+import com.muhammedsabri.repository.PortfolioRepository;
+import com.muhammedsabri.repository.TradeRepository;
+import com.muhammedsabri.service.IMarketService;
+import com.muhammedsabri.service.IOrderService;
+import com.muhammedsabri.service.IPortfolioService;
+
+import lombok.RequiredArgsConstructor;
+
+// Nakit, pozisyon, emir ve işlem kaydı tek transaction'da değişir: ortada hata olursa hiçbiri kalmaz (FR-TRD-28).
+// Aynı portföye aynı anda gelen iki emirden ikincisi @Version çakışmasıyla 409 alır (FR-TRD-19).
+@Service
+@RequiredArgsConstructor
+public class OrderServiceImpl implements IOrderService {
+
+	private final OrderRepository orderRepository;
+	private final TradeRepository tradeRepository;
+	private final HoldingRepository holdingRepository;
+	private final PortfolioRepository portfolioRepository;
+	private final InstrumentRepository instrumentRepository;
+	private final LeagueMemberRepository leagueMemberRepository;
+	private final IPortfolioService portfolioService;
+	private final IMarketService marketService;
+	private final Clock clock;
+
+	// noRollbackFor: reddedilen emir kaydı kalsın diye transaction SADECE bu hatada geri alınmaz. BaseException yazılsaydı
+	// findOwned'ın 404'ü 500'e dönerdi: içerideki metot transaction'ı çoktan "geri alınacak" diye işaretlemiş olur.
+	@Override
+	@Transactional(noRollbackFor = OrderRejectedException.class)
+	public DtoOrder createOrder(Long userId, DtoOrderIU request) {
+		Portfolio portfolio = portfolioService.findOwned(request.portfolioId(), userId);
+		Instrument instrument = instrumentRepository.findById(request.instrumentId())
+				.orElseThrow(() -> new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Varlık bulunamadı")));
+		Holding holding = holdingRepository.findByPortfolioIdAndInstrumentId(portfolio.getId(), instrument.getId())
+				.orElse(null);
+		Order order = newOrder(portfolio, instrument, request);
+
+		// Buraya kadar portföy ve pozisyon değişmedi: ret durumunda commit edilen tek şey REJECTED emirdir.
+		String rejectReason = rejectReason(order, holding);
+		if (rejectReason != null) {
+			order.setStatus(OrderStatus.REJECTED);
+			order.setRejectReason(rejectReason);
+			orderRepository.save(order);
+			throw new OrderRejectedException(rejectReason);
+		}
+		if (marketService.isOpen(instrument.getMarket())) {
+			return DtoOrder.from(order, fill(order, holding));
+		}
+		reserve(order, holding);
+		return DtoOrder.from(order, null);
+	}
+
+	private Order newOrder(Portfolio portfolio, Instrument instrument, DtoOrderIU request) {
+		Order order = new Order();
+		order.setPortfolio(portfolio);
+		order.setInstrument(instrument);
+		order.setSide(request.side());
+		order.setType(request.type());
+		order.setQuantity(request.quantity().intValueExact());
+		order.setCreatedAt(now());
+		return order;
+	}
+
+	// Emre engel olan kuralın mesajı, engel yoksa null. Mesaj emirde saklanır ve kullanıcıya olduğu gibi gösterilir.
+	private String rejectReason(Order order, Holding holding) {
+		Portfolio portfolio = order.getPortfolio();
+		Instrument instrument = order.getInstrument();
+		if (!instrument.isActive()) {
+			return "Bu varlık pasif, emir verilemez";
+		}
+		if (!instrument.getMarket().isActive()) {
+			return "Bu varlığın piyasası pasif, emir verilemez";
+		}
+		if (portfolio.getLeague() != null) {
+			String leagueReason = leagueRejectReason(portfolio, instrument.getMarket());
+			if (leagueReason != null) {
+				return leagueReason;
+			}
+		}
+		return order.getSide() == OrderSide.BUY ? buyRejectReason(order) : sellRejectReason(order, holding);
+	}
+
+	private String leagueRejectReason(Portfolio portfolio, Market market) {
+		League league = portfolio.getLeague();
+		LeagueStatus status = league.statusAt(now());
+		if (status == LeagueStatus.FINISHED) {
+			return "Lig bitti, emir verilemez";
+		}
+		if (status == LeagueStatus.PENDING) {
+			return "Lig henüz başlamadı, emir verilemez";
+		}
+		if (leagueMemberRepository.existsByLeagueIdAndUserIdAndLeftAtIsNotNull(league.getId(),
+				portfolio.getUser().getId())) {
+			return "Bu ligden ayrıldınız, emir verilemez";
+		}
+		boolean allowed = league.getMarkets().stream().anyMatch(each -> each.getId().equals(market.getId()));
+		return allowed ? null : "Bu ligde bu piyasada işlem yapılamaz";
+	}
+
+	private String buyRejectReason(Order order) {
+		// Çok düşük fiyatta tutar 0,00'a yuvarlanır ve hisse bedavaya gelirdi (FR-TRD-29).
+		if (amount(order).signum() == 0) {
+			return "İşlem tutarı en az 0,01 TL olmalı";
+		}
+		Portfolio portfolio = order.getPortfolio();
+		BigDecimal availableCash = portfolio.getCashBalance().subtract(portfolio.getReservedCash());
+		return availableCash.compareTo(cost(order)) < 0 ? "Yetersiz bakiye: kullanılabilir nakit bu alıma yetmiyor" : null;
+	}
+
+	private String sellRejectReason(Order order, Holding holding) {
+		int available = holding == null ? 0 : holding.getQuantity() - holding.getReservedQuantity();
+		return available < order.getQuantity() ? "Yetersiz adet: elinizde satılabilir bu kadar adet yok" : null;
+	}
+
+	// Kapalı piyasa: işlem yok, sadece alımın tutarı veya satışın adedi ayrılır (FR-TRD-10, 25, 26).
+	private void reserve(Order order, Holding holding) {
+		order.setStatus(OrderStatus.PENDING);
+		if (order.getSide() == OrderSide.BUY) {
+			Portfolio portfolio = order.getPortfolio();
+			order.setReservedAmount(cost(order));
+			portfolio.setReservedCash(portfolio.getReservedCash().add(order.getReservedAmount()));
+		} else {
+			holding.setReservedQuantity(holding.getReservedQuantity() + order.getQuantity());
+		}
+		orderRepository.save(order);
+	}
+
+	private Trade fill(Order order, Holding holding) {
+		order.setStatus(OrderStatus.FILLED);
+		orderRepository.save(order);
+		if (order.getSide() == OrderSide.BUY) {
+			buy(order, holding);
+		} else {
+			sell(order, holding);
+		}
+		Trade trade = new Trade();
+		trade.setOrder(order);
+		trade.setPrice(order.getInstrument().getCurrentPrice());
+		trade.setQuantity(order.getQuantity());
+		trade.setCommission(commission(order));
+		trade.setExecutedAt(now());
+		return tradeRepository.save(trade);
+	}
+
+	private void buy(Order order, Holding holding) {
+		changeCash(order.getPortfolio(), cost(order).negate());
+		Holding target = holding == null ? newHolding(order) : holding;
+		// Ağırlıklı ortalama; komisyon katılmaz (FR-TRD-04). addExact: int sınırı aşılırsa eksiye dönmek yerine hata verir.
+		int total = Math.addExact(target.getQuantity(), order.getQuantity());
+		BigDecimal oldValue = target.getAvgCost().multiply(BigDecimal.valueOf(target.getQuantity()));
+		target.setAvgCost(oldValue.add(exactAmount(order)).divide(BigDecimal.valueOf(total), 4, RoundingMode.HALF_UP));
+		target.setQuantity(total);
+		holdingRepository.save(target);
+	}
+
+	private void sell(Order order, Holding holding) {
+		changeCash(order.getPortfolio(), amount(order).subtract(commission(order)));
+		if (holding.getQuantity() == order.getQuantity()) {
+			// Adet önce 0 yapılmaz: veritabanı quantity >= 1 ister (FR-TRD-06).
+			holdingRepository.delete(holding);
+		} else {
+			holding.setQuantity(holding.getQuantity() - order.getQuantity());
+		}
+	}
+
+	// flush: portföyün UPDATE'i hemen gider, @Version çakışması pozisyona dokunmadan ÖNCE burada çıkar. Olmasaydı aynı
+	// varlığın aynı anda iki ilk alımında ikincisi pozisyonun unique kısıtına takılır, 409 yerine 500 dönerdi.
+	private void changeCash(Portfolio portfolio, BigDecimal change) {
+		portfolio.setCashBalance(portfolio.getCashBalance().add(change));
+		portfolioRepository.flush();
+	}
+
+	private Holding newHolding(Order order) {
+		Holding holding = new Holding();
+		holding.setPortfolio(order.getPortfolio());
+		holding.setInstrument(order.getInstrument());
+		holding.setAvgCost(BigDecimal.ZERO);
+		return holding;
+	}
+
+	// Yuvarlama sadece sonuçta yapılır: komisyon, yuvarlanmış tutardan değil tam çarpımdan hesaplanır (NFR-API-07).
+	private static BigDecimal exactAmount(Order order) {
+		return order.getInstrument().getCurrentPrice().multiply(BigDecimal.valueOf(order.getQuantity()));
+	}
+
+	private static BigDecimal amount(Order order) {
+		return money(exactAmount(order));
+	}
+
+	private static BigDecimal commission(Order order) {
+		return money(exactAmount(order).multiply(order.getInstrument().getMarket().getCommissionRate()));
+	}
+
+	// Alımda portföyden çıkan toplam para.
+	private static BigDecimal cost(Order order) {
+		return amount(order).add(commission(order));
+	}
+
+	private static BigDecimal money(BigDecimal value) {
+		return value.setScale(2, RoundingMode.HALF_UP);
+	}
+
+	private LocalDateTime now() {
+		return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+	}
+}

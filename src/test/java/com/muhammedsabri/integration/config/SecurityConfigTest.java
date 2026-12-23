@@ -190,14 +190,15 @@ class SecurityConfigTest {
 	}
 
 	@Test
-	@DisplayName("NFR-API-06 API belgesi portföy adreslerini içerir")
+	@DisplayName("NFR-API-06 API belgesi emir ve portföy adreslerini içerir")
 	void apiBelgesiPortfoy() throws Exception {
 		mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
 				.andExpect(jsonPath("$.paths", hasKey("/api/v1/portfolios")))
 				.andExpect(jsonPath("$.paths", hasKey("/api/v1/portfolios/{id}")))
 				.andExpect(jsonPath("$.paths", hasKey("/api/v1/portfolios/{id}/trades")))
 				.andExpect(jsonPath("$.paths['/api/v1/portfolios/{id}/trades'].get.parameters[*].name",
-						containsInAnyOrder("id", "page", "size")));
+						containsInAnyOrder("id", "page", "size")))
+				.andExpect(jsonPath("$.paths['/api/v1/orders']", hasKey("post")));
 	}
 
 	@Test

@@ -241,7 +241,7 @@ Prompt: `docs/prompts/06-piyasa-ve-simulator.md`. "Ligi bitirme" test adresi bu 
 Prompt: `docs/prompts/07-emir-ve-portfoy.md`. Lig portföyünün emir kuralları (FR-TRD-13, 14, 15, FR-LGE-18) bu fazda yazılır, Faz 7'de gerçek lig adresleriyle yeniden denenir.
 
 - [x] Prompt dokümanı (P-7.1 … P-7.7) kullanıcı onayladı ve commit'lendi
-- [ ] `IOrderService`: alım/satım, komisyon, ortalama maliyet; tek transaction + optimistic locking
+- [x] `IOrderService`: alım/satım, komisyon, ortalama maliyet; tek transaction + optimistic locking
 - [x] Portföy, pozisyonlar, işlem geçmişi, kâr/zarar; sahiplik kontrolü
 - [ ] Kapalı piyasa: emir kuyruğu, blokaj, iptal; `OrderQueueJob` ve `POST /api/test/orders/process-pending` (K10, NFR-TST-03)
 - [ ] Unit: yetersiz bakiye, fazla satış, komisyon, ortalama maliyet, 0/negatif miktar, kapalı piyasa. Beklenen değerler elle hesaplanır.

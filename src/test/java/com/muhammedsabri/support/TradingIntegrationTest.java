@@ -1,12 +1,17 @@
 // P-7.7 – Emir ve portföy integration testlerinin ortak hazırlığı
 package com.muhammedsabri.support;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.muhammedsabri.model.LeagueMemberRole;
+import com.muhammedsabri.model.OrderSide;
 import com.muhammedsabri.model.RoleName;
 import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.UserRepository;
@@ -60,6 +65,82 @@ public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 		return jdbcTemplate.queryForObject("""
 				INSERT INTO portfolios (user_id, league_id, cash_balance, starting_balance)
 				VALUES (?, ?, 50000, 50000) RETURNING id""", Long.class, investor.userId(), leagueId);
+	}
+
+	// Ligde bu piyasada işlem yapılabilir (FR-LGE-02).
+	protected void allowMarket(Long leagueId, Long marketId) {
+		jdbcTemplate.update("INSERT INTO league_markets (league_id, market_id) VALUES (?, ?)", leagueId, marketId);
+	}
+
+	// ---- Emir ----
+
+	// Yatırımcının kişisel portföyüne emir gönderir.
+	protected ResultActions order(Investor investor, OrderSide side, Long instrumentId, int quantity) throws Exception {
+		return order(investor, investor.portfolioId(), side, instrumentId, quantity);
+	}
+
+	protected ResultActions order(Investor investor, Long portfolioId, OrderSide side, Long instrumentId, int quantity)
+			throws Exception {
+		return mockMvc.perform(withToken(withBody(post("/api/v1/orders"),
+				orderJson(portfolioId, side, instrumentId, quantity)), investor.token()));
+	}
+
+	protected static String orderJson(Long portfolioId, OrderSide side, Long instrumentId, int quantity) {
+		return """
+				{"portfolioId": %d, "instrumentId": %d, "side": "%s", "type": "MARKET", "quantity": %d}"""
+				.formatted(portfolioId, instrumentId, side, quantity);
+	}
+
+	protected void setPrice(Long instrumentId, String price) {
+		jdbcTemplate.update("UPDATE instruments SET current_price = ? WHERE id = ?", new BigDecimal(price), instrumentId);
+	}
+
+	// ---- Durum ----
+
+	protected BigDecimal cash(Long portfolioId) {
+		return jdbcTemplate.queryForObject("SELECT cash_balance FROM portfolios WHERE id = ?", BigDecimal.class,
+				portfolioId);
+	}
+
+	protected BigDecimal reservedCash(Long portfolioId) {
+		return jdbcTemplate.queryForObject("SELECT reserved_cash FROM portfolios WHERE id = ?", BigDecimal.class,
+				portfolioId);
+	}
+
+	protected int count(String table, String condition, Object... args) {
+		return jdbcTemplate.queryForObject("SELECT count(*) FROM " + table + " WHERE " + condition, Integer.class, args);
+	}
+
+	// INV-01 ve INV-02'nin denetimi: nakit ve adetler, emir ve işlem kayıtlarından baştan hesaplanıp karşılaştırılır.
+	// Pozisyonu SQL ile kurulmuş portföyde kullanılmaz: o pozisyonun işlem kaydı yoktur.
+	protected void assertInvariants(Long portfolioId) {
+		BigDecimal cash = cash(portfolioId);
+		BigDecimal reservedCash = reservedCash(portfolioId);
+		assertThat(reservedCash).as("INV-01: 0 ≤ bloke nakit ≤ nakit").isNotNegative().isLessThanOrEqualTo(cash);
+		assertThat(reservedCash).as("INV-01: bloke nakit = bekleyen alımların bloke tutarı")
+				.isEqualByComparingTo(jdbcTemplate.queryForObject("""
+						SELECT coalesce(sum(reserved_amount), 0) FROM orders
+						WHERE portfolio_id = ? AND status = 'PENDING' AND side = 'BUY'""", BigDecimal.class, portfolioId));
+		assertThat(cash).as("INV-01: nakit = başlangıç − alımlar + satışlar")
+				.isEqualByComparingTo(jdbcTemplate.queryForObject("""
+						SELECT p.starting_balance + coalesce(sum(CASE o.side
+								WHEN 'BUY' THEN -(round(t.price * t.quantity, 2) + t.commission)
+								ELSE round(t.price * t.quantity, 2) - t.commission END), 0)
+						FROM portfolios p LEFT JOIN orders o ON o.portfolio_id = p.id LEFT JOIN trades t ON t.order_id = o.id
+						WHERE p.id = ? GROUP BY p.id""", BigDecimal.class, portfolioId));
+		// Satır dönerse o varlıkta kayıtlı adet, hesaplanan adetle tutmuyordur.
+		assertThat(jdbcTemplate.queryForList("""
+				SELECT e.*, h.quantity, h.reserved_quantity FROM (
+					SELECT o.instrument_id,
+						coalesce(sum(CASE o.side WHEN 'BUY' THEN t.quantity ELSE -t.quantity END), 0) AS expected_quantity,
+						coalesce(sum(o.quantity) FILTER (WHERE o.status = 'PENDING' AND o.side = 'SELL'), 0) AS expected_reserved
+					FROM orders o LEFT JOIN trades t ON t.order_id = o.id
+					WHERE o.portfolio_id = ? GROUP BY o.instrument_id) e
+				FULL JOIN (SELECT * FROM holdings WHERE portfolio_id = ?) h ON h.instrument_id = e.instrument_id
+				WHERE coalesce(e.expected_quantity, 0) <> coalesce(h.quantity, 0)
+					OR coalesce(e.expected_reserved, 0) <> coalesce(h.reserved_quantity, 0)
+					OR h.reserved_quantity > h.quantity""", portfolioId, portfolioId))
+				.as("INV-02: adet = alınan − satılan, bloke adet = bekleyen satışlar").isEmpty();
 	}
 
 	private void addMember(Long leagueId, Investor investor, LeagueMemberRole role) {
