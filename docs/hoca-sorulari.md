@@ -435,8 +435,8 @@ Detay: Nakit 1.000, iki bekleyen alım: 501,00 ve 400,80 bloke. Fiyat 120'ye ç�
 
 ## Ligler (Faz 7)
 
-> [!note] Henüz canlıda değil
-> Kod ve testler bitti. Bir lig, paketlenmiş uygulama ve geçici bir veritabanıyla baştan sona denendi. Canlı deneme push'tan sonra yapılacak, o zaman bu not güncellenecek.
+> [!note] Canlıda
+> Faz 7 canlıda (commit `471654b`, 23 Ara'da 40 saniyelik bir lig baştan sona denendi). Görev sadece uygulama uyanıkken çalışır: uygulama uyuyorsa lig, uyanınca biter. Demoda lig başlangıcından sonra birkaç saniye bekle: sunucunun saati bilgisayarınkinden biraz geri olabilir, hemen verilen emir 422 alır.
 
 ### Bir lig baştan sona nasıl işliyor?
 "Biri ligi kuruyor, davet kodunu paylaşıyor. Katılan herkese aynı bakiyeyle ayrı bir portföy açılıyor. Süre dolunca toplam değeri en yüksek olan kazanıyor ve üyelere bildirim oluşuyor."

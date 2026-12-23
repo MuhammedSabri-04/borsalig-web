@@ -8,7 +8,7 @@ tags: [borsalig, ydg, plan]
 > Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
 > Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
 
-**Şu an:** Faz 7 (Faz 6 bitti 23 Ara)
+**Şu an:** Faz 8 (Faz 7 bitti 23 Ara)
 
 **İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
 
@@ -263,7 +263,7 @@ Prompt: `docs/prompts/08-ligler.md`.
 - [x] `ITestSupportController`'a ligi bitirme: `POST /api/test/leagues/{id}/finish` (FR-LGE-19, Faz 5'ten taşındı)
 - [x] Unit: sıralama, lig durum kuralları
 - [x] Integration: başlamış lige katılım yok, biten ligde emir yok, zamanlanmış bitiş
-- [ ] Push, yeşil pipeline ve canlı deneme (AC-8.18); ardından mobil oturuma verilecek prompt
+- [x] Push, yeşil pipeline ve canlı deneme (AC-8.18); ardından mobil oturuma verilecek prompt
 
 **Bitti sayılır:** INV-04, 05, 06 testlerle korunuyor.
 
