@@ -14,6 +14,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.muhammedsabri.dto.DtoHolding;
@@ -63,7 +64,10 @@ public class PortfolioServiceImpl implements IPortfolioService {
 	}
 
 	// Pozisyonlar ve üyelikler bütün portföyler için birer sorguda okunur, portföy başına sorgu atılmaz.
+	// REPEATABLE_READ: bütün sorgular aynı anın kayıtlarını görür. Yoksa nakit okunduktan sonra gerçekleşen bir alım iki
+	// kez sayılırdı (eski nakit + yeni pozisyon).
 	@Override
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public List<DtoPortfolioSummary> list(Long userId, Long leagueId) {
 		List<Portfolio> portfolios = portfolioRepository.findByUser(userId, leagueId);
 		Map<Long, BigDecimal> totalValues = totalValues(portfolios);
@@ -74,7 +78,9 @@ public class PortfolioServiceImpl implements IPortfolioService {
 				.toList();
 	}
 
+	// REPEATABLE_READ: list ile aynı neden.
 	@Override
+	@Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
 	public DtoPortfolio get(Long userId, Long portfolioId) {
 		Portfolio portfolio = findOwned(portfolioId, userId);
 		List<Holding> holdings = holdingRepository.findByPortfolioIdInOrderByInstrumentSymbol(List.of(portfolioId));
@@ -116,7 +122,7 @@ public class PortfolioServiceImpl implements IPortfolioService {
 			return new DtoPortfolioSummary(portfolio.getId(), null, null, null, null, portfolio.getCashBalance(),
 					totalValue);
 		}
-		// Üye, iki sorgunun arasında ligden çıkarılmış olabilir (FR-LGE-09). O zaman bütün liste 500 dönmesin.
+		// Üyelik kaydı bulunamazsa bütün liste 500 dönmesin.
 		LeagueMember membership = memberships.get(league.getId());
 		return new DtoPortfolioSummary(portfolio.getId(), league.getId(), league.getName(), league.statusAt(now),
 				membership == null ? null : membership.getLeftAt(), portfolio.getCashBalance(), totalValue);

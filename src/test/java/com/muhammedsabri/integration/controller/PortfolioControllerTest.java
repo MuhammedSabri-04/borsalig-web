@@ -14,14 +14,24 @@ import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.muhammedsabri.dto.DtoOrderIU;
+import com.muhammedsabri.model.OrderSide;
+import com.muhammedsabri.model.OrderType;
+import com.muhammedsabri.service.IOrderService;
 import com.muhammedsabri.support.TradingIntegrationTest;
 
 // Emir adresi P-7.3'te gelir: burada pozisyon ve işlemler SQL ile kurulur, okuma adresleri denenir.
 class PortfolioControllerTest extends TradingIntegrationTest {
 
 	private static final String PORTFOLIOS = "/api/v1/portfolios";
+
+	@Autowired
+	private IOrderService orderService;
 
 	private Investor ali;
 	private Long instrumentId;
@@ -130,6 +140,24 @@ class PortfolioControllerTest extends TradingIntegrationTest {
 				.andExpect(jsonPath("$.data.holdings[0].profitLoss").value(100.0))
 				.andExpect(jsonPath("$.data.holdings[0].profitLossPercent").value(10.0));
 		read("/api/v1/instruments/" + instrumentId).andExpect(jsonPath("$.data.currentPrice").value(110.0));
+	}
+
+	// İstek nakdi okur, kilitli holdings tablosunda bekler. O sırada 10 adet @100 alım commit edilir.
+	// Eski nakit (10.000) yeni pozisyonla (1.000) toplansaydı 11.000 görünürdü.
+	@ParameterizedTest(name = "{0}")
+	@CsvSource({ "detay, /{id}, $.data.totalValue", "liste, '', $.data[0].totalValue" })
+	@DisplayName("INV-03 / FR-PRT-04 portföy okunurken gerçekleşen alım toplam değeri bozmaz")
+	void okunurkenAlim(String name, String path, String totalValue) throws Exception {
+		String url = PORTFOLIOS + path.replace("{id}", ali.portfolioId().toString());
+
+		late(() -> {
+			jdbcTemplate.execute("LOCK TABLE holdings IN ACCESS EXCLUSIVE MODE");
+			orderService.createOrder(ali.userId(), new DtoOrderIU(ali.portfolioId(), instrumentId, OrderSide.BUY,
+					OrderType.MARKET, BigDecimal.TEN));
+		}, () -> read(url)).andExpect(status().isOk()).andExpect(jsonPath(totalValue).value(10000.0));
+
+		// Tutar 1.000, komisyon 2.
+		read(url).andExpect(jsonPath(totalValue).value(9998.0));
 	}
 
 	@Test
