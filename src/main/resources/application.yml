@@ -43,6 +43,11 @@ order-queue:
   enabled: true
   interval-seconds: 5
 
+# Süresi dolan ligleri bitiren görev (FR-LGE-15). test ve ci profillerinde kapalıdır.
+league-finish:
+  enabled: true
+  interval-seconds: 5
+
 management:
   endpoints:
     web:

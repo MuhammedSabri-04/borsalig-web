@@ -1,4 +1,4 @@
-// P-6.6 – Testin fiyatı ve saati belirlediği adresler, P-7.5 – kuyruğu çalıştırdığı adres
+// P-6.6 – Testin fiyatı ve saati belirlediği adresler, P-7.5 – kuyruğu çalıştırdığı, P-8.5 – ligi bitirdiği adres
 package com.muhammedsabri.controller.impl;
 
 import java.time.LocalDateTime;
@@ -19,6 +19,7 @@ import com.muhammedsabri.controller.RestBaseController;
 import com.muhammedsabri.controller.RootEntity;
 import com.muhammedsabri.dto.DtoTestClock;
 import com.muhammedsabri.dto.DtoTestPriceIU;
+import com.muhammedsabri.service.ILeagueService;
 import com.muhammedsabri.service.IOrderQueueService;
 import com.muhammedsabri.service.IPriceService;
 
@@ -36,6 +37,7 @@ public class TestSupportControllerImpl extends RestBaseController implements ITe
 
 	private final IPriceService priceService;
 	private final IOrderQueueService orderQueueService;
+	private final ILeagueService leagueService;
 	private final MutableClock clock;
 
 	@Override
@@ -63,6 +65,14 @@ public class TestSupportControllerImpl extends RestBaseController implements ITe
 	@PostMapping("/orders/process-pending")
 	public RootEntity<Void> processPendingOrders() {
 		orderQueueService.processPending();
+		return ok(null);
+	}
+
+	// Canlıda LeagueFinishJob'un yaptığı iş. Süresi dolmamış, süren ligi de bitirir (FR-LGE-19).
+	@Override
+	@PostMapping("/leagues/{id}/finish")
+	public RootEntity<Void> finishLeague(@PathVariable Long id) {
+		leagueService.finish(id);
 		return ok(null);
 	}
 }

@@ -96,7 +96,6 @@ class PortfolioControllerTest extends TradingIntegrationTest {
 		Long mine = addLeague(veli, LOGIN, LOGIN.plusHours(2));
 		Long portfolioId = joinLeague(mine, ali);
 		Long notMine = addLeague(veli, LOGIN, LOGIN.plusHours(2));
-		addLeaguePortfolio(notMine, veli);
 
 		read(PORTFOLIOS + "?leagueId=" + mine).andExpect(status().isOk())
 				.andExpect(jsonPath("$.data[*].id", contains(portfolioId.intValue())));

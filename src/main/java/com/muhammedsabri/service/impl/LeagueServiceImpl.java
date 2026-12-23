@@ -1,4 +1,4 @@
-// P-8.2 – Lig kurma, listeleme, detay, düzenleme ve silme, P-8.3 – katılma, üye çıkarma, ayrılma, P-8.4 – sıralama
+// P-8.2 – Lig kurma, listeleme, detay, düzenleme ve silme, P-8.3 – katılma, üye çıkarma, ayrılma, P-8.4 – sıralama, P-8.5 – bitiş
 package com.muhammedsabri.service.impl;
 
 import java.math.BigDecimal;
@@ -44,6 +44,7 @@ import com.muhammedsabri.model.LeagueMember;
 import com.muhammedsabri.model.LeagueMemberRole;
 import com.muhammedsabri.model.LeagueStatus;
 import com.muhammedsabri.model.Market;
+import com.muhammedsabri.model.NotificationType;
 import com.muhammedsabri.model.Portfolio;
 import com.muhammedsabri.model.User;
 import com.muhammedsabri.repository.LeagueMemberRepository;
@@ -53,6 +54,7 @@ import com.muhammedsabri.repository.MarketRepository;
 import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.UserRepository;
 import com.muhammedsabri.service.ILeagueService;
+import com.muhammedsabri.service.INotificationService;
 import com.muhammedsabri.service.IOrderService;
 import com.muhammedsabri.service.IPortfolioService;
 
@@ -82,6 +84,7 @@ public class LeagueServiceImpl implements ILeagueService {
 	private final UserRepository userRepository;
 	private final IPortfolioService portfolioService;
 	private final IOrderService orderService;
+	private final INotificationService notificationService;
 	private final Clock clock;
 
 	@Override
@@ -210,6 +213,32 @@ public class LeagueServiceImpl implements ILeagueService {
 			return new DtoLeagueRank(index + 1, member.getUser().getId(), member.getUser().getDisplayName(), totalValue,
 					totalValue.subtract(league.getStartingBalance()), member.getJoinedAt());
 		}).toList();
+	}
+
+	// Bütün adımlar tek transaction'dadır: biri hata verirse lig bitmemiş sayılır, görev sonraki turda yeniden dener.
+	// Lig kilidi sayesinde değerler hesaplanırken araya emir giremez (OrderServiceImpl.lockLeague).
+	@Override
+	@Transactional
+	public void finish(Long leagueId) {
+		League league = leagueRepository.findByIdForUpdate(leagueId).orElseThrow(this::leagueNotFound);
+		if (league.getStatus() == LeagueStatus.FINISHED) {
+			return;
+		}
+		if (league.statusAt(now()) == LeagueStatus.PENDING) {
+			throw businessRule("Başlamamış lig bitirilemez");
+		}
+		// status'tan önce: rank bitmiş ligde güncel fiyata değil, henüz boş olan finalValue'ya bakardı.
+		List<RankedMember> ranked = rank(league);
+		// Liste boş olamaz, OWNER ligden ayrılamaz (FR-LGE-24).
+		User winner = ranked.getFirst().member().getUser();
+		ranked.forEach(each -> each.member().setFinalValue(each.totalValue()));
+		league.setStatus(LeagueStatus.FINISHED);
+		league.setWinner(winner);
+		orderService.cancelPendingOrders(
+				portfolioRepository.findByLeagueId(leagueId).stream().map(Portfolio::getId).toList());
+		String body = "%s ligi bitti. Kazanan: %s".formatted(league.getName(), winner.getDisplayName());
+		ranked.forEach(each -> notificationService.notify(each.member().getUser(), NotificationType.LEAGUE_FINISHED,
+				"Lig bitti", body));
 	}
 
 	// Kayıtlı status'a bakılır, statusAt'e değil: süresi dolmuş ama henüz bitirilmemiş ligde finalValue boştur.

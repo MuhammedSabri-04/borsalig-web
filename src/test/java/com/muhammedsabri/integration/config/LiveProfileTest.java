@@ -1,4 +1,4 @@
-// P-6.8 – Uygulamanın canlıdaki (profilsiz) ayarla davranışı, P-7.7 – bekleyen emir görevi
+// P-6.8 – Uygulamanın canlıdaki (profilsiz) ayarla davranışı, P-7.7 – bekleyen emir görevi, P-8.7 – lig bitirme görevi
 package com.muhammedsabri.integration.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,7 +42,7 @@ import com.muhammedsabri.support.TestcontainersConfiguration;
 @AutoConfigureMockMvc
 @SpringBootTest(classes = BorsaligWebApplication.class, properties = {
 		"jwt.secret=${random.uuid}${random.uuid}", "simulator.interval-seconds=1",
-		"order-queue.interval-seconds=1" })
+		"order-queue.interval-seconds=1", "league-finish.interval-seconds=1" })
 @DirtiesContext
 class LiveProfileTest {
 
@@ -74,6 +74,8 @@ class LiveProfileTest {
 				.andExpect(jsonPath("$.exception.message").value("Adres bulunamadı"));
 		mockMvc.perform(withToken(post("/api/test/clock"), token)).andExpect(status().isNotFound());
 		mockMvc.perform(withToken(post("/api/test/orders/process-pending"), token)).andExpect(status().isNotFound());
+		mockMvc.perform(withToken(post("/api/test/leagues/1/finish"), token)).andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.exception.message").value("Adres bulunamadı"));
 		assertThat(testClock.getIfAvailable()).isNull();
 	}
 
@@ -113,6 +115,34 @@ class LiveProfileTest {
 				jdbcTemplate.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId)));
 		assertThat(jdbcTemplate.queryForObject("SELECT reserved_cash FROM portfolios WHERE id = ?", BigDecimal.class,
 				portfolioId)).isEqualTo("0.00");
+	}
+
+	// API geçmişte biten lig kurdurmaz, kayıtlar SQL ile eklenir.
+	@Test
+	@DisplayName("FR-LGE-15 canlı ayarda süresi dolan lig kendiliğinden biter ve kazananı yazılır")
+	void ligKendiligindenBiter() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+				{"email": "lig@test.local", "password": "dogru-sifre", "displayName": "Ali"}"""))
+				.andExpect(status().isOk());
+		Long userId = jdbcTemplate.queryForObject("SELECT id FROM users WHERE email = 'lig@test.local'", Long.class);
+		// Tek komutta: görev, üyesi veya portföyü henüz eklenmemiş ligi görmesin.
+		Long leagueId = jdbcTemplate.queryForObject("""
+				WITH league AS (
+					INSERT INTO leagues (name, owner_id, starting_balance, start_at, end_at, invite_code)
+					VALUES ('Biten Lig', ?, 50000, now() - interval '3 days', now() - interval '1 day', 'CANLIAAA')
+					RETURNING id, owner_id),
+				member AS (
+					INSERT INTO league_members (league_id, user_id, role, joined_at)
+					SELECT id, owner_id, 'OWNER', now() - interval '4 days' FROM league),
+				portfolio AS (
+					INSERT INTO portfolios (user_id, league_id, cash_balance, starting_balance)
+					SELECT owner_id, id, 50000, 50000 FROM league)
+				SELECT id FROM league""", Long.class, userId);
+
+		await().atMost(Duration.ofSeconds(10)).until(() -> "FINISHED".equals(
+				jdbcTemplate.queryForObject("SELECT status FROM leagues WHERE id = ?", String.class, leagueId)));
+		assertThat(jdbcTemplate.queryForObject("SELECT winner_id FROM leagues WHERE id = ?", Long.class, leagueId))
+				.isEqualTo(userId);
 	}
 
 	private static MockHttpServletRequestBuilder withToken(MockHttpServletRequestBuilder request, String token) {

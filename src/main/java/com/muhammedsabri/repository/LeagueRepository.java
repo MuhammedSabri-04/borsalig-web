@@ -1,6 +1,8 @@
-// P-4.3 – League repository'si, P-8.1 – lig satırının kilitlenmesi, P-8.2 – liste
+// P-4.3 – League repository'si, P-8.1 – lig satırının kilitlenmesi, P-8.2 – liste, P-8.5 – süresi dolanlar
 package com.muhammedsabri.repository;
 
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -31,6 +33,13 @@ public interface LeagueRepository extends JpaRepository<League, Long> {
 	Optional<League> findByInviteCodeForUpdate(String inviteCode);
 
 	boolean existsByInviteCode(String inviteCode);
+
+	// Süresi dolmuş ama henüz bitirilmemiş ligler, önce biteni önce (FR-LGE-15).
+	@Query("""
+			select l.id from League l
+			where l.status <> com.muhammedsabri.model.LeagueStatus.FINISHED and l.endAt <= :now
+			order by l.endAt, l.id""")
+	List<Long> findDueIds(LocalDateTime now);
 
 	// Kullanıcının ligleri. Süren ligden ayrıldıysa üyelik kaydı durduğu için o lig de gelir (FR-LGE-10).
 	@Query("select l from League l where exists (select 1 from LeagueMember m where m.league = l and m.user.id = :userId)")

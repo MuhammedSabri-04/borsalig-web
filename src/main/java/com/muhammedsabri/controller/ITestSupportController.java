@@ -1,4 +1,4 @@
-// P-6.6 – Test adresleri sözleşmesi, P-7.5 – bekleyen emirler
+// P-6.6 – Test adresleri sözleşmesi, P-7.5 – bekleyen emirler, P-8.5 – ligi bitirme
 package com.muhammedsabri.controller;
 
 import java.time.LocalDateTime;
@@ -14,4 +14,6 @@ public interface ITestSupportController {
 	RootEntity<DtoTestClock> setClock(LocalDateTime now);
 
 	RootEntity<Void> processPendingOrders();
+
+	RootEntity<Void> finishLeague(Long id);
 }

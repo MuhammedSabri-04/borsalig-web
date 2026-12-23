@@ -1,4 +1,4 @@
-// P-8.6 – Lig kuralları: tarih, piyasa, davet kodu, düzenleme, silme, katılma, üye çıkarma, ayrılma ve sıralama
+// P-8.6 – Lig kuralları: tarih, piyasa, davet kodu, düzenleme, silme, katılma, üye çıkarma, ayrılma, sıralama ve bitiş
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -11,6 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -45,6 +46,7 @@ import com.muhammedsabri.model.LeagueMember;
 import com.muhammedsabri.model.LeagueMemberRole;
 import com.muhammedsabri.model.LeagueStatus;
 import com.muhammedsabri.model.Market;
+import com.muhammedsabri.model.NotificationType;
 import com.muhammedsabri.model.Portfolio;
 import com.muhammedsabri.model.User;
 import com.muhammedsabri.repository.LeagueMemberRepository;
@@ -52,6 +54,7 @@ import com.muhammedsabri.repository.LeagueRepository;
 import com.muhammedsabri.repository.MarketRepository;
 import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.UserRepository;
+import com.muhammedsabri.service.INotificationService;
 import com.muhammedsabri.service.IOrderService;
 import com.muhammedsabri.service.IPortfolioService;
 import com.muhammedsabri.service.impl.LeagueServiceImpl;
@@ -80,6 +83,8 @@ class LeagueServiceImplTest {
 	private IPortfolioService portfolioService;
 	@Mock
 	private IOrderService orderService;
+	@Mock
+	private INotificationService notificationService;
 
 	private LeagueServiceImpl service;
 
@@ -92,7 +97,7 @@ class LeagueServiceImplTest {
 		ZoneId istanbul = ZoneId.of("Europe/Istanbul");
 		// Karşılaştırmalar saniye hassasiyetindedir, saat bu yüzden küsuratlı.
 		service = new LeagueServiceImpl(leagueRepository, leagueMemberRepository, portfolioRepository, marketRepository,
-				userRepository, portfolioService, orderService, Clock.fixed(NOW.plusNanos(987_654_321).atZone(istanbul).toInstant(), istanbul));
+				userRepository, portfolioService, orderService, notificationService, Clock.fixed(NOW.plusNanos(987_654_321).atZone(istanbul).toInstant(), istanbul));
 		lenient().when(marketRepository.findAllByOrderById()).thenReturn(List.of(bist, crypto, closed));
 		lenient().when(userRepository.getReferenceById(OWNER)).thenReturn(user(OWNER));
 		lenient().when(userRepository.getReferenceById(OTHER)).thenReturn(user(OTHER));
@@ -450,13 +455,72 @@ class LeagueServiceImplTest {
 		assertThat(errorOf(() -> service.ranking(99L))).isEqualTo(MessageType.NO_RECORD_EXIST);
 	}
 
+	// ---- Bitiş ----
+
+	// Portföy 104, süren ligden ayrılmış 4 numaralı kullanıcınındır: üyeler sorgusunda yoktur.
+	@Test
+	@DisplayName("FR-LGE-15 / FR-NTF-05 / FR-TRD-24 kazanan 1. sıradakidir, her üyenin değeri yazılır, bir bildirim gider")
+	void bitis() {
+		League league = rankedLeague(LeagueStatus.PENDING, "100000.00");
+		league.setEndAt(NOW);
+		LeagueMember a = rankedMember(1L, NOW);
+		LeagueMember b = rankedMember(2L, NOW.minusHours(1));
+		LeagueMember c = rankedMember(3L, NOW.minusHours(2));
+		b.getUser().setDisplayName("Berna");
+		members(a, b, c);
+		currentValues("105000.00", "105000.00", "98000.00", "200000.00");
+
+		service.finish(LEAGUE);
+
+		assertThat(league.getStatus()).isEqualTo(LeagueStatus.FINISHED);
+		assertThat(league.getWinner()).isSameAs(b.getUser());
+		assertThat(league.getEndAt()).isEqualTo(NOW);
+		assertThat(a.getFinalValue()).isEqualTo("105000.00");
+		assertThat(b.getFinalValue()).isEqualTo("105000.00");
+		assertThat(c.getFinalValue()).isEqualTo("98000.00");
+		verify(orderService).cancelPendingOrders(List.of(101L, 102L, 103L, 104L));
+		for (LeagueMember member : List.of(a, b, c)) {
+			verify(notificationService).notify(member.getUser(), NotificationType.LEAGUE_FINISHED, "Lig bitti",
+					"Deneme Ligi ligi bitti. Kazanan: Berna");
+		}
+		verifyNoMoreInteractions(notificationService);
+	}
+
+	@Test
+	@DisplayName("FR-LGE-17 bitmiş lig için ikinci çağrı hiçbir şey yapmaz")
+	void ikinciBitis() {
+		rankedLeague(LeagueStatus.FINISHED, "100000.00");
+
+		service.finish(LEAGUE);
+
+		verifyNoInteractions(leagueMemberRepository, portfolioRepository, portfolioService, orderService,
+				notificationService);
+	}
+
+	@Test
+	@DisplayName("FR-LGE-19 başlamamış lig 422, olmayan lig 404 alır; tam başlangıç anında lig bitirilebilir")
+	void bitirilemez() {
+		League league = rankedLeague(LeagueStatus.PENDING, "100000.00");
+		when(leagueRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
+		league.setStartAt(NOW.plusSeconds(1));
+		assertThat(errorOf(() -> service.finish(LEAGUE))).isEqualTo(MessageType.BUSINESS_RULE);
+		assertThat(errorOf(() -> service.finish(99L))).isEqualTo(MessageType.NO_RECORD_EXIST);
+		assertThat(league.getStatus()).isEqualTo(LeagueStatus.PENDING);
+
+		league.setStartAt(NOW);
+		members(rankedMember(1L, NOW));
+		currentValues("100000.00");
+		service.finish(LEAGUE);
+		assertThat(league.getStatus()).isEqualTo(LeagueStatus.FINISHED);
+	}
+
 	// ---- Yardımcılar ----
 
 	private League rankedLeague(LeagueStatus savedStatus, String startingBalance) {
 		League league = league(NOW.minusDays(1));
 		league.setStatus(savedStatus);
 		league.setStartingBalance(new BigDecimal(startingBalance));
-		when(leagueRepository.findById(LEAGUE)).thenReturn(Optional.of(league));
+		lenient().when(leagueRepository.findById(LEAGUE)).thenReturn(Optional.of(league));
 		return league;
 	}
 

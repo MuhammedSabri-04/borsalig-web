@@ -1,4 +1,4 @@
-// P-6.8 – Test adresleri: fiyat ve saat, P-7.7 – bekleyen emirler
+// P-6.8 – Test adresleri: fiyat ve saat, P-7.7 – bekleyen emirler, P-8.7 – ligi bitirme
 package com.muhammedsabri.integration.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.muhammedsabri.model.RoleName;
+import com.muhammedsabri.scheduled.LeagueFinishJob;
 import com.muhammedsabri.scheduled.OrderQueueJob;
 import com.muhammedsabri.support.AuthIntegrationTest;
 
@@ -31,6 +32,8 @@ class TestSupportControllerTest extends AuthIntegrationTest {
 
 	@Autowired
 	private ObjectProvider<OrderQueueJob> orderQueueJob;
+	@Autowired
+	private ObjectProvider<LeagueFinishJob> leagueFinishJob;
 
 	private String viewer;
 
@@ -103,12 +106,22 @@ class TestSupportControllerTest extends AuthIntegrationTest {
 		assertThat(orderQueueJob.getIfAvailable()).isNull();
 	}
 
+	// Ligin gerçekten bittiğini LeagueFinishTest gösterir.
+	@Test
+	@DisplayName("FR-LGE-19 lig bitirme adresi vardır (olmayan ligde 404), test profilinde kendiliğinden çalışan görev yoktur")
+	void ligBitirmeAdresi() throws Exception {
+		mockMvc.perform(withToken(post("/api/test/leagues/999999/finish"), viewer)).andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.exception.message").value("Lig bulunamadı"));
+		assertThat(leagueFinishJob.getIfAvailable()).isNull();
+	}
+
 	@Test
 	@DisplayName("NFR-SEC-04 test adresleri giriş ister, tokensız 401 alır")
 	void tokensiz() throws Exception {
 		mockMvc.perform(post("/api/test/prices/THYAO").param("price", "1")).andExpect(status().isUnauthorized());
 		mockMvc.perform(post("/api/test/clock")).andExpect(status().isUnauthorized());
 		mockMvc.perform(post("/api/test/orders/process-pending")).andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/test/leagues/1/finish")).andExpect(status().isUnauthorized());
 	}
 
 	private void assertBistOpen(boolean open) throws Exception {

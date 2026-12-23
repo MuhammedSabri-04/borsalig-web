@@ -1,4 +1,4 @@
-// P-8.2 – Lig servisi sözleşmesi, P-8.3 – katılma, üye çıkarma, ayrılma, P-8.4 – sıralama
+// P-8.2 – Lig servisi sözleşmesi, P-8.3 – katılma, üye çıkarma, ayrılma, P-8.4 – sıralama, P-8.5 – bitiş
 package com.muhammedsabri.service;
 
 import java.util.List;
@@ -40,4 +40,8 @@ public interface ILeagueService {
 	// Toplam değere göre büyükten küçüğe, eşitlikte önce katılan önde. Lig bitene kadar güncel fiyatla, sonra kayıtlı
 	// bitiş değerleriyle.
 	List<DtoLeagueRank> ranking(Long leagueId);
+
+	// Kazananı ve bitiş değerlerini kaydeder, bekleyen emirleri iptal eder, üyelere bildirim gönderir. Bitmiş ligde
+	// hiçbir şey yapmaz, başlamamış lig 422 alır.
+	void finish(Long leagueId);
 }

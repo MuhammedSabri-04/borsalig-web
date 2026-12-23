@@ -7,6 +7,10 @@ simulator:
 order-queue:
   enabled: false
 
+# Ligi test bitirir: POST /api/test/leagues/{id}/finish (FR-LGE-19).
+league-finish:
+  enabled: false
+
 # Her rolden hazır test kullanıcısı (NFR-TST-06), CiTestUserInitializer açılışta oluşturur.
 # Şifre ortam değişkeninden gelir ve varsayılanı yoktur: eksikse uygulama açılmaz.
 test-users:

@@ -59,13 +59,14 @@ public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 		return user;
 	}
 
-	// Başlangıç bakiyesi 50.000 olan lig, sahibi OWNER üye olarak.
+	// Başlangıç bakiyesi 50.000 olan lig, sahibi OWNER üye olarak ve lig portföyüyle.
 	protected Long addLeague(Investor owner, LocalDateTime startAt, LocalDateTime endAt) {
 		Long leagueId = jdbcTemplate.queryForObject("""
 				INSERT INTO leagues (name, owner_id, starting_balance, start_at, end_at, invite_code)
 				VALUES ('Deneme Ligi', ?, 50000, ?, ?, ?) RETURNING id""", Long.class, owner.userId(), startAt, endAt,
 				newCode());
 		addMember(leagueId, owner, LeagueMemberRole.OWNER);
+		addLeaguePortfolio(leagueId, owner);
 		return leagueId;
 	}
 
@@ -75,7 +76,7 @@ public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 		return addLeaguePortfolio(leagueId, investor);
 	}
 
-	protected Long addLeaguePortfolio(Long leagueId, Investor investor) {
+	private Long addLeaguePortfolio(Long leagueId, Investor investor) {
 		return jdbcTemplate.queryForObject("""
 				INSERT INTO portfolios (user_id, league_id, cash_balance, starting_balance)
 				VALUES (?, ?, 50000, 50000) RETURNING id""", Long.class, investor.userId(), leagueId);
@@ -110,6 +111,11 @@ public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 
 	protected ResultActions leave(Investor user, Long leagueId) throws Exception {
 		return mockMvc.perform(withToken(post("/api/v1/leagues/" + leagueId + "/leave"), user.token()));
+	}
+
+	// Canlıda LeagueFinishJob'un yaptığı iş. Saat ileri alınmış olabileceği için yeni alınan bir token'la çağrılır.
+	protected ResultActions finishLeague(Long leagueId) throws Exception {
+		return mockMvc.perform(withToken(post("/api/test/leagues/" + leagueId + "/finish"), register(newEmail())));
 	}
 
 	protected Long leaguePortfolio(Investor user, Long leagueId) {

@@ -214,7 +214,7 @@ class OrderQueueTest extends TradingIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("FR-TRD-21 / INV-06 lig açılıştan önce biterse kuyruk emri gerçekleştirmez ve reddetmez, lig bitişine bırakır")
+	@DisplayName("FR-TRD-21 / FR-TRD-24 / INV-06 lig açılıştan önce biterse kuyruk emre dokunmaz, lig bitirilince emir CANCELLED olur")
 	void ligAcilistanOnceBiter() throws Exception {
 		Long leagueId = addLeague(investor("100.00"), LOGIN, OPENING);
 		allowMarket(leagueId, marketId);
@@ -224,7 +224,12 @@ class OrderQueueTest extends TradingIntegrationTest {
 		open();
 
 		assertStatus(orderId, "PENDING");
+
+		finishLeague(leagueId).andExpect(status().isOk());
+
+		assertStatus(orderId, "CANCELLED");
 		assertThat(cash(portfolioId)).isEqualTo("50000.00");
+		assertThat(reservedCash(portfolioId)).isEqualTo("0.00");
 		assertInvariants(portfolioId);
 	}
 

@@ -7,6 +7,10 @@ simulator:
 order-queue:
   enabled: false
 
+# Ligi test bitirir: POST /api/test/leagues/{id}/finish (FR-LGE-19).
+league-finish:
+  enabled: false
+
 # Her context'te rastgele üretilir (72 karakter): repoya secret yazılmaz, CI'a değişken eklemek gerekmez (NFR-SEC-02).
 jwt:
   secret: ${random.uuid}${random.uuid}

@@ -258,9 +258,9 @@ Prompt: `docs/prompts/08-ligler.md`.
 
 - [x] Prompt dokümanı (P-8.1 … P-8.7) kullanıcı onayladı ve commit'lendi
 - [x] Lig oluşturma, davet koduyla katılma, üye çıkarma (OWNER), her üyeye ayrı portföy, izinli piyasalar
-- [ ] Sıralama (eşitlikte önce katılan önde); lig bitişi `@Scheduled` + kazanan + bildirim
-- [ ] Bekleyen emirlerin iptali: lig bitince (FR-TRD-24) ve üye ayrılınca (FR-LGE-23), blokajlarıyla birlikte (Faz 6'dan taşındı)
-- [ ] `ITestSupportController`'a ligi bitirme: `POST /api/test/leagues/{id}/finish` (FR-LGE-19, Faz 5'ten taşındı)
+- [x] Sıralama (eşitlikte önce katılan önde); lig bitişi `@Scheduled` + kazanan + bildirim
+- [x] Bekleyen emirlerin iptali: lig bitince (FR-TRD-24) ve üye ayrılınca (FR-LGE-23), blokajlarıyla birlikte (Faz 6'dan taşındı)
+- [x] `ITestSupportController`'a ligi bitirme: `POST /api/test/leagues/{id}/finish` (FR-LGE-19, Faz 5'ten taşındı)
 - [ ] Unit: sıralama, lig durum kuralları
 - [ ] Integration: başlamış lige katılım yok, biten ligde emir yok, zamanlanmış bitiş
 

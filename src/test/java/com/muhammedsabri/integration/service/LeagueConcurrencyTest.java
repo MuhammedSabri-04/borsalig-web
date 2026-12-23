@@ -6,7 +6,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -18,10 +17,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com.muhammedsabri.dto.DtoLeagueJoinIU;
 import com.muhammedsabri.dto.DtoOrderIU;
-import com.muhammedsabri.model.LeagueStatus;
 import com.muhammedsabri.model.OrderSide;
 import com.muhammedsabri.model.OrderType;
-import com.muhammedsabri.repository.LeagueRepository;
 import com.muhammedsabri.service.ILeagueService;
 import com.muhammedsabri.service.IOrderService;
 import com.muhammedsabri.support.TradingIntegrationTest;
@@ -29,8 +26,6 @@ import com.muhammedsabri.support.TradingIntegrationTest;
 // Piyasa 11:00'de açılır, testler 10:00'da (LOGIN) başlar: verilen emir önce bekler.
 class LeagueConcurrencyTest extends TradingIntegrationTest {
 
-	@Autowired
-	private LeagueRepository leagueRepository;
 	@Autowired
 	private IOrderService orderService;
 	@Autowired
@@ -87,6 +82,31 @@ class LeagueConcurrencyTest extends TradingIntegrationTest {
 		assertThat(count("orders", "id = ? AND status = 'CANCELLED'", orderId)).isEqualTo(1);
 		assertThat(count("trades", "order_id = ?", orderId)).isZero();
 		assertNothingPending();
+	}
+
+	// Uygulama iki kopya çalışırsa ya da görevle test adresi çakışırsa.
+	@Test
+	@DisplayName("FR-LGE-17 / FR-NTF-05 lig aynı anda iki kez bitirilirse üye başına tek bildirim oluşur")
+	void ayniAndaIkiBitis() throws Exception {
+		late(this::finish, () -> finishLeague(leagueId)).andExpect(status().isOk());
+
+		assertThat(count("notifications", "user_id = ?", ali.userId())).isEqualTo(1);
+		assertThat(count("notifications", "user_id = ?", veli.userId())).isEqualTo(1);
+	}
+
+	// 5 adet @100: nakit 50.000 − 500 − komisyon 1,00 = 49.499, pozisyon 500, toplam 49.999.
+	@Test
+	@DisplayName("FR-LGE-15 / INV-05 emir gerçekleşirken gelen bitiş emri bekler, bitiş değeri o emri içerir")
+	void emirSirasindaBitis() throws Exception {
+		clock.set(LOGIN.plusHours(1));
+
+		late(() -> orderService.createOrder(ali.userId(), new DtoOrderIU(aliPortfolio, instrumentId, OrderSide.BUY,
+				OrderType.MARKET, BigDecimal.valueOf(5))), () -> finishLeague(leagueId)).andExpect(status().isOk());
+
+		assertThat(jdbcTemplate.queryForObject(
+				"SELECT final_value FROM league_members WHERE league_id = ? AND user_id = ?", BigDecimal.class, leagueId,
+				ali.userId())).isEqualTo("49999.00");
+		assertInvariants(aliPortfolio);
 	}
 
 	// Ali'nin emri commit edilmemişken Veli'ninki sonuçlanır. Kilit ForUpdate olsaydı Veli beklerdi.
@@ -164,10 +184,8 @@ class LeagueConcurrencyTest extends TradingIntegrationTest {
 		assertNothingPending();
 	}
 
-	// Lig bitişinin emirleri ilgilendiren kısmı.
 	private void finish() {
-		leagueRepository.findByIdForUpdate(leagueId).orElseThrow().setStatus(LeagueStatus.FINISHED);
-		orderService.cancelPendingOrders(List.of(aliPortfolio, veliPortfolio));
+		leagueService.finish(leagueId);
 	}
 
 	private void assertNothingPending() {
