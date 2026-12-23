@@ -3,6 +3,10 @@
 simulator:
   enabled: false
 
+# Bekleyen emirleri test işletir: POST /api/test/orders/process-pending (NFR-TST-03).
+order-queue:
+  enabled: false
+
 # Her rolden hazır test kullanıcısı (NFR-TST-06), CiTestUserInitializer açılışta oluşturur.
 # Şifre ortam değişkeninden gelir ve varsayılanı yoktur: eksikse uygulama açılmaz.
 test-users:

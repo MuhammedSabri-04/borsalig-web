@@ -38,6 +38,11 @@ simulator:
   # Bir adım bitince sonrakine kadar beklenen süre (FR-SIM-02).
   interval-seconds: 5
 
+# Piyasa açılınca bekleyen emirleri işleyen görev (FR-TRD-20). test ve ci profillerinde kapalıdır.
+order-queue:
+  enabled: true
+  interval-seconds: 5
+
 management:
   endpoints:
     web:

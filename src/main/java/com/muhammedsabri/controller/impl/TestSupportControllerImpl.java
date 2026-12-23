@@ -1,4 +1,4 @@
-// P-6.6 – Testin fiyatı ve saati belirlediği adresler
+// P-6.6 – Testin fiyatı ve saati belirlediği adresler, P-7.5 – kuyruğu çalıştırdığı adres
 package com.muhammedsabri.controller.impl;
 
 import java.time.LocalDateTime;
@@ -19,6 +19,7 @@ import com.muhammedsabri.controller.RestBaseController;
 import com.muhammedsabri.controller.RootEntity;
 import com.muhammedsabri.dto.DtoTestClock;
 import com.muhammedsabri.dto.DtoTestPriceIU;
+import com.muhammedsabri.service.IOrderQueueService;
 import com.muhammedsabri.service.IPriceService;
 
 import jakarta.validation.Valid;
@@ -34,6 +35,7 @@ import lombok.RequiredArgsConstructor;
 public class TestSupportControllerImpl extends RestBaseController implements ITestSupportController {
 
 	private final IPriceService priceService;
+	private final IOrderQueueService orderQueueService;
 	private final MutableClock clock;
 
 	@Override
@@ -54,5 +56,13 @@ public class TestSupportControllerImpl extends RestBaseController implements ITe
 			clock.set(now);
 		}
 		return ok(new DtoTestClock(LocalDateTime.now(clock)));
+	}
+
+	// Canlıda OrderQueueJob'un 5 saniyede bir yaptığı iş: test beklemeden kendisi çalıştırır (NFR-TST-03).
+	@Override
+	@PostMapping("/orders/process-pending")
+	public RootEntity<Void> processPendingOrders() {
+		orderQueueService.processPending();
+		return ok(null);
 	}
 }

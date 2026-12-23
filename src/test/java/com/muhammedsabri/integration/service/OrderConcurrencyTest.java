@@ -139,6 +139,70 @@ class OrderConcurrencyTest extends TradingIntegrationTest {
 		assertInvariants(ali.portfolioId());
 	}
 
+	// Kuyruk emri gerçekleştirmiş ama commit etmemişken kullanıcı iptal ister.
+	@Test
+	@DisplayName("FR-TRD-20 / FR-TRD-22 kuyruk emri işlerken gelen iptal 409 alır, emir FILLED kalır")
+	void kuyrukIslerkenIptal() throws Exception {
+		Long orderId = pendingBuy(5);
+
+		late(() -> orderService.processPendingOrder(orderId), () -> cancel(ali, orderId))
+				.andExpect(status().isConflict()).andExpect(jsonPath("$.exception.code").value("1003"));
+
+		assertOrder(orderId, "FILLED", "499.00", "0.00");
+	}
+
+	// Kuyruk emri bekliyor diye okumuşken kullanıcının iptali commit edilir.
+	@Test
+	@DisplayName("FR-TRD-20 / FR-TRD-22 iptal önce biterse kuyruk emri gerçekleştirmez, kuyruk da hata vermez")
+	void iptalKuyruktanOnce() throws Exception {
+		Long orderId = pendingBuy(5);
+
+		late(() -> orderService.cancel(ali.userId(), orderId), this::processPending).andExpect(status().isOk());
+
+		assertOrder(orderId, "CANCELLED", "1000.00", "0.00");
+	}
+
+	@Test
+	@DisplayName("FR-TRD-28 / FR-TRD-20 kuyrukta hata alan emir blokajıyla bekler, sıradaki işlenir; sonraki turda gerçekleşir")
+	void kuyruktaYaridaKalanEmir() throws Exception {
+		ali = investor("10000.00");
+		Long failing = pendingBuy(7);
+		clock.set(LOGIN);
+		Long next = orderId(order(ali, OrderSide.BUY, instrumentId, 1));
+		clock.set(LOGIN.plusHours(1));
+
+		jdbcTemplate.execute("ALTER TABLE trades ADD CONSTRAINT ck_test_fail CHECK (quantity <> 7) NOT VALID");
+		try {
+			processPending();
+		} finally {
+			jdbcTemplate.execute("ALTER TABLE trades DROP CONSTRAINT ck_test_fail");
+		}
+		// 7 adetlik emrin 701,40'ı bloke kalır, sadece 1 adetlik emir (100,20) ödenir.
+		assertOrder(failing, "PENDING", "9899.80", "701.40");
+		assertOrder(next, "FILLED", "9899.80", "701.40");
+
+		processPending();
+		assertOrder(failing, "FILLED", "9198.40", "0.00");
+	}
+
+	// Piyasa 11:00'de açılır. Emir 10:00'da verilir ve bekler, sonra saat açılışa alınır.
+	private Long pendingBuy(int quantity) throws Exception {
+		instrumentId = addInstrument(addMarket("11:00", "18:00", true), addSector());
+		clock.set(LOGIN);
+		Long orderId = orderId(order(ali, OrderSide.BUY, instrumentId, quantity)
+				.andExpect(jsonPath("$.data.status").value("PENDING")));
+		clock.set(LOGIN.plusHours(1));
+		return orderId;
+	}
+
+	private void assertOrder(Long orderId, String status, String cash, String reservedCash) {
+		assertThat(jdbcTemplate.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId))
+				.isEqualTo(status);
+		assertThat(cash(ali.portfolioId())).isEqualTo(cash);
+		assertThat(reservedCash(ali.portfolioId())).isEqualTo(reservedCash);
+		assertInvariants(ali.portfolioId());
+	}
+
 	// İki isteği aynı anda başlatır, durum kodlarını döner.
 	private List<Integer> together(OrderSide side, int quantity) {
 		CyclicBarrier start = new CyclicBarrier(2);

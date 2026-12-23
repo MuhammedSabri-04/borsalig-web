@@ -1,4 +1,4 @@
-// P-7.6 – Emir kuralları: alım, satım, ret, blokaj, liste ve iptal
+// P-7.6 – Emir kuralları: alım, satım, ret, blokaj, liste, iptal ve kuyruk
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,6 +25,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -503,6 +504,127 @@ class OrderServiceImplTest {
 		assertThat(portfolio.getReservedCash()).isEqualTo("501.00");
 	}
 
+	// ---- Kuyruk: açılışta gerçekleşme ----
+
+	// Emir 100'den verilir, 1.002,00 bloke olur. Ödenen, açılış fiyatının tutarıdır.
+	@ParameterizedTest(name = "açılış {0} → nakit {1}")
+	@CsvSource({ "102.0000, 8977.96, 2.04", "98.0000, 9018.04, 1.96", "100.0000, 8998.00, 2.00",
+			"105.0000, 8947.90, 2.10" })
+	@DisplayName("FR-TRD-20 / FR-TRD-27 bekleyen alım açılış fiyatından gerçekleşir: fiyat artsa da düşse de aynı kalsa da")
+	void acilistaAlim(String openingPrice, String cash, String commission) {
+		marketOpen(false);
+		buy(10);
+		price(openingPrice);
+
+		open(orders.getFirst());
+
+		assertThat(orders.getFirst().getStatus()).isEqualTo(OrderStatus.FILLED);
+		assertThat(portfolio.getCashBalance()).isEqualTo(cash);
+		assertThat(portfolio.getReservedCash()).isEqualTo("0.00");
+		assertHolding(10, 0, openingPrice);
+		assertThat(trades).singleElement().satisfies(trade -> {
+			assertThat(trade.getPrice()).isEqualTo(openingPrice);
+			assertThat(trade.getCommission()).isEqualTo(commission);
+		});
+	}
+
+	@ParameterizedTest(name = "açılış {0} → nakit {1}")
+	@CsvSource({ "102.0000, 11017.96", "98.0000, 10978.04", "100.0000, 10998.00" })
+	@DisplayName("FR-TRD-20 / FR-TRD-26 bekleyen satış açılış fiyatından gerçekleşir, bloke adet çözülür")
+	void acilistaSatis(String openingPrice, String cash) {
+		holding(15, 0, "100.0000");
+		marketOpen(false);
+		sell(10);
+		price(openingPrice);
+
+		open(orders.getFirst());
+
+		assertThat(orders.getFirst().getStatus()).isEqualTo(OrderStatus.FILLED);
+		assertThat(portfolio.getCashBalance()).isEqualTo(cash);
+		assertHolding(5, 0, "100.0000");
+	}
+
+	@ParameterizedTest(name = "nakit {0}, {1} → {2}")
+	@CsvSource({ "1000.00, 99.0000, 101.0000", "1002.00, 100.0000, 102.0000" })
+	@DisplayName("FR-TRD-21 açılış fiyatına nakit yetmezse emir REJECTED olur, para geri açılır, hata fırlatılmaz")
+	void acilistaBakiyeYetmez(String cash, String price, String openingPrice) {
+		cash(cash);
+		price(price);
+		marketOpen(false);
+		buy(10);
+		price(openingPrice);
+
+		open(orders.getFirst());
+
+		assertThat(orders.getFirst().getStatus()).isEqualTo(OrderStatus.REJECTED);
+		assertThat(orders.getFirst().getRejectReason())
+				.isEqualTo("Yetersiz bakiye: kullanılabilir nakit bu alıma yetmiyor");
+		assertThat(portfolio.getCashBalance()).isEqualTo(cash);
+		assertThat(portfolio.getReservedCash()).isEqualTo("0.00");
+		assertThat(holding).isNull();
+		assertThat(trades).isEmpty();
+	}
+
+	// A 601,20 ister, 1.000 − 400,80 = 599,20 kalmıştır. A'nın parası açılınca B (480,96) gerçekleşir.
+	@Test
+	@DisplayName("FR-TRD-21 işlenen emir diğer bekleyen emrin blokajını harcayamaz")
+	void digerEmrinBlokaji() {
+		cash("1000.00");
+		marketOpen(false);
+		buy(5);
+		buy(4);
+		Order a = orders.get(0);
+		Order b = orders.get(1);
+		price("120.0000");
+
+		open(a);
+		assertThat(a.getStatus()).isEqualTo(OrderStatus.REJECTED);
+		assertThat(portfolio.getReservedCash()).isEqualTo("400.80");
+
+		open(b);
+		assertThat(b.getStatus()).isEqualTo(OrderStatus.FILLED);
+		assertThat(portfolio.getCashBalance()).isEqualTo("519.04");
+		assertThat(portfolio.getReservedCash()).isEqualTo("0.00");
+	}
+
+	@Test
+	@DisplayName("FR-TRD-27 501,00 bloke edilen alım açılışta 98'den gerçekleşir: nakit 509,02, kayıtta 501,00 kalır")
+	void blokajKayittaKalir() {
+		cash("1000.00");
+		marketOpen(false);
+		buy(5);
+		price("98.0000");
+
+		open(orders.getFirst());
+
+		assertThat(portfolio.getCashBalance()).isEqualTo("509.02");
+		assertThat(portfolio.getReservedCash()).isEqualTo("0.00");
+		assertThat(orders.getFirst().getReservedAmount()).isEqualTo("501.00");
+		assertThat(DtoOrder.from(orders.getFirst(), trades.getFirst()).reservedAmount()).isNull();
+	}
+
+	@Test
+	@DisplayName("FR-TRD-20 iptal edilmiş, silinmiş ya da piyasası hâlâ kapalı emir işlenmez")
+	void islenmeyenEmirler() {
+		marketOpen(false);
+		buy(5);
+		Order order = orders.getFirst();
+		when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+		when(orderRepository.findById(99L)).thenReturn(Optional.empty());
+
+		service.processPendingOrder(1L);
+		assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING);
+		assertThat(portfolio.getReservedCash()).isEqualTo("501.00");
+
+		cancel(order);
+		open(order);
+		service.processPendingOrder(99L);
+		assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+		assertThat(portfolio.getCashBalance()).isEqualTo("10000.00");
+		assertThat(portfolio.getReservedCash()).isEqualTo("0.00");
+		assertThat(trades).isEmpty();
+	}
+
 	// ---- Liste ----
 
 	@Test
@@ -527,6 +649,13 @@ class OrderServiceImplTest {
 	}
 
 	// ---- Yardımcılar ----
+
+	// Piyasa açılır ve kuyruk bu emri işler.
+	private void open(Order order) {
+		marketOpen(true);
+		when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+		service.processPendingOrder(1L);
+	}
 
 	private DtoOrder cancel(Order order) {
 		when(orderRepository.findById(1L)).thenReturn(Optional.of(order));

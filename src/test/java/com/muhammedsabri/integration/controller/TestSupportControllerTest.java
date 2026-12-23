@@ -1,4 +1,4 @@
-// P-6.8 – Test adresleri: fiyat ve saat
+// P-6.8 – Test adresleri: fiyat ve saat, P-7.7 – bekleyen emirler
 package com.muhammedsabri.integration.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,13 +18,19 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.muhammedsabri.model.RoleName;
+import com.muhammedsabri.scheduled.OrderQueueJob;
 import com.muhammedsabri.support.AuthIntegrationTest;
 
 // En az yetkili rol olan İzleyici'yle çağrılır: bu adresler giriş ister ama yetki kodu istemez.
 class TestSupportControllerTest extends AuthIntegrationTest {
+
+	@Autowired
+	private ObjectProvider<OrderQueueJob> orderQueueJob;
 
 	private String viewer;
 
@@ -88,11 +94,21 @@ class TestSupportControllerTest extends AuthIntegrationTest {
 		assertThat(clock.instant()).isCloseTo(Instant.now(), within(1, ChronoUnit.MINUTES));
 	}
 
+	// Emirlerin gerçekten işlendiğini OrderQueueTest gösterir.
+	@Test
+	@DisplayName("NFR-TST-03 kuyruk test adresiyle işletilir, test profilinde kendiliğinden çalışan görev yoktur")
+	void kuyrukAdresi() throws Exception {
+		mockMvc.perform(withToken(post("/api/test/orders/process-pending"), viewer)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.result").value(true));
+		assertThat(orderQueueJob.getIfAvailable()).isNull();
+	}
+
 	@Test
 	@DisplayName("NFR-SEC-04 test adresleri giriş ister, tokensız 401 alır")
 	void tokensiz() throws Exception {
 		mockMvc.perform(post("/api/test/prices/THYAO").param("price", "1")).andExpect(status().isUnauthorized());
 		mockMvc.perform(post("/api/test/clock")).andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/test/orders/process-pending")).andExpect(status().isUnauthorized());
 	}
 
 	private void assertBistOpen(boolean open) throws Exception {

@@ -3,6 +3,7 @@ package com.muhammedsabri.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -88,6 +89,12 @@ public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 
 	protected ResultActions cancel(Investor investor, Long orderId) throws Exception {
 		return mockMvc.perform(withToken(post("/api/v1/orders/" + orderId + "/cancel"), investor.token()));
+	}
+
+	// Canlıda OrderQueueJob'un yaptığı iş. Saat ileri alınmış olabileceği için yeni alınan bir token'la çağrılır.
+	protected ResultActions processPending() throws Exception {
+		return mockMvc.perform(withToken(post("/api/test/orders/process-pending"), register(newEmail())))
+				.andExpect(status().isOk());
 	}
 
 	// Cevaptaki emrin id'si.

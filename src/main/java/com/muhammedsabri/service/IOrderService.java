@@ -1,4 +1,4 @@
-// P-7.3 – Emir servisi sözleşmesi, P-7.4 – liste ve iptal
+// P-7.3 – Emir servisi sözleşmesi, P-7.4 – liste ve iptal, P-7.5 – bekleyen emrin işlenmesi
 package com.muhammedsabri.service;
 
 import com.muhammedsabri.dto.DtoOrder;
@@ -17,4 +17,7 @@ public interface IOrderService {
 
 	// Sadece PENDING emir iptal edilir, blokajı çözülür.
 	DtoOrder cancel(Long userId, Long orderId);
+
+	// Kuyruk çağırır: bekleyen emri o andaki fiyatla gerçekleştirir, kural tutmuyorsa hata vermeden REJECTED yapar.
+	void processPendingOrder(Long orderId);
 }

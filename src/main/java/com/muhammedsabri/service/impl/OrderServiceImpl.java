@@ -1,4 +1,4 @@
-// P-7.3 – Emir servisi: alım, satım, ret ve blokaj, P-7.4 – liste ve iptal
+// P-7.3 – Emir servisi: alım, satım, ret ve blokaj, P-7.4 – liste ve iptal, P-7.5 – bekleyen emir
 package com.muhammedsabri.service.impl;
 
 import java.math.BigDecimal;
@@ -78,9 +78,7 @@ public class OrderServiceImpl implements IOrderService {
 		// Buraya kadar portföy ve pozisyon değişmedi: ret durumunda commit edilen tek şey REJECTED emirdir.
 		String rejectReason = rejectReason(order, holding);
 		if (rejectReason != null) {
-			order.setStatus(OrderStatus.REJECTED);
-			order.setRejectReason(rejectReason);
-			orderRepository.save(order);
+			reject(order, rejectReason);
 			throw new OrderRejectedException(rejectReason);
 		}
 		if (marketService.isOpen(instrument.getMarket())) {
@@ -113,6 +111,36 @@ public class OrderServiceImpl implements IOrderService {
 		releaseReservation(order, findHolding(order));
 		order.setStatus(OrderStatus.CANCELLED);
 		return DtoOrder.from(order, null);
+	}
+
+	// Emrin verildiği andaki fiyat burada hiç kullanılmaz: açılış fiyatı yükselmiş, düşmüş ya da aynı kalmış olabilir,
+	// kurallar ve tutarlar baştan hesaplanır. Fiyat, varlık okunurken bir kez alınır: denetlenen ile ödenen aynıdır.
+	@Override
+	@Transactional
+	public void processPendingOrder(Long orderId) {
+		Order order = orderRepository.findById(orderId).orElse(null);
+		// Kuyruk listeyi okuduktan sonra kullanıcı iptal etmiş ya da piyasa kapanmış olabilir.
+		if (order == null || order.getStatus() != OrderStatus.PENDING
+				|| !marketService.isOpen(order.getInstrument().getMarket())) {
+			return;
+		}
+		Holding holding = findHolding(order);
+		// Önce emrin kendi blokajı çözülür, yoksa kendi ayırdığı para "kullanılamaz" sayılırdı. Diğer bekleyen
+		// emirlerin blokajı durur: onların parası harcanmaz.
+		releaseReservation(order, holding);
+		String rejectReason = rejectReason(order, holding);
+		if (rejectReason != null) {
+			// Hata fırlatılmaz: karşıda istek yapan kimse yok. Kullanıcı nedeni emir listesinde görür.
+			reject(order, rejectReason);
+			return;
+		}
+		fill(order, holding);
+	}
+
+	private void reject(Order order, String reason) {
+		order.setStatus(OrderStatus.REJECTED);
+		order.setRejectReason(reason);
+		orderRepository.save(order);
 	}
 
 	// Emrin varlığından portföyde hiç yoksa null.

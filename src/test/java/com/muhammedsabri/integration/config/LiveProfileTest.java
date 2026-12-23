@@ -1,4 +1,4 @@
-// P-6.8 – Uygulamanın canlıdaki (profilsiz) ayarla davranışı
+// P-6.8 – Uygulamanın canlıdaki (profilsiz) ayarla davranışı, P-7.7 – bekleyen emir görevi
 package com.muhammedsabri.integration.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,6 +22,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -40,7 +41,8 @@ import com.muhammedsabri.support.TestcontainersConfiguration;
 @Import(TestcontainersConfiguration.class)
 @AutoConfigureMockMvc
 @SpringBootTest(classes = BorsaligWebApplication.class, properties = {
-		"jwt.secret=${random.uuid}${random.uuid}", "simulator.interval-seconds=1" })
+		"jwt.secret=${random.uuid}${random.uuid}", "simulator.interval-seconds=1",
+		"order-queue.interval-seconds=1" })
 @DirtiesContext
 class LiveProfileTest {
 
@@ -54,6 +56,8 @@ class LiveProfileTest {
 	private ISimulatorService simulatorService;
 	@Autowired
 	private InstrumentRepository instrumentRepository;
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
 
 	// Token'ın geçerli olduğu /users/me ile gösterilir: 404'ün nedeni giriş değil, adresin hiç olmamasıdır.
 	@Test
@@ -69,6 +73,7 @@ class LiveProfileTest {
 		mockMvc.perform(withToken(post("/api/test/prices/THYAO?price=1"), token)).andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.exception.message").value("Adres bulunamadı"));
 		mockMvc.perform(withToken(post("/api/test/clock"), token)).andExpect(status().isNotFound());
+		mockMvc.perform(withToken(post("/api/test/orders/process-pending"), token)).andExpect(status().isNotFound());
 		assertThat(testClock.getIfAvailable()).isNull();
 	}
 
@@ -87,6 +92,27 @@ class LiveProfileTest {
 		BigDecimal ilk = btcPrice();
 
 		await().atMost(Duration.ofSeconds(10)).until(() -> btcPrice().compareTo(ilk) != 0);
+	}
+
+	// Kripto her an açık olduğu için API'den bekleyen emir verilemez, kayıt SQL ile eklenir.
+	@Test
+	@DisplayName("FR-TRD-20 canlı ayarda bekleyen emir, piyasası açıksa kendiliğinden gerçekleşir")
+	void bekleyenEmirKendiligindenIslenir() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("""
+				{"email": "kuyruk@test.local", "password": "dogru-sifre", "displayName": "Ali"}"""))
+				.andExpect(status().isOk());
+		Long portfolioId = jdbcTemplate.queryForObject("""
+				UPDATE portfolios SET reserved_cash = 5000
+				WHERE user_id = (SELECT id FROM users WHERE email = 'kuyruk@test.local') RETURNING id""", Long.class);
+		Long orderId = jdbcTemplate.queryForObject("""
+				INSERT INTO orders (portfolio_id, instrument_id, side, quantity, status, reserved_amount, created_at)
+				VALUES (?, (SELECT id FROM instruments WHERE symbol = 'ETH'), 'BUY', 1, 'PENDING', 5000, now())
+				RETURNING id""", Long.class, portfolioId);
+
+		await().atMost(Duration.ofSeconds(10)).until(() -> "FILLED".equals(
+				jdbcTemplate.queryForObject("SELECT status FROM orders WHERE id = ?", String.class, orderId)));
+		assertThat(jdbcTemplate.queryForObject("SELECT reserved_cash FROM portfolios WHERE id = ?", BigDecimal.class,
+				portfolioId)).isEqualTo("0.00");
 	}
 
 	private static MockHttpServletRequestBuilder withToken(MockHttpServletRequestBuilder request, String token) {

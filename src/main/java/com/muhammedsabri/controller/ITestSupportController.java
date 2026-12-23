@@ -1,4 +1,4 @@
-// P-6.6 – Test adresleri sözleşmesi
+// P-6.6 – Test adresleri sözleşmesi, P-7.5 – bekleyen emirler
 package com.muhammedsabri.controller;
 
 import java.time.LocalDateTime;
@@ -12,4 +12,6 @@ public interface ITestSupportController {
 
 	// now verilmezse gerçek saate dönülür.
 	RootEntity<DtoTestClock> setClock(LocalDateTime now);
+
+	RootEntity<Void> processPendingOrders();
 }
