@@ -11,7 +11,9 @@ export default function ErrorView({ error, onRetry }) {
       {error.status === 0 && (
         <p>İnternet bağlantını kontrol et. Sunucu uyuyorsa açılması 1–2 dakika sürebilir.</p>
       )}
-      <Button onClick={() => onRetry()}>Tekrar dene</Button>
+      <Button data-testid="retry" onClick={() => onRetry()}>
+        Tekrar dene
+      </Button>
     </div>
   );
 }

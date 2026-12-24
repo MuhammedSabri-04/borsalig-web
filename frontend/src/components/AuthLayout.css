@@ -1,0 +1,145 @@
+/* P-11.3 – Çubukların ölçüsü ekran yüksekliğine göre değişir. Form da aynı ölçülerden hesaplanır:
+   üstten iki çubuk ve iki boşluk aşağıda, yani "Sen" satırının hizasında başlar. */
+.auth {
+  --bar: clamp(38px, 7vh, 68px);
+  --bar-gap: 10px;
+  --bars-top: clamp(28px, 7vh, 80px);
+  --panel-side: 48px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 32rem;
+  min-height: 100dvh;
+}
+
+.auth-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  padding: var(--bars-top) 0 48px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.auth-panel h1 {
+  padding: 0 var(--panel-side);
+  font-size: clamp(4.5rem, 13vh, 8rem);
+  line-height: 0.9;
+}
+
+.auth-panel p {
+  padding: 14px var(--panel-side) 0;
+  font-size: var(--text-xl);
+}
+
+/* Çubuklar sol kenara yapışık, sıra düştükçe kısalır */
+.auth-ranking {
+  display: grid;
+  gap: var(--bar-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-display);
+  font-size: calc(var(--bar) * 0.62);
+  font-weight: 800;
+}
+
+.auth-ranking li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--bar);
+  padding: 0 24px 0 var(--panel-side);
+}
+
+.auth-ranking li:nth-child(1) {
+  width: 90%;
+  background: var(--color-rank-1);
+}
+
+.auth-ranking li:nth-child(2) {
+  width: 78%;
+  background: var(--color-rank-2);
+}
+
+.auth-ranking li:nth-child(3) {
+  width: 67%;
+  height: calc(var(--bar) * 1.75);
+  background: var(--color-accent);
+  color: var(--color-text);
+  font-size: calc(var(--bar) * 1.2);
+}
+
+.auth-ranking li:nth-child(4) {
+  width: 54%;
+  background: var(--color-rank-4);
+}
+
+.auth-ranking li:nth-child(5) {
+  width: 42%;
+  background: var(--color-rank-5);
+}
+
+.auth-ranking span {
+  font-family: var(--font-body);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.auth-form {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: calc(var(--bars-top) + 2 * (var(--bar) + var(--bar-gap))) 56px 32px;
+}
+
+.auth-form h2 {
+  font-family: var(--font-display);
+  font-size: var(--display-md);
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.auth-form form {
+  display: grid;
+  gap: 14px;
+}
+
+.auth-form .button {
+  min-height: 52px;
+  margin-top: 4px;
+}
+
+/* Dar ekranda petrol bölüm üste geçer, mobildeki gibi */
+@media (width < 56.25em) {
+  .auth {
+    --bar: 1.625rem;
+    --bar-gap: 7px;
+    --panel-side: 24px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .auth-panel {
+    gap: 24px;
+    padding: 28px 0 24px;
+  }
+
+  .auth-panel h1 {
+    font-size: var(--display-lg);
+    line-height: 0.95;
+  }
+
+  .auth-panel p {
+    padding-top: 8px;
+    font-size: var(--text-base);
+  }
+
+  .auth-ranking span {
+    font-size: var(--text-base);
+  }
+
+  .auth-form {
+    max-width: 32rem;
+    padding: 32px 24px;
+  }
+}

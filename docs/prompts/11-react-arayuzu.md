@@ -35,6 +35,7 @@ tags: [borsalig, ydg, pdd, prompts, react, arayuz]
 | Token | `localStorage` | Sayfa yenilenince oturum sürer. XSS riski raporda belirtilir: sayfaya kötü niyetli kod girerse token'ı okuyabilir. Önlem: React metni kaçışlı yazar, `dangerouslySetInnerHTML` kullanılmaz |
 | Veri okuma | Küçük bir `useApi` hook'u | Ek kütüphane gerekmez. Periyodik yenileme ve eski cevabı yok sayma tek yerde |
 | Hitap | Arayüz metinleri tasarımdaki gibi "sen" diliyle, backend mesajları olduğu gibi | Tasarım böyle yazılmış. Mobil 02'deki "siz"li metinler yerine tasarımdakiler kullanılır |
+| Tasarım yönergeleri | Sayfa Taste Skill 2.6 yönergesiyle tasarlanır, parça bitince Impeccable ile denetlenir. İkisi aynı anda kullanılmaz. Bu dosyadaki tasarım diliyle çelişirlerse bu dosya geçerlidir | Kullanıcının 24 Ara kararı: arayüz yapay zekâ kalıbı gibi görünmesin. İki yönerge aynı anda birbirini bozabilir |
 | Adresler | Türkçe, Türkçe karaktersiz (`/piyasalar`, `/ligler/12`) | Kullanıcının gördüğü metin Türkçedir. Dosya ve değişken adları İngilizce kalır |
 
 ## Tasarım dili (mobil ile ortak)
@@ -43,8 +44,9 @@ tags: [borsalig, ydg, pdd, prompts, react, arayuz]
 |---|---|---|
 | `--color-primary` | `#0B4A58` | Menü, başlık bandı, ana buton, bağlantı |
 | `--color-primary-dark` | `#07343F` | Üstüne gelince |
+| `--color-primary-light` | `#2E6C7A` | Petrol zemin üstünde çizgi ve üstüne gelince |
 | `--color-on-primary-soft` | `#C9DEE2` | Petrol zemin üstünde ikincil metin |
-| `--color-accent` | `#FFC36B` | Kendi satırın, seçili sekme çizgisi, bildirim rozeti. Beyaz zeminde ince çizgi olarak `#D9820F` (`--color-accent-on-light`) |
+| `--color-accent` | `#FFC36B` | Tek anlamı "sen buradasın": sıralamada kendi satırın, menüde açık olan sayfa, petrol zeminde seçili sekme. Bir de bildirim rozeti. Beyaz zeminde ince çizgi olarak `#D9820F` (`--color-accent-on-light`) |
 | `--color-text` / `--color-text-soft` | `#0C2127` / `#4E656C` | Ana metin / ikincil metin |
 | `--color-line` / `--color-input` | `#CFDBDE` / `#7F969C` | Satır çizgisi / form alanı kenarı |
 | `--color-surface-soft` / `--color-skeleton` | `#E9F0F1` / `#D5E1E3` | Soluk zemin / yükleniyor kutuları |
@@ -52,10 +54,10 @@ tags: [borsalig, ydg, pdd, prompts, react, arayuz]
 | `--color-rank-1`, `-2`, `-4`, `-5` | `#2E6C7A` · `#3A7A88` · `#245E6B` · `#33717F` | Giriş ekranındaki örnek sıralamanın çubukları (3. çubuk kehribar) |
 | Rozetler (zemin / yazı) | yeşil `#DDF1E5` / `#0A6B3D` · sarı `#FFEBCB` / `#7A4A00` · kırmızı `#FBE3E1` / `#A8231C` · gri `#E9F0F1` / `#4E656C` | Gerçekleşti, Devam ediyor · Bekliyor, Başlamadı · Reddedildi · İptal edildi, Bitti |
 
-- **Yazı:** gövde Sofia Sans 16 px (400, 600, 700). Başlık, sembol ve büyük sayı Sofia Sans Extra Condensed (700, 800). Sayılar `tabular-nums`.
+- **Yazı:** gövde Sofia Sans 16 px (400, 600, 700). Başlık, sembol ve büyük sayı Sofia Sans Extra Condensed (700, 800). Sayılar `tabular-nums`. Boylar `tokens.css`'te `rem` olarak durur (14, 15, 16, 18, 20 gövde; 26, 34, 50 başlık), başka dosyada `px` yazı boyu yazılmaz. Tıklanan her şey en az 44 px.
 - **Biçim:** köşe 4 px, gölge yok, bölümler çizgi veya soluk zeminle ayrılır. Yeşil ve kırmızı sadece kâr/zarar ve durum için kullanılır.
 - **İmza öğesi:** lig sıralamasında kullanıcının kendi satırı kehribar zeminli ve "Sen" yazılı.
-- **Web yerleşimi:** solda 232 px petrol menü, sağda içerik (en fazla 1200 px). Mobildeki satır listeleri web'de tablo olur. 900 px altında menü üst çubuğa iner ve düğmeyle açılır.
+- **Web yerleşimi:** solda 232 px petrol menü, sağda içerik (en fazla 1200 px). Mobildeki satır listeleri web'de tablo olur. 900 px altında menü üst çubuğa iner ve düğmeyle açılır; eşik `em` ile yazılır (56.25em), tarayıcısında yazıyı büyüten kullanıcıda düzen sıkışmaz.
 
 ## Sayfalar
 
@@ -91,6 +93,7 @@ Bu iş frontend/ klasöründeki React uygulamasıdır. JavaScript (TypeScript yo
 - Her veri sayfası dört durumu gösterir: yükleniyor (gri kutular), hata ("Tekrar dene"), boş (sayfaya özel metin), veri. Yazma sürerken buton kapalıdır, istek iki kez gitmez.
 - Buton ve menü yetki koduna göre gizlenir, rol adına bakılmaz. Bu sadece görünüştür, asıl kontrol backend'dedir.
 - Etkileşimli her elemanda ve testin okuyacağı her değerde data-testid: İngilizce, küçük harf, tireli (login-submit, instrument-row-THYAO, portfolio-available-cash).
+- Yapay zekâ kalıbı görünümden kaçın: kart ızgarası, degrade, gölge, parlama, öğenin solunda renkli şerit, büyük harfli küçük üst başlık, süs rozeti ve süs simgesi yok. Metin kısa ve somut, uydurma sayı veya vaat yok.
 - Form alanlarının etiketi vardır, tıklanan şey gerçek button veya a elemanıdır, klavyeyle kullanılabilir.
 - Her dosyanın ilk satırı: // P-11.x – kısa açıklama
 ```
@@ -136,12 +139,13 @@ Sol menü (gereken kod "Sayfalar" tablosunda; öğesi kalmayan grubun başlığ�
 - Yönetim: Kullanıcılar, Roller ve yetkiler, Piyasa yönetimi, Raporlar
 - Altta: kullanıcının adı ve rolü, Profil, Çıkış yap
 Menüye sadece sayfası yazılmış öğeler eklenir, boş sayfaya giden bağlantı olmaz.
+Açık olan sayfanın öğesi, sıralamadaki "Sen" satırı gibi sol kenara yapışık kehribar çubuktur. Dar ekranda menü çubuğu kaydırınca üstte kalır. İlk Tab ile "İçeriğe geç" bağlantısı görünür.
 
-Giriş: solda petrol zemin üstünde "BorsaLig – Sanal parayla al sat, arkadaşlarını geç." ve 3. satırı kehribar "Sen" olan örnek sıralama, sağda form. 401 mesajı formun altında; şifre temizlenir, e-posta kalır.
+Giriş: solda petrol zemin üstünde "BorsaLig – Sanal parayla al sat, arkadaşlarını geç." ve 3. satırı kehribar "Sen" olan örnek sıralama, sağda form. Geniş ekranda sıralama baskındır ve form "Sen" satırının hizasından başlar; dar ekran mobil tasarımla aynıdır. 401 mesajı formun altında; şifre temizlenir ve odak şifre alanına gider, e-posta kalır.
 Kayıt: görünen ad, e-posta, şifre. "Hesabın 100.000 ₺ sanal parayla açılır. Gerçek para yatırılmaz." 400 alanın altında, 409 e-posta alanının altında. Başarıda ayrıca giriş yapmadan ana sayfa açılır.
-Form kontrolü: e-posta biçimi, şifre en az 8 karakter, ad 1–50. Hatalıysa istek gitmez.
+Form kontrolü: e-posta biçimi, şifre en az 8 karakter, ad 1–50. Hatalıysa istek gitmez ve odak ilk hatalı alana gider. Gönderim sürerken buton odağını kaybetmez, yeni tıklama yok sayılır.
 Ana sayfa şimdilik sadece karşılama metni ve rol; bölümleri P-11.9'da gelir. Bilinmeyen adreste "Sayfa bulunamadı", beklenmeyen arayüz hatasında "Bir şeyler ters gitti" ve "Sayfayı yenile".
-testid: login-email, login-password, login-submit, login-error, register-name, register-email, register-password, register-submit, nav-<öğe>, logout, current-user.
+testid: login-email, login-password, login-submit, login-error, go-register, register-name, register-email, register-password, register-submit, register-error, go-login, nav-<öğe>, nav-toggle, skip-link, logout, current-user, go-home, retry, reload. Alan hatası <alan>-error, şifre gözü <alan>-toggle.
 ```
 
 ### P-11.4 – Spring Boot'a gömme #birlikte
@@ -281,3 +285,4 @@ testid: watchlist-add, alert-create, alert-price, alert-submit, notification-bad
 | 24 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Renkler ve metinler kullanıcının tasarım dosyasından çıkarıldı. Paket sürümleri, Vite çıktı klasörü ve yazı tiplerindeki ₺ eksikliği geçici klasörde denendi | Tasarım kaynağı ve kapsam (takip, alarm, bildirim) kullanıcının kararı | |
 | 24 Ara | P-11.1 | Claude Opus 5.6 (Claude Code, VS Code) | `frontend/` iskeleti: Vite, React, react-router, tasarım renkleri ve yazı tipleri, logo, geçici deneme sayfası. 5173'ten açılan sayfa yönlendirmeyle 8080'deki backend'den 401 (kod 1005) aldı; kopya klasörde `npm ci` ve `npm run build` geçti, çıktı `target/classes/static`'e düştü. Kilit dosyasında Linux paketleri de var (CI Ubuntu) | Deneme sayfası cevabın gövdesini okumuyordu, tarayıcı isteği bitmemiş sayıyordu; gövde okunuyor | |
 | 24 Ara | P-11.2 | Claude Opus 5.6 (Claude Code, VS Code) | API istemcisi ve 8 modül dosyası, oturum (`AuthContext`), sayfa kapıları (`RequireAuth`), `useApi`, sayı ve zaman biçimi, etiketler, ilk ortak bileşenler. Denendi: sahte cevaplarla 35 istemci ve biçim, 16 `useApi` kontrolü; backend'in geçici bir kopyasına karşı Chrome'da 19 oturum kontrolü (yanlış şifre, yenileme, çıkış ve geri tuşu, geçersiz token, pasif hesap, sunucu yokken "Tekrar dene", iki sekme, 403 sonrası rolün ekranda değişmesi, yetkisiz sayfa) | 401 kuralı genişletildi: token elle silinmişken gelen 401 de oturumu bitiriyor | |
+| 24 Ara | P-11.3 | Claude Opus 5.6 (Claude Code, VS Code) | Kabuk ve sol menü, `Field`, `FormError`, `PageHeader`, `Can`, `useForm`, giriş, kayıt, karşılama, 404 ve çökme sayfası. Tasarım Taste Skill yönergeleriyle yapıldı, Impeccable ile denetlendi (ikisi de kurulmadan, geçici klasörden). Denendi: backend'in geçici bir kopyasına karşı Chrome'da sayfa ve oturum kontrolleri; 9 sayfa durumunda axe-core erişilebilirlik taraması (ihlal yok); 19 renk çiftinin kontrastı; 320–1920 px genişlik ve iki kat yazı boyu; Impeccable tarayıcısı (bulgu yok); kopya klasörde `npm run build` | Denetimde bulunup düzeltildi: yazı boyları `px`'ten `rem`'e, 900 px eşiği `em`'e çevrildi (yazı büyütülünce düzen sıkışıyordu); 44 px'ten kısa bağlantılar büyütüldü; boşluksuz uzun ad dar ekranı taşırıyordu; `disabled` buton klavye odağını düşürüyordu; eksik `data-testid`'ler eklendi | |

@@ -4,6 +4,7 @@
   /* Ana renkler */
   --color-primary: #0b4a58;
   --color-primary-dark: #07343f;
+  --color-primary-light: #2e6c7a;
   --color-on-primary: #ffffff;
   --color-on-primary-soft: #c9dee2;
   --color-accent: #ffc36b;
@@ -34,7 +35,7 @@
   --color-badge-gray-text: #4e656c;
 
   /* Giriş ekranındaki örnek sıralamanın çubukları (3. çubuk kehribar) */
-  --color-rank-1: #2e6c7a;
+  --color-rank-1: var(--color-primary-light);
   --color-rank-2: #3a7a88;
   --color-rank-4: #245e6b;
   --color-rank-5: #33717f;
@@ -45,7 +46,17 @@
   --font-body: 'Sofia Sans', 'Segoe UI', system-ui, sans-serif;
   --font-display: 'Sofia Sans Extra Condensed', 'Arial Narrow', sans-serif;
 
+  /* Yazı boyları (1rem = 16px). rem: tarayıcısında yazıyı büyüten kullanıcıda hepsi birlikte büyür. */
+  --text-sm: 0.875rem; /* 14 */
+  --text-md: 0.9375rem; /* 15 */
+  --text-base: 1rem; /* 16 */
+  --text-lg: 1.125rem; /* 18 */
+  --text-xl: 1.25rem; /* 20 */
+  --display-sm: 1.625rem; /* 26 */
+  --display-md: 2.125rem; /* 34 */
+  --display-lg: 3.125rem; /* 50 */
+
   --radius: 4px;
-  --sidebar-width: 232px;
+  --sidebar-width: 14.5rem; /* 232 */
   --content-width: 1200px;
 }

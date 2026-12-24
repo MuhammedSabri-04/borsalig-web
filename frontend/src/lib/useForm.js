@@ -1,0 +1,74 @@
+// P-11.3 – Form: değerler, alan hataları ve gönderim
+import { useState } from 'react';
+import { ApiException } from '../api/client.js';
+
+// validate(values)  hatalı alanların mesajları: { email: 'E-postanı yaz' }. Boş nesne: sorun yok, istek gider.
+// submit(values)    API isteği. Fırlattığı ApiException ilgili alanın ya da formun altında görünür.
+// conflictField     409 ("zaten kayıtlı") hangi alanın altında görünsün
+export function useForm({ initialValues, validate, submit, conflictField }) {
+  const [values, setValues] = useState(initialValues);
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  // Kullanıcı düzeltmeye başlayınca o alanın hatası kalkar.
+  function setValue(name, value) {
+    setValues((current) => ({ ...current, [name]: value }));
+    setErrors((current) => ({ ...current, [name]: undefined }));
+  }
+
+  // <Field label="E-posta" {...form.field('email')} />
+  function field(name) {
+    return {
+      name,
+      value: values[name],
+      error: errors[name],
+      onChange: (event) => setValue(name, event.target.value),
+    };
+  }
+
+  // Odak ilk hatalı alana gider: klavye ya da ekran okuyucu kullanan da neyi düzelteceğini hemen bulur.
+  function showFieldErrors(found, form) {
+    setErrors(found);
+    const first = Object.keys(values).find((name) => found[name]);
+    if (first) form.elements[first].focus();
+  }
+
+  function showError(error, form) {
+    // API'den gelmeyen hata kod hatasıdır, kullanıcı mesajı gibi gösterilmez: konsola düşer.
+    if (!(error instanceof ApiException)) throw error;
+
+    const fieldErrors =
+      error.status === 409 && conflictField
+        ? [{ field: conflictField, message: error.message }]
+        : error.fieldErrors;
+    const inForm = fieldErrors.filter((item) => item.field in values);
+    const others = fieldErrors.filter((item) => !(item.field in values));
+
+    showFieldErrors(Object.fromEntries(inForm.map((item) => [item.field, item.message])), form);
+    // Bu formda alanı olmayan hata da kaybolmaz, formun altına yazılır.
+    setFormError(inForm.length === 0 ? error.message : others.map((item) => item.message).join('. '));
+  }
+
+  async function onSubmit(event) {
+    event.preventDefault();
+    if (busy) return;
+
+    const form = event.currentTarget;
+    const found = validate(values);
+    showFieldErrors(found, form);
+    setFormError(null);
+    if (Object.keys(found).length > 0) return;
+
+    setBusy(true);
+    try {
+      await submit(values);
+    } catch (error) {
+      showError(error, form);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return { values, setValue, field, formError, busy, onSubmit };
+}

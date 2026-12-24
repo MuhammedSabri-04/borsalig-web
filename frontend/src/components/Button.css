@@ -36,7 +36,13 @@
   color: var(--color-loss);
 }
 
-.button:disabled {
+/* Basılınca küçük bir hareket: tıklamanın alındığı hemen belli olur */
+.button:active {
+  transform: translateY(1px);
+}
+
+.button:disabled,
+.button[aria-disabled='true'] {
   cursor: default;
   opacity: 0.6;
 }
