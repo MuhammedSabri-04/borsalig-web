@@ -1,4 +1,4 @@
-// P-6.7 – Simülatör adımı, dakikalık kayıt ve piyasa olayı
+// P-6.7 – Simülatör adımı, dakikalık kayıt ve piyasa olayı, P-9.5 – alarm denetimi
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,6 +12,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.Random;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +42,7 @@ import com.muhammedsabri.repository.MarketRepository;
 import com.muhammedsabri.repository.PriceHistoryRepository;
 import com.muhammedsabri.repository.SectorRepository;
 import com.muhammedsabri.service.IMarketService;
+import com.muhammedsabri.service.IPriceAlertService;
 import com.muhammedsabri.service.PriceGenerator;
 import com.muhammedsabri.service.impl.PriceServiceImpl;
 
@@ -60,6 +62,8 @@ class PriceServiceImplTest {
 	private SectorRepository sectorRepository;
 	@Mock
 	private IMarketService marketService;
+	@Mock
+	private IPriceAlertService priceAlertService;
 	@Captor
 	private ArgumentCaptor<List<PriceHistory>> history;
 
@@ -76,7 +80,7 @@ class PriceServiceImplTest {
 		};
 		Clock clock = Clock.fixed(NOW.plusNanos(987_000_000).atZone(ISTANBUL).toInstant(), ISTANBUL);
 		service = new PriceServiceImpl(instrumentRepository, priceHistoryRepository, marketRepository, sectorRepository,
-				marketService, new PriceGenerator(plusTwoPercent), clock);
+				marketService, priceAlertService, new PriceGenerator(plusTwoPercent), clock);
 	}
 
 	@Test
@@ -93,6 +97,20 @@ class PriceServiceImplTest {
 		assertThat(acik.getCurrentPrice()).isEqualByComparingTo("102.0000");
 		assertThat(kapali.getCurrentPrice()).isEqualByComparingTo("100.0000");
 		verifyNoInteractions(priceHistoryRepository);
+		verify(priceAlertService).checkAlerts(List.of(acik));
+	}
+
+	@Test
+	@DisplayName("NFR-TST-01 / FR-ALR-02 testin verdiği fiyat yazılır, geçmişe girer ve alarmlar denetlenir")
+	void testFiyati() {
+		Instrument varlik = instrument("100.0000");
+		when(instrumentRepository.findBySymbol("THYAO")).thenReturn(Optional.of(varlik));
+
+		service.setPrice("THYAO", new BigDecimal("110.0000"));
+
+		assertThat(varlik.getCurrentPrice()).isEqualByComparingTo("110.0000");
+		assertHistory(varlik);
+		verify(priceAlertService).checkAlerts(List.of(varlik));
 	}
 
 	@Test
@@ -105,8 +123,8 @@ class PriceServiceImplTest {
 		service.recordHistory();
 
 		assertHistory(birinci, ikinci);
-		// Piyasa açık mı diye sorulmaz: kapalı piyasadaki varlığa da kayıt yazılır.
-		verifyNoInteractions(marketService);
+		// Piyasa açık mı diye sorulmaz: kapalı piyasadaki varlığa da kayıt yazılır. Fiyat değişmediği için alarm denetlenmez.
+		verifyNoInteractions(marketService, priceAlertService);
 	}
 
 	// 33,3333 × 1,05 = 34,999965 → 35,0000. 0,0001 × 0,50 = 0,00005 → 0,0001.
@@ -140,6 +158,7 @@ class PriceServiceImplTest {
 		assertThat(ikinci.getCurrentPrice()).isEqualByComparingTo("220.0000");
 		assertThat(sonuc.affectedInstruments()).isEqualTo(2);
 		assertHistory(birinci, ikinci);
+		verify(priceAlertService).checkAlerts(List.of(birinci, ikinci));
 	}
 
 	@ParameterizedTest

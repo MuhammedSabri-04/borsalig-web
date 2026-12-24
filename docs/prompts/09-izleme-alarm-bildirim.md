@@ -128,7 +128,7 @@ Düzenleme ve yeniden etkinleştirme adresi yazılmaz (FR-ALR-04, mobil M25).
   order by a.id
   Eşitlik tetikler (FR-ALR-02). Hibernate sorgudan önce bekleyen fiyat değişikliğini kendiliğinden yazar, sorgu yeni fiyatı görür.
 - IPriceAlertService.checkAlerts(Collection<Instrument> changed), @Transactional: çağıranın transaction'ına katılır. Liste boşsa sorgu atmaz. Tetiklenen her alarmda active = false, triggeredAt = şimdi (saniyeye yuvarlanmış; ikisi birlikte değişmezse veritabanı CHECK'i reddeder) ve sahibine PRICE_ALERT bildirimi.
-- PriceServiceImpl: simulateStep fiyatı değişen varlıkları toplar ve sonda bir kez checkAlerts çağırır; applyMarketEvent ve setPrice da kendi değiştirdikleri varlıklarla çağırır. Kapalı piyasadaki varlık simülatör adımında listeye girmez. changePrice'ın üstündeki "Faz 8'de" notu güncellenir.
+- PriceServiceImpl: simulateStep fiyatı değişen varlıkları toplar ve sonda bir kez checkAlerts çağırır; applyMarketEvent ve setPrice da kendi değiştirdikleri varlıklarla çağırır. Kapalı piyasadaki varlık simülatör adımında listeye girmez. Fiyat artık doğrudan setCurrentPrice ile yazılır, changePrice kalkar; sınıfın üstüne "fiyatı değiştiren her metot sonunda checkAlerts çağırır" notu yazılır.
 - recordHistory (dakikalık kayıt) ve yeni varlığın başlangıç fiyatı alarm denetlemez: fiyat değişmiyor.
 ```
 
@@ -235,3 +235,4 @@ integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs bu dosyanın 13 i
 | 24 Ara | P-9.1 (P-9.5, P-9.6 izleme kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | İzleme listesi: 4 DTO, repository, servis, controller, 6 adres; 31 yeni test ve belge testi. Tam takım yeşil: unit 261, integration 329 | Yok. Prompt'a iki eşzamanlılık testi eklendi (aynı adla oluşturma, silinirken ekleme), silme satırı açıklandı | |
 | 24 Ara | P-9.2 (P-9.5, P-9.6 bildirim kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Bildirim listesi, okundu, hepsi okundu ve sayaç; kuyruktaki emrin `ORDER_FILLED` ve `ORDER_REJECTED` bildirimi; `PriceText` | Yok | |
 | 24 Ara | P-9.3 (P-9.5, P-9.6 alarm kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Alarm kurma, listeleme, silme | Yok | |
+| 24 Ara | P-9.4 (P-9.5, P-9.6 tetikleme kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Alarm denetimi üç fiyat yolunun sonunda, kilitli tek sorguyla. Geçici kopyada kilitler kaldırılınca üç çakışma testi düştü, yani testler kilidi gerçekten koruyor | `changePrice` metodu kalktı: denetim adım başına bir kez yapıldığı için metoda gerek kalmadı | |

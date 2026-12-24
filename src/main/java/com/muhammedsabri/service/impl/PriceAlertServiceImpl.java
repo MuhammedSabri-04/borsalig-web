@@ -1,9 +1,10 @@
-// P-9.3 – Fiyat alarmı kurma, listeleme ve silme
+// P-9.3 – Fiyat alarmı kurma, listeleme ve silme, P-9.4 – tetikleme
 package com.muhammedsabri.service.impl;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -17,11 +18,14 @@ import com.muhammedsabri.exception.BaseException;
 import com.muhammedsabri.exception.ErrorMessage;
 import com.muhammedsabri.exception.MessageType;
 import com.muhammedsabri.model.Instrument;
+import com.muhammedsabri.model.NotificationType;
 import com.muhammedsabri.model.PriceAlert;
 import com.muhammedsabri.repository.InstrumentRepository;
 import com.muhammedsabri.repository.PriceAlertRepository;
 import com.muhammedsabri.repository.UserRepository;
+import com.muhammedsabri.service.INotificationService;
 import com.muhammedsabri.service.IPriceAlertService;
+import com.muhammedsabri.service.PriceText;
 
 import lombok.RequiredArgsConstructor;
 
@@ -35,6 +39,7 @@ public class PriceAlertServiceImpl implements IPriceAlertService {
 	private final PriceAlertRepository priceAlertRepository;
 	private final InstrumentRepository instrumentRepository;
 	private final UserRepository userRepository;
+	private final INotificationService notificationService;
 	private final Clock clock;
 
 	// Koşul o anda sağlanıyor olsa da alarm burada tetiklenmez, fiyatın bir sonraki değişimini bekler (FR-ALR-05).
@@ -73,6 +78,27 @@ public class PriceAlertServiceImpl implements IPriceAlertService {
 			throw new BaseException(new ErrorMessage(MessageType.FORBIDDEN, null));
 		}
 		priceAlertRepository.delete(alert);
+	}
+
+	// Fiyat değişikliğinin transaction'ına katılır: fiyat, alarm ve bildirim birlikte yazılır ya da hiçbiri yazılmaz.
+	// Hibernate, sorgudan önce bekleyen fiyat değişikliğini veritabanına gönderir: sorgu yeni fiyatı görür.
+	@Override
+	@Transactional
+	public void checkAlerts(Collection<Instrument> changed) {
+		if (changed.isEmpty()) {
+			return;
+		}
+		priceAlertRepository.lockTriggered(changed.stream().map(Instrument::getId).toList()).forEach(this::trigger);
+	}
+
+	private void trigger(PriceAlert alert) {
+		alert.setActive(false);
+		alert.setTriggeredAt(now());
+		Instrument instrument = alert.getInstrument();
+		notificationService.notify(alert.getUser(), NotificationType.PRICE_ALERT,
+				"Fiyat alarmı: " + instrument.getSymbol(),
+				instrument.getSymbol() + " " + PriceText.format(alert.getTargetPrice())
+						+ " TL hedefinize ulaştı. Şu anki fiyat: " + PriceText.format(instrument.getCurrentPrice()) + " TL");
 	}
 
 	private LocalDateTime now() {

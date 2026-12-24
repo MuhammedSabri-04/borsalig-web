@@ -1,4 +1,4 @@
-// P-9.5 – Fiyat alarmı kuralları: kurma ve silme
+// P-9.5 – Fiyat alarmı kuralları: kurma, silme ve tetikleme
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -6,12 +6,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -30,11 +33,13 @@ import com.muhammedsabri.exception.MessageType;
 import com.muhammedsabri.model.AlertCondition;
 import com.muhammedsabri.model.Instrument;
 import com.muhammedsabri.model.Market;
+import com.muhammedsabri.model.NotificationType;
 import com.muhammedsabri.model.PriceAlert;
 import com.muhammedsabri.model.User;
 import com.muhammedsabri.repository.InstrumentRepository;
 import com.muhammedsabri.repository.PriceAlertRepository;
 import com.muhammedsabri.repository.UserRepository;
+import com.muhammedsabri.service.INotificationService;
 import com.muhammedsabri.service.impl.PriceAlertServiceImpl;
 
 @ExtendWith(MockitoExtension.class)
@@ -52,6 +57,8 @@ class PriceAlertServiceImplTest {
 	private InstrumentRepository instrumentRepository;
 	@Mock
 	private UserRepository userRepository;
+	@Mock
+	private INotificationService notificationService;
 
 	private PriceAlertServiceImpl service;
 	private final Instrument thyao = instrument();
@@ -59,7 +66,8 @@ class PriceAlertServiceImplTest {
 	@BeforeEach
 	void setUp() {
 		Clock clock = Clock.fixed(NOW.plusNanos(987_000_000).atZone(ISTANBUL).toInstant(), ISTANBUL);
-		service = new PriceAlertServiceImpl(priceAlertRepository, instrumentRepository, userRepository, clock);
+		service = new PriceAlertServiceImpl(priceAlertRepository, instrumentRepository, userRepository,
+				notificationService, clock);
 	}
 
 	// Fiyat 120 iken ABOVE 110: koşul zaten sağlanıyor.
@@ -77,6 +85,7 @@ class PriceAlertServiceImplTest {
 		assertThat(saved.getValue().getUser()).isSameAs(ali);
 		assertThat(created).isEqualTo(new DtoAlert(null, THYAO, "THYAO", "Türk Hava Yolları", AlertCondition.ABOVE,
 				new BigDecimal("110.0000"), true, NOW, null));
+		verifyNoInteractions(notificationService);
 	}
 
 	@Test
@@ -112,6 +121,34 @@ class PriceAlertServiceImplTest {
 
 		service.delete(ALI, 5L);
 		verify(priceAlertRepository).delete(alert);
+	}
+
+	@Test
+	@DisplayName("FR-ALR-03 tetiklenen alarm pasifleşir, triggeredAt dolar ve sahibine hedefle güncel fiyatı yazan tek bildirim gider")
+	void tetikleme() {
+		User ali = user(ALI);
+		PriceAlert alert = new PriceAlert();
+		alert.setUser(ali);
+		alert.setInstrument(thyao);
+		alert.setTargetPrice(new BigDecimal("110.0000"));
+		thyao.setCurrentPrice(new BigDecimal("112.3500"));
+		when(priceAlertRepository.lockTriggered(List.of(THYAO))).thenReturn(List.of(alert));
+
+		service.checkAlerts(List.of(thyao));
+
+		assertThat(alert.isActive()).isFalse();
+		assertThat(alert.getTriggeredAt()).isEqualTo(NOW);
+		verify(notificationService).notify(ali, NotificationType.PRICE_ALERT, "Fiyat alarmı: THYAO",
+				"THYAO 110,00 TL hedefinize ulaştı. Şu anki fiyat: 112,35 TL");
+		verifyNoMoreInteractions(notificationService);
+	}
+
+	@Test
+	@DisplayName("FR-ALR-02 fiyatı değişen varlık yoksa alarm sorgusu atılmaz")
+	void degisenYok() {
+		service.checkAlerts(List.of());
+
+		verifyNoInteractions(priceAlertRepository, notificationService);
 	}
 
 	private static void assertError(ThrowingCallable action, MessageType type) {

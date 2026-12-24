@@ -1,4 +1,4 @@
-// P-6.3 – Fiyat değişikliği ve fiyat geçmişi
+// P-6.3 – Fiyat değişikliği ve fiyat geçmişi, P-9.4 – alarm denetimi
 package com.muhammedsabri.service.impl;
 
 import java.math.BigDecimal;
@@ -6,6 +6,7 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -25,12 +26,14 @@ import com.muhammedsabri.repository.MarketRepository;
 import com.muhammedsabri.repository.PriceHistoryRepository;
 import com.muhammedsabri.repository.SectorRepository;
 import com.muhammedsabri.service.IMarketService;
+import com.muhammedsabri.service.IPriceAlertService;
 import com.muhammedsabri.service.IPriceService;
 import com.muhammedsabri.service.PriceGenerator;
 
 import lombok.RequiredArgsConstructor;
 
-// Değişen fiyat için save çağrılmaz: transaction içinde okunan entity'deki değişikliği Hibernate commit'te yazar.
+// Değişen fiyat için save çağrılmaz: transaction içinde okunan entity'deki değişikliği Hibernate kendisi yazar.
+// Fiyatı değiştiren her metot sonunda checkAlerts'i çağırır, yoksa hedefe ulaşan alarm çalmaz (FR-ALR-02).
 @Service
 @RequiredArgsConstructor
 public class PriceServiceImpl implements IPriceService {
@@ -40,17 +43,22 @@ public class PriceServiceImpl implements IPriceService {
 	private final MarketRepository marketRepository;
 	private final SectorRepository sectorRepository;
 	private final IMarketService marketService;
+	private final IPriceAlertService priceAlertService;
 	private final PriceGenerator priceGenerator;
 	private final Clock clock;
 
 	@Override
 	@Transactional
 	public void simulateStep() {
+		List<Instrument> changed = new ArrayList<>();
 		for (Instrument instrument : instrumentRepository.lockActive(null, null)) {
 			if (marketService.isOpen(instrument.getMarket())) {
-				changePrice(instrument, priceGenerator.next(instrument.getCurrentPrice()));
+				instrument.setCurrentPrice(priceGenerator.next(instrument.getCurrentPrice()));
+				changed.add(instrument);
 			}
 		}
+		// Varlık başına değil, adım başına tek sorgu.
+		priceAlertService.checkAlerts(changed);
 	}
 
 	@Override
@@ -71,9 +79,10 @@ public class PriceServiceImpl implements IPriceService {
 		BigDecimal factor = BigDecimal.ONE.add(request.percent().movePointLeft(2));
 		for (Instrument instrument : instruments) {
 			BigDecimal price = instrument.getCurrentPrice().multiply(factor).setScale(4, RoundingMode.HALF_UP);
-			changePrice(instrument, price.max(PriceGenerator.MIN_PRICE));
+			instrument.setCurrentPrice(price.max(PriceGenerator.MIN_PRICE));
 		}
 		writeHistory(instruments);
+		priceAlertService.checkAlerts(instruments);
 		return new DtoMarketEvent(instruments.size());
 	}
 
@@ -82,19 +91,15 @@ public class PriceServiceImpl implements IPriceService {
 	public void setPrice(String symbol, BigDecimal price) {
 		Instrument instrument = instrumentRepository.findBySymbol(symbol)
 				.orElseThrow(() -> notFound("Varlık bulunamadı"));
-		changePrice(instrument, price);
+		instrument.setCurrentPrice(price);
 		recordPrice(instrument);
+		priceAlertService.checkAlerts(List.of(instrument));
 	}
 
 	@Override
 	@Transactional
 	public void recordPrice(Instrument instrument) {
 		writeHistory(List.of(instrument));
-	}
-
-	// Fiyat sadece burada değişir. Faz 8'de fiyat alarmı denetimi buraya eklenir.
-	private void changePrice(Instrument instrument, BigDecimal price) {
-		instrument.setCurrentPrice(price);
 	}
 
 	private List<Instrument> lockTarget(MarketEventTarget type, Long id) {
