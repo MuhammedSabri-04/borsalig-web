@@ -1,17 +1,22 @@
-// P-9.5 – İzleme listesi isteklerinin alan kuralları
+// P-9.5 – İzleme listesi ve fiyat alarmı isteklerinin alan kuralları
 package com.muhammedsabri.unit.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import com.muhammedsabri.dto.DtoAlertIU;
 import com.muhammedsabri.dto.DtoWatchlistIU;
 import com.muhammedsabri.dto.DtoWatchlistItemIU;
+import com.muhammedsabri.model.AlertCondition;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
@@ -50,6 +55,38 @@ class WatchlistAlertDtoValidationTest {
 	void listeyeEklenenVarlik() {
 		assertThat(errors(new DtoWatchlistItemIU(1L))).isEmpty();
 		assertThat(errors(new DtoWatchlistItemIU(null))).containsExactly("Varlık boş olamaz");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "0.0001", "110", "110.1234", "9999999999.9999" })
+	@DisplayName("FR-ALR-01 hedef fiyat 0,0001 ile 10 tam ve 4 ondalık hane arasında kabul edilir")
+	void gecerliHedef(String target) {
+		assertThat(errors(alert(target))).isEmpty();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "0", "-1" })
+	@DisplayName("FR-ALR-01 hedef fiyat 0 ve negatif olamaz")
+	void kucukHedef(String target) {
+		assertThat(errors(alert(target))).containsExactly("Hedef fiyat en az 0,0001 olabilir");
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "110.12345", "10000000000" })
+	@DisplayName("FR-ALR-01 hedef fiyat 5 ondalık veya 11 tam hane içeremez")
+	void uzunHedef(String target) {
+		assertThat(errors(alert(target))).containsExactly("Hedef fiyat en fazla 10 tam ve 4 ondalık haneli olabilir");
+	}
+
+	@Test
+	@DisplayName("FR-ALR-01 varlık, koşul ve hedef fiyat boş olamaz")
+	void bosAlarm() {
+		assertThat(errors(new DtoAlertIU(null, null, null))).containsExactlyInAnyOrder("Varlık boş olamaz",
+				"Koşul boş olamaz", "Hedef fiyat boş olamaz");
+	}
+
+	private static DtoAlertIU alert(String target) {
+		return new DtoAlertIU(1L, AlertCondition.ABOVE, new BigDecimal(target));
 	}
 
 	private static List<String> errors(Object request) {
