@@ -1,0 +1,81 @@
+// P-10.6 – Duyuru adreslerinde yetki
+package com.muhammedsabri.integration.security;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import com.muhammedsabri.model.RoleName;
+import com.muhammedsabri.support.TradingIntegrationTest;
+
+class AdminAuthorizationTest extends TradingIntegrationTest {
+
+	private static final String ANNOUNCEMENTS = "/api/v1/announcements";
+	private static final String ANNOUNCEMENT = "{\"title\": \"Başlık\", \"body\": \"Metin\"}";
+
+	@ParameterizedTest(name = "{0}")
+	@EnumSource(value = RoleName.class, names = { "INVESTOR", "VIEWER" })
+	@DisplayName("FR-ANN-05 / INV-08 / NFR-SEC-05 Yatırımcı ve İzleyici duyuru yönetemez, 403")
+	void duyuruYetkisiz(RoleName role) throws Exception {
+		Long announcementId = addAnnouncement();
+
+		assertForbidden(announcementRequests(announcementId), registerAs(role));
+
+		assertThat(count("announcements", "id = ? AND updated_at IS NULL", announcementId)).isEqualTo(1);
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@EnumSource(value = RoleName.class, names = { "ADMIN", "MARKET_MANAGER" })
+	@DisplayName("FR-ANN-02 / FR-ANN-03 / FR-ANN-04 Admin ve Piyasa Yöneticisi duyuru yönetir, 200")
+	void yetkiliRoller(RoleName role) throws Exception {
+		String token = registerAs(role);
+
+		for (MockHttpServletRequestBuilder request : announcementRequests(addAnnouncement())) {
+			mockMvc.perform(withToken(request, token)).andExpect(status().isOk());
+		}
+	}
+
+	@Test
+	@DisplayName("NFR-SEC-03 / INV-08 bütün duyuru adresleri tokensız 401 alır")
+	void tokensiz() throws Exception {
+		List<MockHttpServletRequestBuilder> requests = Stream.of(announcementRequests(addAnnouncement()),
+				List.of(get(ANNOUNCEMENTS))).flatMap(List::stream).toList();
+
+		for (MockHttpServletRequestBuilder request : requests) {
+			mockMvc.perform(request).andExpect(status().isUnauthorized())
+					.andExpect(jsonPath("$.exception.code").value("1005"));
+		}
+	}
+
+	private void assertForbidden(List<MockHttpServletRequestBuilder> requests, String token) throws Exception {
+		for (MockHttpServletRequestBuilder request : requests) {
+			mockMvc.perform(withToken(request, token)).andExpect(status().isForbidden())
+					.andExpect(jsonPath("$.exception.code").value("1006"));
+		}
+	}
+
+	private Long addAnnouncement() throws Exception {
+		return jdbcTemplate.queryForObject("""
+				INSERT INTO announcements (author_id, title, body, published_at) VALUES (?, 'Başlık', 'Metin', ?)
+				RETURNING id""", Long.class, account(RoleName.ADMIN, "100.00").userId(), LOGIN);
+	}
+
+	private static List<MockHttpServletRequestBuilder> announcementRequests(Long announcementId) {
+		return List.of(withBody(post(ANNOUNCEMENTS), ANNOUNCEMENT),
+				withBody(put(ANNOUNCEMENTS + "/" + announcementId), ANNOUNCEMENT),
+				delete(ANNOUNCEMENTS + "/" + announcementId));
+	}
+}

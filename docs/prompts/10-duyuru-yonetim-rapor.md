@@ -248,3 +248,4 @@ integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs bu dosyanın 14 i
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
 | 24 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Koddan önce projenin geçici bir kopyasında, gerçek PostgreSQL 16 ile denendi: pasifleştirme ile ad değişikliğinin çakışması (`@DynamicUpdate` ile ve onsuz), reddedilmiş emri olan kullanıcının silinmesi, rapor sorgusu ve gün sınırı, rol süzgecinin hata cevabı | S16 ve S17 kullanıcının kararı (24 Ara), dosyayı kullanıcı onayladı | |
+| 24 Ara | P-10.1 (P-10.5, P-10.6 duyuru kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Duyuru listesi, yayınlama, düzenleme, silme | Yok | |

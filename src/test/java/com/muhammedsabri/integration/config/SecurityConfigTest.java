@@ -1,4 +1,4 @@
-// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri, P-7.7 – portföy adresleri belgesi, P-8.7 – lig adresleri belgesi, P-9.6 – izleme listesi, alarm ve bildirim adresleri belgesi
+// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri, P-7.7 – portföy adresleri belgesi, P-8.7 – lig adresleri belgesi, P-9.6 – izleme listesi, alarm ve bildirim adresleri belgesi, P-10.6 – duyuru adresleri belgesi
 package com.muhammedsabri.integration.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -239,6 +239,16 @@ class SecurityConfigTest {
 				.andExpect(jsonPath("$.paths['/api/v1/notifications/{id}/read']", hasKey("put")))
 				.andExpect(jsonPath("$.paths['/api/v1/notifications/read-all']", hasKey("put")))
 				.andExpect(jsonPath("$.paths['/api/v1/notifications/unread-count']", hasKey("get")));
+	}
+
+	@Test
+	@DisplayName("NFR-API-06 API belgesi duyuru adreslerini içerir")
+	void apiBelgesiDuyuru() throws Exception {
+		mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.paths['/api/v1/announcements']", hasKey("get")))
+				.andExpect(jsonPath("$.paths['/api/v1/announcements']", hasKey("post")))
+				.andExpect(jsonPath("$.paths['/api/v1/announcements/{id}']", hasKey("put")))
+				.andExpect(jsonPath("$.paths['/api/v1/announcements/{id}']", hasKey("delete")));
 	}
 
 	@Test
