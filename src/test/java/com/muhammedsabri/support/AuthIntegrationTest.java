@@ -71,7 +71,8 @@ public abstract class AuthIntegrationTest {
 		return JsonPath.read(body, "$.data.token");
 	}
 
-	// Verilen rolde yeni bir kullanıcının token'ı. Rolü değiştiren adres Faz 8'de, burada doğrudan veritabanında değişir.
+	// Verilen rolde yeni bir kullanıcının token'ı. İlk Admin'i açacak bir adres olmadığı için rol doğrudan veritabanında
+	// değişir (canlıda da öyle, S17).
 	protected String registerAs(RoleName role) throws Exception {
 		String email = newEmail();
 		String token = register(email);

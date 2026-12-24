@@ -1,4 +1,4 @@
-// P-10.6 – Duyuru adreslerinde yetki
+// P-10.6 – Yönetim ve duyuru adreslerinde yetki
 package com.muhammedsabri.integration.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,8 +23,21 @@ import com.muhammedsabri.support.TradingIntegrationTest;
 
 class AdminAuthorizationTest extends TradingIntegrationTest {
 
+	private static final String USERS = "/api/v1/admin/users";
 	private static final String ANNOUNCEMENTS = "/api/v1/announcements";
 	private static final String ANNOUNCEMENT = "{\"title\": \"Başlık\", \"body\": \"Metin\"}";
+
+	@ParameterizedTest(name = "{0}")
+	@EnumSource(value = RoleName.class, names = "ADMIN", mode = EnumSource.Mode.EXCLUDE)
+	@DisplayName("FR-USR-08 / INV-08 / NFR-SEC-05 Admin dışındaki roller kullanıcı yönetimi adreslerinde 403 alır")
+	void yonetimAdresleri(RoleName role) throws Exception {
+		Investor target = investor("100.00");
+
+		assertForbidden(adminRequests(target.userId()), registerAs(role));
+
+		assertThat(count("users", "id = ? AND active AND role_id = (SELECT id FROM roles WHERE name = 'INVESTOR')",
+				target.userId())).isEqualTo(1);
+	}
 
 	@ParameterizedTest(name = "{0}")
 	@EnumSource(value = RoleName.class, names = { "INVESTOR", "VIEWER" })
@@ -49,10 +62,10 @@ class AdminAuthorizationTest extends TradingIntegrationTest {
 	}
 
 	@Test
-	@DisplayName("NFR-SEC-03 / INV-08 bütün duyuru adresleri tokensız 401 alır")
+	@DisplayName("NFR-SEC-03 / INV-08 bütün yönetim ve duyuru adresleri tokensız 401 alır")
 	void tokensiz() throws Exception {
-		List<MockHttpServletRequestBuilder> requests = Stream.of(announcementRequests(addAnnouncement()),
-				List.of(get(ANNOUNCEMENTS))).flatMap(List::stream).toList();
+		List<MockHttpServletRequestBuilder> requests = Stream.of(adminRequests(investor("100.00").userId()),
+				announcementRequests(addAnnouncement()), List.of(get(ANNOUNCEMENTS))).flatMap(List::stream).toList();
 
 		for (MockHttpServletRequestBuilder request : requests) {
 			mockMvc.perform(request).andExpect(status().isUnauthorized())
@@ -77,5 +90,12 @@ class AdminAuthorizationTest extends TradingIntegrationTest {
 		return List.of(withBody(post(ANNOUNCEMENTS), ANNOUNCEMENT),
 				withBody(put(ANNOUNCEMENTS + "/" + announcementId), ANNOUNCEMENT),
 				delete(ANNOUNCEMENTS + "/" + announcementId));
+	}
+
+	private static List<MockHttpServletRequestBuilder> adminRequests(Long userId) {
+		return List.of(get(USERS), get(USERS + "/" + userId), withBody(post(USERS), """
+				{"email": "%s", "password": "%s", "displayName": "Ali", "role": "ADMIN"}""".formatted(newEmail(), PASSWORD)),
+				withBody(put(USERS + "/" + userId + "/role"), "{\"role\": \"ADMIN\"}"),
+				withBody(put(USERS + "/" + userId + "/active"), "{\"active\": false}"), delete(USERS + "/" + userId));
 	}
 }

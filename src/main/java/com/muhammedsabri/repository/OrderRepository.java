@@ -1,4 +1,4 @@
-// P-4.3 – Order repository'si, P-7.4 – portföyün emirleri, P-7.5 – bekleyen emirler, P-8.1 – emrin ligi
+// P-4.3 – Order repository'si, P-7.4 – portföyün emirleri, P-7.5 – bekleyen emirler, P-8.1 – emrin ligi, P-10.2 – kullanıcının emri var mı
 package com.muhammedsabri.repository;
 
 import java.util.Collection;
@@ -29,6 +29,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 	// Emir okunmadan önce kilitlenecek lig (P-8.1). Kişisel portföyün emrinde boş.
 	@Query("select o.portfolio.league.id from Order o where o.id = :orderId")
 	Optional<Long> findLeagueId(Long orderId);
+
+	// Emrin durumu fark etmez: reddedilmiş ve iptal edilmiş emir de geçmiştir (FR-USR-07).
+	boolean existsByPortfolioUserId(Long userId);
 
 	List<Order> findByPortfolioIdInAndStatus(Collection<Long> portfolioIds, OrderStatus status);
 }

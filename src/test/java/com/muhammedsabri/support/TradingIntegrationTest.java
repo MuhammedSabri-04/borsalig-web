@@ -227,6 +227,12 @@ public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 	// İlk işlem yapılır ama commit edilmeden bekletilir. İkincisi eski kayıtları okur ve satır kilidinde bekler.
 	// İlki commit edilince ikincinin okuduğu version eskimiş olur. İkincinin cevabı döner.
 	protected ResultActions late(Runnable first, Callable<ResultActions> second) {
+		return late(first, second, () -> {
+		});
+	}
+
+	// firstContinues: ikincisi kilitte beklerken ilk işlemin commit'ten önce yaptığı son iş.
+	protected ResultActions late(Runnable first, Callable<ResultActions> second, Runnable firstContinues) {
 		CompletableFuture<ResultActions> late = new TransactionTemplate(transactionManager).execute(status -> {
 			first.run();
 			portfolioRepository.flush();
@@ -238,6 +244,7 @@ public abstract class TradingIntegrationTest extends AuthIntegrationTest {
 				}
 			});
 			await().atMost(Duration.ofSeconds(10)).until(this::someoneWaitsForLock);
+			firstContinues.run();
 			return request;
 		});
 		return late.orTimeout(20, TimeUnit.SECONDS).join();

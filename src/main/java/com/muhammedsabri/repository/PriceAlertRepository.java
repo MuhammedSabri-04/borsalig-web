@@ -1,4 +1,4 @@
-// P-4.3 – PriceAlert repository'si, P-9.3 – kullanıcının alarmları, P-9.4 – tetiklenen alarmlar
+// P-4.3 – PriceAlert repository'si, P-9.3 – kullanıcının alarmları, P-9.4 – tetiklenen alarmlar, P-10.2 – kullanıcının alarmlarını silme
 package com.muhammedsabri.repository;
 
 import java.util.Collection;
@@ -9,6 +9,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import com.muhammedsabri.model.PriceAlert;
@@ -32,4 +33,8 @@ public interface PriceAlertRepository extends JpaRepository<PriceAlert, Long> {
 			    or (a.condition = BELOW and a.targetPrice >= a.instrument.currentPrice))
 			order by a.id""")
 	List<PriceAlert> lockTriggered(Collection<Long> instrumentIds);
+
+	@Modifying
+	@Query("delete from PriceAlert a where a.user.id = :userId")
+	void deleteByUserId(Long userId);
 }

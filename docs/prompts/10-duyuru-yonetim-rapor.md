@@ -31,6 +31,7 @@ tags: [borsalig, ydg, pdd, prompts, duyuru, admin, rapor]
 |---|---|---|
 | Kullanıcı satırının yazılması | `User`'a `@DynamicUpdate` (`Instrument`'taki gibi) | Denendi: Admin pasifleştirip rolünü İzleyici yaparken kullanıcı adını değiştirirse Hibernate bütün kolonları eski değerleriyle yazıyor, hesap yeniden aktif ve Yatırımcı oluyordu. Bu ayarla sadece ad yazılıyor |
 | Emri olan kullanıcıyı silme | Emir kontrolü serviste açıkça yapılır | Denendi: reddedilmiş emri olan kullanıcıyı veritabanı itirazsız siliyor, emri de gidiyor. Sadece gerçekleşmiş işlem silmeyi durduruyor. Lig ve duyuru için veritabanı kuralı (RESTRICT) yeter |
+| Silme ile alarmın çakışması | Kullanıcıdan önce alarmları silinir | Denendi: silme önce kullanıcıyı kilitlerse, o anda alarmını tetikleyen fiyat adımıyla birbirini bekliyor (deadlock) ve biri geri alınıyor. Fiyat adımı önce alarmı, sonra kullanıcıyı kilitliyor; silme de aynı sırayı izler |
 | Son aktif Admin | Rol, aktiflik ve silme işlemlerinin ilk işi `ADMIN` rol satırını kilitlemek, sonra saymak | Aynı anda gelen iki istek sıraya girer, ikincisi güncel sayıyı görür (P-8.1'deki kalıp) |
 | Rol yetkilerini güncelleme | Rol satırı kilitlenir, yetkiler sonra okunur | Aynı anda iki kaydetmede ikincisi 500 almaz, son kaydedilen liste geçerli olur |
 | Rol istekte nasıl yazılır | Gövdede metin (`"VIEWER"`), Java'da `RoleName` ile eşleştirilir; süzgeçte enum | Gereksinim olmayan rol için 404 istiyor, enum olsaydı 400 dönerdi. Denendi: süzgeçte bilinmeyen rol 400 ve `field: role`, boş değer süzmüyor |
@@ -81,7 +82,7 @@ Repository:
 - UserRepository.search(q, role, pageable), @EntityGraph("role"): e-postada ve görünen adda arar, InstrumentRepository.search'teki locate + translate ifadesiyle (Türkçe harf, % ve _ güvenli)
 - UserRepository.countByRoleNameAndActiveTrue(RoleName)
 - RoleRepository.findByNameForUpdate(RoleName), findByIdForUpdate(Long): @Lock(PESSIMISTIC_WRITE)
-- OrderRepository.existsByPortfolioUserId(Long userId)
+- OrderRepository.existsByPortfolioUserId(Long userId) · PriceAlertRepository.deleteByUserId(Long userId)
 
 IUserAdminService + impl:
 - list(filter, page): id azalan · get(id): yok → 404 "Kullanıcı bulunamadı"
@@ -91,7 +92,7 @@ IUserAdminService + impl:
   2) ADMIN rol satırını kilitle, kullanıcıyı ONDAN SONRA oku; yok → 404
   3) Rol eşleşmiyorsa 404 "Rol bulunamadı" (changeRole)
   4) İşlem aktif bir Admin'i Admin olmaktan çıkarıyor, pasifleştiriyor veya siliyorsa ve aktif Admin sayısı 1 ise → 422 "Sistemde en az bir aktif Admin kalmalı" (S16)
-  delete ayrıca: emri varsa 422; silme + flush, DataIntegrityViolationException (lig, duyuru) → aynı 422 "Emri, lig üyeliği veya duyurusu olan kullanıcı silinemez, pasifleştirebilirsiniz". Portföyü, izleme listelerini, alarmlarını ve bildirimlerini veritabanı siler.
+  delete ayrıca: emri varsa 422; önce PriceAlertRepository.deleteByUserId (tek DELETE), sonra kullanıcıyı silme + flush, DataIntegrityViolationException (lig, duyuru) → aynı 422 "Emri, lig üyeliği veya duyurusu olan kullanıcı silinemez, pasifleştirebilirsiniz". Portföyü, izleme listelerini ve bildirimlerini veritabanı siler.
   Aynı değeri yeniden göndermek 200, değişiklik yok.
 
 IUserAdminController + impl, /api/v1/admin/users:
@@ -180,6 +181,7 @@ integration/controller/UserAdminControllerTest:
 - FR-USR-05 / FR-AUTH-07, 11 pasifleştirilenin token'ı 401 (1007), girişi 401; yeniden aktif olunca giriş 200; portföyü ve emirleri duruyor
 - FR-USR-06 kendi hesabı 422; USER_UPDATE verilen Piyasa Yöneticisi tek Admin'i pasifleştiremez 422; aynı anda birbirini pasifleştiren iki Admin'den biri 422 (late)
 - FR-USR-07 geçmişi olmayan silinir (izleme listesi, alarmı ve bildirimi varken de), sonra 404 ve token'ı 401; FILLED, REJECTED, CANCELLED emri, lig üyeliği veya duyurusu olan 422 ve kayıtları duruyor
+- FR-USR-07 / FR-ALR-03 alarmı o anda tetiklenen kullanıcı silinirken iki işlem de tamamlanır (late)
 - FR-USR-05 kullanıcı adını değiştirirken pasifleştirilirse pasif kalır, yeni ad da yazılır (late)
 integration/controller/RoleControllerTest:
 - FR-ROLE-01, 02 4 rol (15 / 10 / 8 / 1 kod) ve 22 açıklamalı kod · FR-ROLE-03 aynı istek iki kez aynı sonuç, bilinmeyen kod 400, olmayan rol 404
@@ -223,7 +225,7 @@ integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs bu dosyanın 14 i
 
 ## Çıktılar
 
-`model/User`, `dto/DtoAnnouncement`, `dto/DtoAnnouncementIU`, `dto/DtoAdminUser`, `dto/DtoUserFilterIU`, `dto/DtoUserCreateIU`, `dto/DtoUserRoleIU`, `dto/DtoUserActiveIU`, `dto/DtoRole`, `dto/DtoPermission`, `dto/DtoRolePermissionsIU`, `dto/DtoReport`, `dto/DtoInstrumentTradeCount`, `dto/DtoMarketVolume`, `repository/AnnouncementRepository`, `repository/UserRepository`, `repository/RoleRepository`, `repository/OrderRepository`, `repository/TradeRepository`, `repository/LeagueRepository`, `service/IAnnouncementService`, `service/IUserAdminService`, `service/IRoleService`, `service/IReportService` + impl, `controller/IAnnouncementController`, `controller/IUserAdminController`, `controller/IRoleController`, `controller/IReportController` + impl · Testler: `unit/service/AnnouncementServiceImplTest`, `unit/service/UserAdminServiceImplTest`, `unit/service/RoleServiceImplTest`, `unit/service/ReportServiceImplTest`, `unit/dto/AdminDtoValidationTest`, `integration/controller/AnnouncementControllerTest`, `integration/controller/UserAdminControllerTest`, `integration/controller/RoleControllerTest`, `integration/controller/ReportControllerTest`, `integration/security/AuthorizationTest`, `integration/security/AdminAuthorizationTest`, `integration/config/SecurityConfigTest`, `support/PermissionProbeController`
+`model/User`, `dto/DtoAnnouncement`, `dto/DtoAnnouncementIU`, `dto/DtoAdminUser`, `dto/DtoUserFilterIU`, `dto/DtoUserCreateIU`, `dto/DtoUserRoleIU`, `dto/DtoUserActiveIU`, `dto/DtoRole`, `dto/DtoPermission`, `dto/DtoRolePermissionsIU`, `dto/DtoReport`, `dto/DtoInstrumentTradeCount`, `dto/DtoMarketVolume`, `repository/PriceAlertRepository`, `repository/AnnouncementRepository`, `repository/UserRepository`, `repository/RoleRepository`, `repository/OrderRepository`, `repository/TradeRepository`, `repository/LeagueRepository`, `service/IAnnouncementService`, `service/IUserAdminService`, `service/IRoleService`, `service/IReportService` + impl, `controller/IAnnouncementController`, `controller/IUserAdminController`, `controller/IRoleController`, `controller/IReportController` + impl · Testler: `unit/service/AnnouncementServiceImplTest`, `unit/service/UserAdminServiceImplTest`, `unit/service/RoleServiceImplTest`, `unit/service/ReportServiceImplTest`, `unit/dto/AdminDtoValidationTest`, `integration/controller/AnnouncementControllerTest`, `integration/controller/UserAdminControllerTest`, `integration/controller/RoleControllerTest`, `integration/controller/ReportControllerTest`, `integration/security/AuthorizationTest`, `integration/security/AdminAuthorizationTest`, `integration/config/SecurityConfigTest`, `support/PermissionProbeController`
 
 **Mobil etkisi 🔗:** 14 yeni işlem, mevcut cevaplar değişmez. Mobilin bilmesi gerekenler: kullanıcı cevabı `permissions` içermez, `active` ve `createdAt` içerir; rol istekte metin olarak gider (`{"role": "VIEWER"}`); yetki listesi `{"permissions": ["LEAGUE_READ", …]}` biçiminde tam liste olarak gönderilir; son aktif Admin için 422 gelebilir; işlemi olmayan piyasa raporda yer almaz. Bu dosya bitince API tamamdır: mobil oturuma 09 ve 10 için tek prompt verilir.
 
@@ -249,3 +251,4 @@ integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs bu dosyanın 14 i
 |---|---|---|---|---|---|
 | 24 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Koddan önce projenin geçici bir kopyasında, gerçek PostgreSQL 16 ile denendi: pasifleştirme ile ad değişikliğinin çakışması (`@DynamicUpdate` ile ve onsuz), reddedilmiş emri olan kullanıcının silinmesi, rapor sorgusu ve gün sınırı, rol süzgecinin hata cevabı | S16 ve S17 kullanıcının kararı (24 Ara), dosyayı kullanıcı onayladı | |
 | 24 Ara | P-10.1 (P-10.5, P-10.6 duyuru kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Duyuru listesi, yayınlama, düzenleme, silme | Yok | |
+| 24 Ara | P-10.2 (P-10.5, P-10.6 kullanıcı kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Kullanıcı arama, ekleme, rol, aktiflik, silme; son aktif Admin koruması; `User`'da `@DynamicUpdate` | Test, silme ile alarm tetiklenmesi arasında deadlock buldu. Önce prompt, sonra kod düzeltildi: alarmlar kullanıcıdan önce silinir | |

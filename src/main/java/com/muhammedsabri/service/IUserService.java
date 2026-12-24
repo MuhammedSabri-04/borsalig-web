@@ -9,7 +9,7 @@ import com.muhammedsabri.model.User;
 
 public interface IUserService {
 
-	// Kullanıcı oluşturan tek yer: kayıt, ci test kullanıcıları ve Faz 8'deki "Admin kullanıcı ekler" bunu çağırır.
+	// Kullanıcı oluşturan tek yer: kayıt, ci test kullanıcıları ve Admin'in eklediği kullanıcı bunu çağırır.
 	User createUser(String email, String rawPassword, String displayName, RoleName role);
 
 	DtoUser getMe(Long userId);

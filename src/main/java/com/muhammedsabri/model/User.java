@@ -1,4 +1,4 @@
-// P-4.2 – users entity'si, P-5.3 – Spring Security kullanıcısı (UserDetails), P-6.1 – hasPermission
+// P-4.2 – users entity'si, P-5.3 – Spring Security kullanıcısı (UserDetails), P-6.1 – hasPermission, P-10.2 – sadece değişen kolonu yazma
 package com.muhammedsabri.model;
 
 import java.time.LocalDateTime;
@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 
+import org.hibernate.annotations.DynamicUpdate;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -16,7 +17,10 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+// Hibernate normalde UPDATE'e bütün kolonları yazar: kullanıcı adını değiştirirken Admin onu pasifleştirirse hesap
+// eski değerlerle yeniden aktif olurdu. @DynamicUpdate ile sadece değişen kolon yazılır (Instrument'taki gibi).
 @Entity
+@DynamicUpdate
 @Table(name = "users")
 @Getter
 @Setter
