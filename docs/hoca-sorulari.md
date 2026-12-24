@@ -486,8 +486,8 @@ Detay: 8 karakter, 31 harf ve rakamdan. Karışan 0, O, 1, I ve L yok.
 
 ## İzleme listesi, alarm, bildirim ve yönetim (Faz 8)
 
-> [!note] Henüz canlıda değil
-> Faz 8 kodlandı ve testleri yeşil, ama push edilmedi (24 Ara). Push'tan sonra bu not güncellenmeli.
+> [!note] Canlıda
+> Faz 8 canlıda (commit `a684dcc`, 24 Ara). Canlıda denenenler: izleme listesi, alarmın çalması ve bildirimi, duyuru, rapor, yetkinin alınıp geri verilmesi (aynı token'la emir 403, sonra 200). Kullanıcı ekleme, rol değiştirme, pasifleştirme ve silme canlıda denenmedi, testlerle doğrulandı. Demodan önce bir kez Swagger'dan dene.
 
 ### Fiyat alarmı nasıl çalışıyor?
 "Kullanıcı hedef fiyat koyuyor. Fiyat değişince aynı işlemin içinde alarmlara bakılıyor, hedefe ulaşan alarm bildirim oluşturup kapanıyor."

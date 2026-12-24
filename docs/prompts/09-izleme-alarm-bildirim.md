@@ -225,14 +225,14 @@ integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs bu dosyanın 13 i
 | `./mvnw test "-DexcludedGroups=integration,e2e"` | ✅ 288 test, 0 hata (24 Ara) |
 | `./mvnw test "-Dgroups=integration"` | ✅ 362 test, 0 hata (24 Ara) |
 | AC-9.1…9.13 | ✅ testlerle doğrulandı |
-| Pipeline ve canlı (AC-9.14, push sonrası) | |
+| Pipeline ve canlı (AC-9.14, push sonrası) | ✅ 24 Ara: [pipeline](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/51593180406) baştan sona yeşil (E2E ve AI Agent aşamaları yer tutucu), canlıdaki commit `a684dcc`. Canlıda bir deneme kullanıcısıyla: BTC 92.524,9682 iken 92.571,2307 üstüne ve 92.478,7057 altına iki alarm kuruldu. Fiyat 92.432,6458'e inince alttaki yaklaşık 5 sn içinde tetiklendi, bildirimi göründü, okundu yapılınca okunmamış sayısı 1'den 0'a indi. Sonraki 12 sn'de ikinci bildirim gelmedi. İzleme listesinde ekleme, ad değiştirme, çıkarma ve silme çalıştı; aynı ad ve ikinci ekleme 409, hedef 0 400, tokensız 401, yönetim adresleri Yatırımcıda 403. Kuyruktaki emrin bildirimi canlıda denenmedi, integration testleriyle doğrulandı |
 
 ## Kullanım kaydı
 
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
-| 24 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Koddan önce projenin geçici bir kopyasında, gerçek PostgreSQL 16 ile denendi: alarm silinirken fiyat değişimi (kilitli ve kilitsiz), aynı anda iki fiyat değişikliği, eşik değerleri | S15 kullanıcının kararı (24 Ara), dosyayı kullanıcı onayladı | |
-| 24 Ara | P-9.1 (P-9.5, P-9.6 izleme kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | İzleme listesi: 4 DTO, repository, servis, controller, 6 adres; 31 yeni test ve belge testi. Tam takım yeşil: unit 261, integration 329 | Yok. Prompt'a iki eşzamanlılık testi eklendi (aynı adla oluşturma, silinirken ekleme), silme satırı açıklandı | |
-| 24 Ara | P-9.2 (P-9.5, P-9.6 bildirim kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Bildirim listesi, okundu, hepsi okundu ve sayaç; kuyruktaki emrin `ORDER_FILLED` ve `ORDER_REJECTED` bildirimi; `PriceText` | Yok | |
-| 24 Ara | P-9.3 (P-9.5, P-9.6 alarm kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Alarm kurma, listeleme, silme | Yok | |
-| 24 Ara | P-9.4 (P-9.5, P-9.6 tetikleme kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Alarm denetimi üç fiyat yolunun sonunda, kilitli tek sorguyla. Geçici kopyada kilitler kaldırılınca üç çakışma testi düştü, yani testler kilidi gerçekten koruyor | `changePrice` metodu kalktı: denetim adım başına bir kez yapıldığı için metoda gerek kalmadı | |
+| 24 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Koddan önce projenin geçici bir kopyasında, gerçek PostgreSQL 16 ile denendi: alarm silinirken fiyat değişimi (kilitli ve kilitsiz), aynı anda iki fiyat değişikliği, eşik değerleri | S15 kullanıcının kararı (24 Ara), dosyayı kullanıcı onayladı | `ec1d1c7` |
+| 24 Ara | P-9.1 (P-9.5, P-9.6 izleme kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | İzleme listesi: 4 DTO, repository, servis, controller, 6 adres; 31 yeni test ve belge testi. Tam takım yeşil: unit 261, integration 329 | Yok. Prompt'a iki eşzamanlılık testi eklendi (aynı adla oluşturma, silinirken ekleme), silme satırı açıklandı | `d1349f1` |
+| 24 Ara | P-9.2 (P-9.5, P-9.6 bildirim kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Bildirim listesi, okundu, hepsi okundu ve sayaç; kuyruktaki emrin `ORDER_FILLED` ve `ORDER_REJECTED` bildirimi; `PriceText` | Yok | `9a34bcf` |
+| 24 Ara | P-9.3 (P-9.5, P-9.6 alarm kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Alarm kurma, listeleme, silme | Yok | `eae76bf` |
+| 24 Ara | P-9.4 (P-9.5, P-9.6 tetikleme kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Alarm denetimi üç fiyat yolunun sonunda, kilitli tek sorguyla. Geçici kopyada kilitler kaldırılınca üç çakışma testi düştü, yani testler kilidi gerçekten koruyor | `changePrice` metodu kalktı: denetim adım başına bir kez yapıldığı için metoda gerek kalmadı | `4eb77f3` |
