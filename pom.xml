@@ -32,6 +32,9 @@
 		<jjwt.version>0.13.0</jjwt.version>
 		<!-- springdoc 3.x Boot 4 içindir (3.3.0 Boot 4.2.0 ile derlenmiş) -->
 		<springdoc.version>3.3.0</springdoc.version>
+		<!-- React paketleri nasıl kurulsun. install kurulu olanı silmez, "npm run dev" açıkken de çalışır.
+		     Pipeline temiz kurulum ister: -Dfrontend.install=ci. İkisi de package-lock.json'a dokunmaz (no-save) -->
+		<frontend.install>install</frontend.install>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -154,6 +157,48 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+			</plugin>
+			<!-- P-11.4 – React'i derler ve target/classes/static'e koyar, jar'a oradan girer.
+			     Sadece jar paketlenirken çalışır: spring-boot:run ve test komutları React'e dokunmaz. -->
+			<plugin>
+				<groupId>com.github.eirslett</groupId>
+				<artifactId>frontend-maven-plugin</artifactId>
+				<version>2.0.2</version>
+				<configuration>
+					<workingDirectory>frontend</workingDirectory>
+				</configuration>
+				<executions>
+					<execution>
+						<id>install-node</id>
+						<phase>prepare-package</phase>
+						<goals>
+							<goal>install-node-and-npm</goal>
+						</goals>
+						<configuration>
+							<nodeVersion>v24.11.1</nodeVersion>
+						</configuration>
+					</execution>
+					<execution>
+						<id>install-packages</id>
+						<phase>prepare-package</phase>
+						<goals>
+							<goal>npm</goal>
+						</goals>
+						<configuration>
+							<arguments>${frontend.install} --no-save --no-audit --no-fund</arguments>
+						</configuration>
+					</execution>
+					<execution>
+						<id>build-pages</id>
+						<phase>prepare-package</phase>
+						<goals>
+							<goal>npm</goal>
+						</goals>
+						<configuration>
+							<arguments>run build</arguments>
+						</configuration>
+					</execution>
+				</executions>
 			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>

@@ -1,4 +1,4 @@
-// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri, P-7.7 – portföy adresleri belgesi, P-8.7 – lig adresleri belgesi, P-9.6 – izleme listesi, alarm ve bildirim adresleri belgesi, P-10.6 – duyuru, yönetim ve rapor adresleri belgesi
+// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri, P-7.7 – portföy adresleri belgesi, P-8.7 – lig adresleri belgesi, P-9.6 – izleme listesi, alarm ve bildirim adresleri belgesi, P-10.6 – duyuru, yönetim ve rapor adresleri belgesi, P-11.4 – React'in sayfa adresleri
 package com.muhammedsabri.integration.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,7 +30,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.servlet.resource.ResourceHttpRequestHandler;
 
+import com.muhammedsabri.config.SpaConfig;
 import com.muhammedsabri.jwt.JwtService;
 import com.muhammedsabri.starter.BorsaligWebApplication;
 import com.muhammedsabri.support.TestData;
@@ -128,20 +130,36 @@ class SecurityConfigTest {
 				.andExpect(jsonPath("$.exception.code").value("1005"));
 	}
 
+	// Noktalı adres dosya sayılır. Noktasız olan (/olmayan-adres) React'in sayfa adresidir, ona SpaConfig bakar.
 	@Test
-	@DisplayName("NFR-SEC-03 / NFR-API-08 /api dışındaki olmayan adres girişsiz 401 değil 404 döner, mesajı Türkçedir")
+	@DisplayName("NFR-SEC-03 / NFR-API-08 /api dışındaki olmayan dosya girişsiz 401 değil 404 döner, mesajı Türkçedir")
 	void apiDisindakiAdresAcik() throws Exception {
-		mockMvc.perform(get("/olmayan-adres"))
+		mockMvc.perform(get("/olmayan.js"))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.exception.code").value("1001"))
 				.andExpect(jsonPath("$.exception.message").value("Adres bulunamadı"));
 	}
 
+	// Test sırasında React derlenmiş olmayabilir (index.html yoktur, cevap 404 olur). Bu yüzden cevaba değil,
+	// adrese hangi sınıfın baktığına bakılır.
+	@Test
+	@DisplayName("AC-11.4 sayfa adresine SpaConfig'in çözücüsü bakar")
+	void sayfaAdresineSpaConfigBakar() throws Exception {
+		Object handler = mockMvc.perform(get("/ligler/1")).andReturn().getHandler();
+
+		assertThat(handler).isInstanceOf(ResourceHttpRequestHandler.class);
+		assertThat(((ResourceHttpRequestHandler) handler).getResourceResolvers())
+				.hasAtLeastOneElementOfType(SpaConfig.PageResolver.class);
+	}
+
+	// Hazır giriş ya da çıkış açık olsaydı POST yönlendirme (302) dönerdi, hazır form üretilseydi GET /login'de görünürdü.
+	// Kapalıyken cevap React'in derlenmiş olup olmamasına göre değişir: GET 200 ya da 404, POST 405 ya da 404.
 	@Test
 	@DisplayName("NFR-SEC-03 Spring'in varsayılan giriş ve çıkış adresleri kapalıdır")
 	void varsayilanGirisVeCikisYok() throws Exception {
-		mockMvc.perform(get("/login")).andExpect(status().isNotFound());
-		mockMvc.perform(post("/logout")).andExpect(status().isNotFound());
+		mockMvc.perform(get("/login")).andExpect(content().string(not(containsString("<form"))));
+		mockMvc.perform(post("/login")).andExpect(status().is4xxClientError());
+		mockMvc.perform(post("/logout")).andExpect(status().is4xxClientError());
 	}
 
 	@Test

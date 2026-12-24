@@ -289,8 +289,9 @@ Prompt: `docs/prompts/09-izleme-alarm-bildirim.md` ve `docs/prompts/10-duyuru-yo
 - [x] Prompt dokümanı: `docs/prompts/11-react-arayuzu.md` (24 Ara onaylandı)
 - [ ] Prompt dokümanı: `docs/prompts/12-selenium-e2e.md` (E2E'den önce)
 - [x] `frontend/` iskeleti: Vite + React (JavaScript), react-router, grafik için Recharts; geliştirmede Vite proxy `/api` → `localhost:8080` (CORS gerekmez)
-- [ ] `frontend-maven-plugin`: Maven build'i React'i derleyip `static/` klasörüne koyar (P-11.4). `Dockerfile` değişmez, hazır jar'ı kopyalar (K8).
-- [ ] Sayfa yenileme için API dışı adresleri `index.html`'e yönlendiren ayar (`SpaConfig`, P-11.4)
+- [x] `frontend-maven-plugin`: Maven build'i React'i derleyip `static/` klasörüne koyar (P-11.4). `Dockerfile` değişmez, hazır jar'ı kopyalar (K8).
+- [x] Sayfa yenileme için API dışı adresleri `index.html`'e yönlendiren ayar (`SpaConfig`, P-11.4)
+- [ ] P-11.4'ün kalanı: 3. adım `pipeline.yml` Build komutuna `-Dfrontend.install=ci` ve `AGENTS.md`; 4. adım jar denemesi, bütün integration testleri ve kullanım kaydı
 - [x] Ortak API katmanı: token ekleme, 401'de girişe yönlendirme. JWT `localStorage`'da tutulursa XSS riski raporda belirtilir.
 - [ ] Sayfalar: giriş, kayıt, piyasalar, varlık detayı + emir, portföy, işlem geçmişi, liglerim, lig oluştur/katıl, lig detayı + sıralama, admin paneli
 - [ ] Backend: `GET /orders` için isteğe bağlı `status` süzgeci (FR-TRD-18, P-11.7) 🔗

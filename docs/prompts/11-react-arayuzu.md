@@ -30,7 +30,8 @@ tags: [borsalig, ydg, pdd, prompts, react, arayuz]
 | Yazı tipi | Sofia Sans ve Sofia Sans Extra Condensed, `@fontsource` paketlerinden | Uygulamayla birlikte sunulur; sayfa ve Selenium testleri dış siteye bağlı kalmaz |
 | ₺ işareti | Kalın başlık sayılarında ayrı bir parça olarak, daha küçük ve gövde yazı tipiyle | Denendi: iki yazı tipinde de ₺ yok, tarayıcı başka yazı tipinden getiriyor ve işaret sayıdan iri duruyor |
 | React çıktısı | Vite doğrudan `target/classes/static`'e yazar | Denendi. Üretilen dosyalar kaynak koda ve Git'e karışmaz, jar'a kendiliğinden girer |
-| Maven'da atlama | `-DskipFrontend` ile React derlenmez | Unit ve integration testlerinin arayüze ihtiyacı yok, boşuna beklenmez. Varsayılan derlemektir: unutulursa arayüzsüz jar çıkmasın |
+| React ne zaman derlenir | Sadece jar paketlenirken (Maven `prepare-package` aşaması). `spring-boot:run` ve `test` React'e dokunmaz, atlama bayrağı gerekmez | Denendi. Daha erken bir aşamada (`generate-resources`) olsaydı backend'in her başlatılışında da çalışırdı. Unit ve integration testlerinin arayüze ihtiyacı yok. Paketleme her zaman derler: arayüzsüz jar çıkmaz |
+| Paket kurulumu | Yerelde `npm install`, pipeline'da `npm ci` (`-Dfrontend.install=ci`) | Denendi: `npm ci` `node_modules`'u silip baştan kurar. `npm run dev` açıkken Windows silmeye izin vermez, klasör yarım kalır. Pipeline'da temiz kurulum istenir: kilit dosyası `package.json`'a uymazsa hata verir. İkisi de `--no-save` ile çalışır: Maven'in indirdiği npm ile bilgisayardaki npm farklı sürümdeyse `package-lock.json`'ı baştan yazıyordu |
 | Sayfa yenileme | Controller yerine statik dosya çözücü (`SpaConfig`) | Her yeni sayfa için backend'e adres eklemek gerekmez. `/api/**` hiç etkilenmez, olmayan API adresi 404 JSON dönmeye devam eder |
 | Token | `localStorage` | Sayfa yenilenince oturum sürer. XSS riski raporda belirtilir: sayfaya kötü niyetli kod girerse token'ı okuyabilir. Önlem: React metni kaçışlı yazar, `dangerouslySetInnerHTML` kullanılmaz |
 | Veri okuma | Küçük bir `useApi` hook'u | Ek kütüphane gerekmez. Periyodik yenileme ve eski cevabı yok sayma tek yerde |
@@ -150,16 +151,17 @@ testid: login-email, login-password, login-submit, login-error, go-register, reg
 
 ### P-11.4 – Spring Boot'a gömme #birlikte
 ```text
-pom.xml: frontend-maven-plugin 2.0.2. generate-resources aşamasında üç adım: install-node-and-npm (v24.11.1), npm ci, npm run build. skipFrontend özelliği varsayılan false, üç adımın skip ayarına bağlı.
+pom.xml: frontend-maven-plugin 2.0.2. prepare-package aşamasında üç adım: install-node-and-npm (v24.11.1), npm install, npm run build. Böylece sadece jar paketlenirken çalışır, spring-boot:run ve test React'e dokunmaz. Kurulum komutu frontend.install özelliğinden gelir: varsayılan install, pipeline'da ci. Paketleme package-lock.json'ı değiştirmez (--no-save). React derlenmezse paketleme durur, jar çıkmaz.
 
 config/SpaConfig (WebMvcConfigurer): "/**" için classpath:/static/ ve özel PathResourceResolver.
 - Dosya varsa dosya döner.
-- Yol api/, actuator/, swagger-ui veya v3/ ile başlıyorsa ya da son parçasında nokta varsa (eksik .js gibi) bulunamadı sayılır.
-- Diğer her yol index.html döner.
-Unit test (geçici klasördeki örnek dosyalarla): dosya, sayfa adresi, iç içe sayfa adresi, api/ yolu, eksik .js. Integration: token'la olmayan /api/v1 adresi hâlâ 404 ApiError, tokensız 401.
+- Yolun ilk parçası api, actuator, swagger-ui veya v3 ise ya da son parçasında nokta varsa (eksik .js gibi) bulunamadı sayılır.
+- Diğer her yol index.html döner. React derlenmemişse index.html de yoktur, cevap 404 kalır.
+Unit test (geçici klasördeki örnek dosyalarla): dosya, sayfa adresi, iç içe sayfa adresi, api/ yolu, eksik .js, React derlenmemişken sayfa adresi. Integration: token'la olmayan /api/v1 adresi hâlâ 404 ApiError, tokensız 401; API dışı adrese SpaConfig'in çözücüsü bakar.
+SecurityConfigTest'te API dışındaki olmayan adres artık /olmayan.js ile denenir: /olmayan-adres bir sayfa adresidir. Spring'in hazır giriş formu testi durum koduna değil forma ve yönlendirmeye bakar. İki test de React derlenmiş olsa da olmasa da aynı sonucu vermeli.
 
-pipeline.yml: Unit ve Integration komutlarına -DskipFrontend. Build aşaması değişmez, React'i Maven derler. Dockerfile, docker-compose.yml ve application.yml değişmez (K8: jar hazır kopyalanır).
-AGENTS.md: komutlara -DskipFrontend, frontend/ klasör ağacına auth/, lib/, styles/ eklenir.
+pipeline.yml: Build komutuna -Dfrontend.install=ci. Unit ve Integration komutları değişmez. Dockerfile, docker-compose.yml ve application.yml değişmez (K8: jar hazır kopyalanır).
+AGENTS.md: komutlara package -DskipTests (React'i de derler), frontend/ klasör ağacına auth/, lib/, styles/ eklenir.
 ```
 
 ### P-11.5 – Piyasalar ve varlık detayı
@@ -274,8 +276,8 @@ testid: watchlist-add, alert-create, alert-price, alert-submit, notification-bad
 |---|---|
 | `cd frontend && npm run dev` (5173) | |
 | `./mvnw package -DskipTests`, sonra `java -jar target/borsalig.jar` | |
-| `./mvnw test "-DexcludedGroups=integration,e2e" "-DskipFrontend"` | |
-| `./mvnw test "-Dgroups=integration" "-DskipFrontend"` | |
+| `./mvnw test "-DexcludedGroups=integration,e2e"` | |
+| `./mvnw test "-Dgroups=integration"` | |
 | Pipeline ve canlı (AC-11.16) | |
 
 ## Kullanım kaydı
