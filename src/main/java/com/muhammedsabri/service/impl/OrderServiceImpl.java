@@ -1,4 +1,4 @@
-// P-7.3 – Emir servisi: alım, satım, ret ve blokaj, P-7.4 – liste ve iptal, P-7.5 – bekleyen emir, P-8.1 – lig kilidi
+// P-7.3 – Emir servisi: alım, satım, ret ve blokaj, P-7.4 – liste ve iptal, P-7.5 – bekleyen emir, P-8.1 – lig kilidi, P-9.2 – bekleyen emrin bildirimi
 package com.muhammedsabri.service.impl;
 
 import java.math.BigDecimal;
@@ -30,6 +30,7 @@ import com.muhammedsabri.model.Instrument;
 import com.muhammedsabri.model.League;
 import com.muhammedsabri.model.LeagueStatus;
 import com.muhammedsabri.model.Market;
+import com.muhammedsabri.model.NotificationType;
 import com.muhammedsabri.model.Order;
 import com.muhammedsabri.model.OrderSide;
 import com.muhammedsabri.model.OrderStatus;
@@ -43,8 +44,10 @@ import com.muhammedsabri.repository.OrderRepository;
 import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.TradeRepository;
 import com.muhammedsabri.service.IMarketService;
+import com.muhammedsabri.service.INotificationService;
 import com.muhammedsabri.service.IOrderService;
 import com.muhammedsabri.service.IPortfolioService;
+import com.muhammedsabri.service.PriceText;
 
 import lombok.RequiredArgsConstructor;
 
@@ -66,6 +69,7 @@ public class OrderServiceImpl implements IOrderService {
 	private final LeagueMemberRepository leagueMemberRepository;
 	private final IPortfolioService portfolioService;
 	private final IMarketService marketService;
+	private final INotificationService notificationService;
 	private final Clock clock;
 
 	// noRollbackFor: reddedilen emir kaydı kalsın diye transaction SADECE bu hatada geri alınmaz. BaseException yazılsaydı
@@ -148,11 +152,21 @@ public class OrderServiceImpl implements IOrderService {
 		releaseReservation(order, holding);
 		String rejectReason = rejectReason(order, holding);
 		if (rejectReason != null) {
-			// Hata fırlatılmaz: karşıda istek yapan kimse yok. Kullanıcı nedeni emir listesinde görür.
+			// Hata fırlatılmaz: karşıda istek yapan kimse yok. Kullanıcı nedeni bildirimde ve emir listesinde görür.
 			reject(order, rejectReason);
+			notifyOwner(order, NotificationType.ORDER_REJECTED, "Emriniz reddedildi", ". " + rejectReason);
 			return;
 		}
-		fill(order, holding);
+		Trade trade = fill(order, holding);
+		notifyOwner(order, NotificationType.ORDER_FILLED, "Emriniz gerçekleşti",
+				", " + PriceText.format(trade.getPrice()) + " TL fiyattan");
+	}
+
+	// Sadece kuyruktaki emir için: hemen sonuçlanan emrin sonucu zaten cevapta döner (FR-NTF-06).
+	private void notifyOwner(Order order, NotificationType type, String title, String result) {
+		String side = order.getSide() == OrderSide.BUY ? "alış" : "satış";
+		notificationService.notify(order.getPortfolio().getUser(), type, title,
+				order.getInstrument().getSymbol() + ": " + order.getQuantity() + " adet " + side + result);
 	}
 
 	// Portföy ve emir bundan SONRA okunur: kilidi beklerken lig bitmiş ya da kullanıcı ayrılmış olabilir. Kilit olmasa

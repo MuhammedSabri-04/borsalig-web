@@ -1,4 +1,4 @@
-// P-7.7 – Bekleyen emirlerin açılışta işlenmesi (saat ve kuyruk test adresleriyle)
+// P-7.7 – Bekleyen emirlerin açılışta işlenmesi (saat ve kuyruk test adresleriyle), P-9.6 – bildirimleri
 package com.muhammedsabri.integration.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -231,6 +232,69 @@ class OrderQueueTest extends TradingIntegrationTest {
 		assertThat(cash(portfolioId)).isEqualTo("50000.00");
 		assertThat(reservedCash(portfolioId)).isEqualTo("0.00");
 		assertInvariants(portfolioId);
+	}
+
+	// ---- Bildirim ----
+
+	@Test
+	@DisplayName("FR-NTF-06 açılışta gerçekleşen alım ve satış ORDER_FILLED, reddedilen ORDER_REJECTED bildirimi üretir")
+	void acilisBildirimleri() throws Exception {
+		clock.set(OPENING);
+		buy(10);
+		clock.set(LOGIN.plusHours(8));
+		sell(4);
+		Investor veli = investor("1000.00");
+		order(veli, OrderSide.BUY, instrumentId, 5);
+		// Can'ın 602,00'si kapalıyken 6 × 100 + 1,20 = 601,20'ye yeter, açılışta 607,23 + 1,21 = 608,44'e yetmez.
+		Investor can = investor("602.00");
+		order(can, OrderSide.BUY, instrumentId, 6);
+		setPrice(instrumentId, "101.2050");
+		assertThat(notifications(ali)).isEmpty();
+
+		clock.set(OPENING.plusDays(1));
+		processPending();
+
+		String symbol = jdbcTemplate.queryForObject("SELECT symbol FROM instruments WHERE id = ?", String.class,
+				instrumentId);
+		assertThat(notifications(ali)).containsExactly(
+				"ORDER_FILLED | Emriniz gerçekleşti | " + symbol + ": 4 adet satış, 101,205 TL fiyattan");
+		assertThat(notifications(veli)).containsExactly(
+				"ORDER_FILLED | Emriniz gerçekleşti | " + symbol + ": 5 adet alış, 101,205 TL fiyattan");
+		assertThat(notifications(can)).containsExactly("ORDER_REJECTED | Emriniz reddedildi | " + symbol
+				+ ": 6 adet alış. Yetersiz bakiye: kullanılabilir nakit bu alıma yetmiyor");
+	}
+
+	@Test
+	@DisplayName("FR-NTF-06 piyasa açıkken verilen emir, anında ret ve kullanıcının iptali bildirim üretmez")
+	void bildirimUretmeyenler() throws Exception {
+		Long pending = orderId(buy(1));
+		cancel(ali, pending).andExpect(status().isOk());
+		clock.set(OPENING);
+		buy(1).andExpect(jsonPath("$.data.status").value("FILLED"));
+		buy(1000).andExpect(status().isUnprocessableContent());
+		processPending();
+
+		assertThat(notifications(ali)).isEmpty();
+	}
+
+	@Test
+	@DisplayName("FR-NTF-06 / FR-TRD-24 lig bitince iptal edilen emir ayrıca bildirim üretmez, sadece LEAGUE_FINISHED gelir")
+	void ligIptaliBildirimUretmez() throws Exception {
+		Long leagueId = addLeague(investor("100.00"), LOGIN, OPENING);
+		allowMarket(leagueId, marketId);
+		Long orderId = orderId(order(ali, joinLeague(leagueId, ali), OrderSide.BUY, instrumentId, 5));
+		clock.set(OPENING);
+
+		finishLeague(leagueId).andExpect(status().isOk());
+
+		assertStatus(orderId, "CANCELLED");
+		assertThat(notifications(ali)).singleElement().asString().startsWith("LEAGUE_FINISHED");
+	}
+
+	private List<String> notifications(Investor user) {
+		return jdbcTemplate.queryForList(
+				"SELECT type || ' | ' || title || ' | ' || body FROM notifications WHERE user_id = ? ORDER BY id", String.class,
+				user.userId());
 	}
 
 	private void open() throws Exception {

@@ -1,4 +1,4 @@
-// P-7.6 – Emir kuralları: alım, satım, ret, blokaj, liste, iptal ve kuyruk, P-8.6 – lig bitince toplu iptal ve kilit
+// P-7.6 – Emir kuralları: alım, satım, ret, blokaj, liste, iptal ve kuyruk, P-8.6 – lig bitince toplu iptal ve kilit, P-9.5 – bekleyen emrin bildirimi
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,6 +12,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
@@ -46,6 +47,7 @@ import com.muhammedsabri.model.Instrument;
 import com.muhammedsabri.model.League;
 import com.muhammedsabri.model.LeagueStatus;
 import com.muhammedsabri.model.Market;
+import com.muhammedsabri.model.NotificationType;
 import com.muhammedsabri.model.Order;
 import com.muhammedsabri.model.OrderSide;
 import com.muhammedsabri.model.OrderStatus;
@@ -61,6 +63,7 @@ import com.muhammedsabri.repository.OrderRepository;
 import com.muhammedsabri.repository.PortfolioRepository;
 import com.muhammedsabri.repository.TradeRepository;
 import com.muhammedsabri.service.IMarketService;
+import com.muhammedsabri.service.INotificationService;
 import com.muhammedsabri.service.IPortfolioService;
 import com.muhammedsabri.service.impl.OrderServiceImpl;
 
@@ -92,6 +95,8 @@ class OrderServiceImplTest {
 	private IPortfolioService portfolioService;
 	@Mock
 	private IMarketService marketService;
+	@Mock
+	private INotificationService notificationService;
 
 	private OrderServiceImpl service;
 
@@ -108,7 +113,8 @@ class OrderServiceImplTest {
 		// Kayıtlar saniyeye yuvarlanır, saat bu yüzden küsuratlı.
 		Clock clock = Clock.fixed(NOW.plusNanos(987_654_321).atZone(istanbul).toInstant(), istanbul);
 		service = new OrderServiceImpl(orderRepository, tradeRepository, holdingRepository, portfolioRepository,
-				instrumentRepository, leagueRepository, leagueMemberRepository, portfolioService, marketService, clock);
+				instrumentRepository, leagueRepository, leagueMemberRepository, portfolioService, marketService,
+				notificationService, clock);
 
 		User user = new User();
 		user.setId(USER);
@@ -628,6 +634,55 @@ class OrderServiceImplTest {
 		assertThat(portfolio.getCashBalance()).isEqualTo("10000.00");
 		assertThat(portfolio.getReservedCash()).isEqualTo("0.00");
 		assertThat(trades).isEmpty();
+	}
+
+	// ---- Bildirim ----
+
+	@Test
+	@DisplayName("FR-NTF-06 kuyrukta gerçekleşen alım ve satış, sahibine açılış fiyatıyla ORDER_FILLED bildirimi gönderir")
+	void gerceklesenEmrinBildirimi() {
+		holding(10, 0, "100.0000");
+		marketOpen(false);
+		buy(5);
+		sell(3);
+		price("101.2000");
+
+		open(orders.get(0));
+		verify(notificationService).notify(portfolio.getUser(), NotificationType.ORDER_FILLED, "Emriniz gerçekleşti",
+				"THYAO: 5 adet alış, 101,20 TL fiyattan");
+		open(orders.get(1));
+		verify(notificationService).notify(portfolio.getUser(), NotificationType.ORDER_FILLED, "Emriniz gerçekleşti",
+				"THYAO: 3 adet satış, 101,20 TL fiyattan");
+		verifyNoMoreInteractions(notificationService);
+	}
+
+	@Test
+	@DisplayName("FR-NTF-06 kuyrukta reddedilen emir, sahibine nedeniyle ORDER_REJECTED bildirimi gönderir")
+	void reddedilenEmrinBildirimi() {
+		cash("1000.00");
+		marketOpen(false);
+		buy(5);
+		price("200.0000");
+
+		open(orders.getFirst());
+
+		verify(notificationService).notify(portfolio.getUser(), NotificationType.ORDER_REJECTED, "Emriniz reddedildi",
+				"THYAO: 5 adet alış. Yetersiz bakiye: kullanılabilir nakit bu alıma yetmiyor");
+		verifyNoMoreInteractions(notificationService);
+	}
+
+	@Test
+	@DisplayName("FR-NTF-06 hemen sonuçlanan, bekleyen, iptal edilen ve kuyrukta işlenmeyen emir bildirim göndermez")
+	void bildirimGondermeyenEmirler() {
+		buy(1);
+		assertRejected(OrderSide.BUY, 1000, "Yetersiz bakiye: kullanılabilir nakit bu alıma yetmiyor");
+		marketOpen(false);
+		buy(5);
+		Order pending = orders.getLast();
+		cancel(pending);
+		open(pending);
+
+		verifyNoInteractions(notificationService);
 	}
 
 	// ---- Lig bitişi ----

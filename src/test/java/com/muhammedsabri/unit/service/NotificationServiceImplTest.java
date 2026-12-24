@@ -1,18 +1,24 @@
-// P-8.6 – Bildirim kaydı
+// P-8.6 – Bildirim kaydı, P-9.5 – okundu yapma ve sahiplik
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Optional;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import com.muhammedsabri.dto.DtoNotification;
+import com.muhammedsabri.exception.BaseException;
+import com.muhammedsabri.exception.MessageType;
 import com.muhammedsabri.model.Notification;
 import com.muhammedsabri.model.NotificationType;
 import com.muhammedsabri.model.User;
@@ -21,18 +27,21 @@ import com.muhammedsabri.service.impl.NotificationServiceImpl;
 
 class NotificationServiceImplTest {
 
+	private static final ZoneId ISTANBUL = ZoneId.of("Europe/Istanbul");
 	private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 21, 10, 0);
+	private static final Long ALI = 1L;
+	private static final Long VELI = 2L;
+
+	private final NotificationRepository repository = mock(NotificationRepository.class);
+	private final NotificationServiceImpl service = new NotificationServiceImpl(repository,
+			Clock.fixed(NOW.plusNanos(987_654_321).atZone(ISTANBUL).toInstant(), ISTANBUL));
 
 	@Test
 	@DisplayName("FR-NTF-05 bildirim okunmamış olarak ve o anki zamanla (saniyeye yuvarlanmış) kaydedilir")
 	void kayit() {
-		ZoneId istanbul = ZoneId.of("Europe/Istanbul");
-		NotificationRepository repository = mock(NotificationRepository.class);
-		User user = new User();
+		User user = user(ALI);
 
-		new NotificationServiceImpl(repository,
-				Clock.fixed(NOW.plusNanos(987_654_321).atZone(istanbul).toInstant(), istanbul))
-				.notify(user, NotificationType.LEAGUE_FINISHED, "Lig bitti", "Kazanan: Ali");
+		service.notify(user, NotificationType.LEAGUE_FINISHED, "Lig bitti", "Kazanan: Ali");
 
 		ArgumentCaptor<Notification> saved = ArgumentCaptor.forClass(Notification.class);
 		verify(repository).save(saved.capture());
@@ -44,5 +53,46 @@ class NotificationServiceImplTest {
 			assertThat(notification.isRead()).isFalse();
 			assertThat(notification.getCreatedAt()).isEqualTo(NOW);
 		});
+	}
+
+	@Test
+	@DisplayName("FR-NTF-02 okunmamış bildirim okundu olur, ikinci istek aynı cevabı alır")
+	void okundu() {
+		Notification notification = saved(5L, ALI);
+		DtoNotification expected = new DtoNotification(5L, NotificationType.PRICE_ALERT, "Başlık", "Metin", true, NOW);
+
+		assertThat(service.markRead(ALI, 5L)).isEqualTo(expected);
+		assertThat(notification.isRead()).isTrue();
+		assertThat(service.markRead(ALI, 5L)).isEqualTo(expected);
+	}
+
+	@Test
+	@DisplayName("FR-NTF-02 / INV-07 başkasının bildirimi FORBIDDEN ve okunmamış kalır, olmayan NO_RECORD_EXIST")
+	void okunamayan() {
+		Notification notification = saved(5L, ALI);
+
+		assertThatThrownBy(() -> service.markRead(VELI, 5L)).isInstanceOfSatisfying(BaseException.class,
+				e -> assertThat(e.getMessageType()).isEqualTo(MessageType.FORBIDDEN));
+		assertThat(notification.isRead()).isFalse();
+		assertThatThrownBy(() -> service.markRead(ALI, 99L)).isInstanceOfSatisfying(BaseException.class,
+				e -> assertThat(e.getMessageType()).isEqualTo(MessageType.NO_RECORD_EXIST));
+	}
+
+	private Notification saved(Long id, Long ownerId) {
+		Notification notification = new Notification();
+		notification.setId(id);
+		notification.setUser(user(ownerId));
+		notification.setType(NotificationType.PRICE_ALERT);
+		notification.setTitle("Başlık");
+		notification.setBody("Metin");
+		notification.setCreatedAt(NOW);
+		when(repository.findById(id)).thenReturn(Optional.of(notification));
+		return notification;
+	}
+
+	private static User user(Long id) {
+		User user = new User();
+		user.setId(id);
+		return user;
 	}
 }
