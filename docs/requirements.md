@@ -103,13 +103,13 @@ Admin'in kullanıcıları listelemesi, oluşturması, rolünü değiştirmesi, p
 
 | No | Gereksinim | Yetki | Kabul kriteri | İlgili |
 |---|---|---|---|---|
-| FR-USR-01 | Admin kullanıcıları listeler | `USER_READ` | 200, sayfalı. Her kullanıcıda `id`, `email`, `displayName`, `role`, `active`, `createdAt`. `q` e-postada ve görünen adda arar, `role` role göre süzer. Şifre (hash dahil) hiçbir cevapta yer almaz | B9 |
+| FR-USR-01 | Admin kullanıcıları listeler | `USER_READ` | 200, sayfalı. Her kullanıcıda `id`, `email`, `displayName`, `role`, `active`, `createdAt`. `q` e-postada ve görünen adda arar, `role` role göre süzer (bilinmeyen rol 400). Yeniden eskiye. Şifre (hash dahil) hiçbir cevapta yer almaz | B9 |
 | FR-USR-02 | Admin bir kullanıcının detayını görür | `USER_READ` | 200; kullanıcı yoksa 404 | — |
 | FR-USR-03 | Admin herhangi bir rolle kullanıcı oluşturur | `USER_CREATE` | 200, kullanıcı istenen rolle oluşur. Piyasa Yöneticisi ve İzleyici hesapları bu yolla açılır. E-posta kayıtlıysa 409, alanlar FR-AUTH-04'e aykırıysa 400, rol yoksa 404 | — |
 | FR-USR-04 | Admin bir kullanıcının rolünü değiştirir | `USER_UPDATE` | 200. Değişiklik o kullanıcının bir sonraki isteğinde geçerlidir, yeniden giriş gerekmez. Örnek: Yatırımcı İzleyici yapılınca aynı token'la verdiği emir 403 alır. Rol yoksa 404 | B3, INV-08 |
 | FR-USR-05 | Admin bir kullanıcıyı pasifleştirir veya yeniden aktifleştirir | `USER_UPDATE` | 200. Pasif kullanıcı giriş yapamaz (FR-AUTH-07), elindeki token geçersizdir (FR-AUTH-11). Portföyleri, emirleri ve lig üyelikleri silinmez. Aktifleştirilince yeniden giriş yapabilir | — |
-| FR-USR-06 | Admin kendi hesabını pasifleştiremez, kendi rolünü değiştiremez | `USER_UPDATE` | Kendi `id`'si için pasifleştirme veya rol değişikliği 422. Böylece sistem yöneticisiz kalmaz | — |
-| FR-USR-07 | Geçmişi olmayan kullanıcı silinir, geçmişi olan silinemez | `USER_DELETE` | Emri, lig üyeliği veya duyurusu olmayan kullanıcı için 200, sonra detay 404. Geçmişi olan kullanıcı için 422, pasifleştirme önerilir (S8). Admin kendini silemez, 422 | — |
+| FR-USR-06 | Admin kendi hesabını pasifleştiremez, kendi rolünü değiştiremez; son aktif Admin korunur | `USER_UPDATE`, `USER_DELETE` | Kendi `id`'si için pasifleştirme veya rol değişikliği 422. Sistemdeki son aktif Admin'i kimse pasifleştiremez, silemez, rolünü değiştiremez, 422 (S16). Aynı anda gelen isteklerde de en az bir aktif Admin kalır. Böylece sistem yöneticisiz kalmaz | — |
+| FR-USR-07 | Geçmişi olmayan kullanıcı silinir, geçmişi olan silinemez | `USER_DELETE` | Emri, lig üyeliği veya duyurusu olmayan kullanıcı için 200, sonra detay 404. Geçmişi olan kullanıcı için 422, pasifleştirme önerilir (S8). Emrin durumu fark etmez: reddedilmiş veya iptal edilmiş emri olan da silinemez. Admin kendini silemez, 422 | — |
 | FR-USR-08 | Kullanıcı yönetimi yetkisi olmayan kullanıcı bu işlemleri yapamaz | — | Piyasa Yöneticisi, Yatırımcı ve İzleyici token'larıyla FR-USR-01…07'deki her endpoint 403 | INV-08 |
 
 ## Rol ve yetki yönetimi (ROLE)
@@ -277,11 +277,11 @@ Yatırımcının takip ettiği varlıkları adlandırılmış listelerde toplama
 
 | No | Gereksinim | Yetki | Kabul kriteri | İlgili |
 |---|---|---|---|---|
-| FR-WCH-01 | Kullanıcı izleme listesi oluşturur | `WATCHLIST_MANAGE` | 200, boş liste oluşur. Ad 1–50 karakter (400). Aynı kullanıcının aynı adlı iki listesi olmaz, 409 (öneri) | — |
-| FR-WCH-02 | Kullanıcı listelerini varlıklarıyla görür | `WATCHLIST_MANAGE` | 200. Sadece kendi listeleri; her listede `id`, `name` ve varlıklar (`symbol`, `name`, `currentPrice`) | — |
+| FR-WCH-01 | Kullanıcı izleme listesi oluşturur | `WATCHLIST_MANAGE` | 200, boş liste oluşur. Ad 1–50 karakter (400). Aynı kullanıcının aynı adlı iki listesi olmaz, 409 | — |
+| FR-WCH-02 | Kullanıcı listelerini varlıklarıyla görür | `WATCHLIST_MANAGE` | 200. Sadece kendi listeleri; her listede `id`, `name` ve varlıklar (`instrumentId`, `symbol`, `name`, `currentPrice`, `active`) | — |
 | FR-WCH-03 | Kullanıcı listesinin adını değiştirir | `WATCHLIST_MANAGE` + sahiplik | 200; FR-WCH-01'deki ad kuralları geçerli; liste yoksa 404 | — |
 | FR-WCH-04 | Kullanıcı listesini siler | `WATCHLIST_MANAGE` + sahiplik | 200; liste ve içindeki kayıtlar silinir, varlıklar etkilenmez | — |
-| FR-WCH-05 | Kullanıcı listeye varlık ekler | `WATCHLIST_MANAGE` + sahiplik | 200. Aynı varlık aynı listeye ikinci kez eklenemez (409). Varlık yoksa 404 | — |
+| FR-WCH-05 | Kullanıcı listeye varlık ekler | `WATCHLIST_MANAGE` + sahiplik | 200. Aynı varlık aynı listeye ikinci kez eklenemez (409). Varlık yoksa 404. Pasif varlık eklenebilir (S15) | — |
 | FR-WCH-06 | Kullanıcı listeden varlık çıkarır | `WATCHLIST_MANAGE` + sahiplik | 200; varlık listede değilse 404 | — |
 | FR-WCH-07 | Kullanıcı başkasının listesine erişemez | `WATCHLIST_MANAGE` | Başkasının listesini değiştirme, silme veya listeye ekleme isteği 403 | INV-07 |
 | FR-WCH-08 | `WATCHLIST_MANAGE` yetkisi olmayan kullanıcı izleme listesi kullanamaz | — | İzleyici, Admin ve Piyasa Yöneticisi token'larıyla FR-WCH-01…06'daki endpoint'ler 403 | INV-08 |
@@ -294,11 +294,11 @@ Yatırımcı bir varlık için hedef fiyat belirler. Fiyat hedefe ulaşınca bir
 
 | No | Gereksinim | Yetki | Kabul kriteri | İlgili |
 |---|---|---|---|---|
-| FR-ALR-01 | Kullanıcı fiyat alarmı kurar | `ALERT_MANAGE` | 200, alarm aktif oluşur. `condition` ABOVE veya BELOW, `targetPrice` > 0; aykırıysa 400. Varlık yoksa 404 | — |
-| FR-ALR-02 | Fiyat hedefe ulaşınca alarm tetiklenir | — (fiyat değişimi) | Fiyat her değiştiğinde (simülatör adımı, piyasa olayı, test endpoint'i) o varlığın aktif alarmları denetlenir. ABOVE: fiyat ≥ hedef, BELOW: fiyat ≤ hedef; eşitlik tetikler. Örnek: ABOVE 110 → fiyat 109,99 tetiklemez, 110,00 tetikler | — |
+| FR-ALR-01 | Kullanıcı fiyat alarmı kurar | `ALERT_MANAGE` | 200, alarm aktif oluşur. `condition` ABOVE veya BELOW, `targetPrice` > 0, en fazla 10 tam ve 4 ondalık hane; aykırıysa 400. Varlık yoksa 404. Varlık veya piyasası pasifse 422 (S15) | — |
+| FR-ALR-02 | Fiyat hedefe ulaşınca alarm tetiklenir | — (fiyat değişimi) | Fiyat her değiştiğinde (simülatör adımı, piyasa olayı, test endpoint'i) o varlığın aktif alarmları fiyat değişikliğiyle aynı transaction'da denetlenir. ABOVE: fiyat ≥ hedef, BELOW: fiyat ≤ hedef; eşitlik tetikler. Örnek: ABOVE 110 → fiyat 109,99 tetiklemez, 110,00 tetikler | — |
 | FR-ALR-03 | Tetiklenen alarm bildirim oluşturur ve pasifleşir | — (fiyat değişimi) | Tetiklenince alarm sahibine bir bildirim oluşur (sembol, hedef ve o anki fiyatla), alarm `active` = false olur, `triggeredAt` (Clock) dolar | — |
-| FR-ALR-04 | Alarm bir kez tetiklenir | — (fiyat değişimi) | Tetiklenmiş alarm, fiyat koşulu sağlamaya devam etse de sonraki değişimlerde ikinci bildirim oluşturmaz. Yeniden etkinleştirilmez, kullanıcı yeni alarm kurar (öneri) | — |
-| FR-ALR-05 | Kurulduğu anda koşulu sağlanan alarm ilk fiyat denetiminde tetiklenir (öneri) | — | Fiyat 120 iken kurulan ABOVE 110 alarmı, o varlığın fiyatı bir sonraki değiştiğinde (yeni fiyat ≥ 110 ise) tetiklenir | — |
+| FR-ALR-04 | Alarm bir kez tetiklenir | — (fiyat değişimi) | Tetiklenmiş alarm, fiyat koşulu sağlamaya devam etse de sonraki değişimlerde ikinci bildirim oluşturmaz. Yeniden etkinleştirilmez, kullanıcı yeni alarm kurar | — |
+| FR-ALR-05 | Kurulduğu anda koşulu sağlanan alarm ilk fiyat denetiminde tetiklenir | — | Fiyat 120 iken kurulan ABOVE 110 alarmı, o varlığın fiyatı bir sonraki değiştiğinde (yeni fiyat ≥ 110 ise) tetiklenir | — |
 | FR-ALR-06 | Kullanıcı alarmlarını listeler | `ALERT_MANAGE` | 200, sayfalı, yeniden eskiye. Aktif ve tetiklenmiş alarmlar; her birinde varlık, `condition`, `targetPrice`, `active`, `triggeredAt` | B9 |
 | FR-ALR-07 | Kullanıcı alarmını siler | `ALERT_MANAGE` + sahiplik | 200; alarm yoksa 404 | — |
 | FR-ALR-08 | Kullanıcı başkasının alarmına erişemez | `ALERT_MANAGE` | Başkasının alarmını silme isteği 403; listede sadece kendi alarmları görünür | INV-07 |
@@ -318,8 +318,8 @@ Uygulama içi bildirimler (push bildirim kapsam dışı). Bildirimi sistem oluş
 | FR-NTF-02 | Kullanıcı bir bildirimi okundu yapar | Giriş yapmış herkes + sahiplik | `PUT /notifications/{id}/read` 200, `read` = true. Zaten okunmuşsa yine 200, değişiklik yok. Bildirim yoksa 404, başkasınınsa 403 | B8, INV-07 |
 | FR-NTF-03 | Kullanıcı bütün bildirimlerini okundu yapar | Giriş yapmış herkes | `PUT /notifications/read-all` 200; ardından okunmamış sayısı 0. Başka kullanıcıların bildirimleri etkilenmez | B8 |
 | FR-NTF-04 | Kullanıcı okunmamış bildirim sayısını görür | Giriş yapmış herkes | `GET /notifications/unread-count` 200, `{ count }`. Örnek: 3 bildirimden 1'i okunduysa `count` = 2 | B8 |
-| FR-NTF-05 | Lig bitişi ve fiyat alarmı bildirim oluşturur | — (sistem) | Lig bitince ligden ayrılmamış her üyeye bir `LEAGUE_FINISHED` bildirimi (kazananın adıyla), alarm tetiklenince sahibine bir `PRICE_ALERT` bildirimi oluşur | — |
-| FR-NTF-06 | Bekleyen emir gerçekleşince veya reddedilince bildirim oluşur (öneri) | — (sistem) | Kuyruktaki emir açılışta `FILLED` olunca `ORDER_FILLED` (sembol, adet, fiyat), `REJECTED` olunca `ORDER_REJECTED` (ret nedeniyle) bildirimi emir sahibine oluşur. Hemen gerçekleşen veya hemen reddedilen emir bildirim üretmez, sonuç zaten cevapta döner | — |
+| FR-NTF-05 | Lig bitişi ve fiyat alarmı bildirim oluşturur | — (sistem) | Lig bitince ligden ayrılmamış her üyeye bir `LEAGUE_FINISHED` bildirimi (kazananın adıyla), alarm tetiklenince sahibine bir `PRICE_ALERT` bildirimi (sembol, hedef ve o anki fiyatla) oluşur | — |
+| FR-NTF-06 | Bekleyen emir gerçekleşince veya reddedilince bildirim oluşur | — (sistem) | Kuyruktaki emir açılışta `FILLED` olunca `ORDER_FILLED` (sembol, adet, fiyat), `REJECTED` olunca `ORDER_REJECTED` (ret nedeniyle) bildirimi emir sahibine oluşur. Hemen gerçekleşen veya hemen reddedilen emir bildirim üretmez, sonuç zaten cevapta döner | — |
 
 ## Duyuru (ANN)
 
@@ -330,8 +330,8 @@ Admin ve Piyasa Yöneticisinin yayınladığı, herkesin gördüğü duyurular. 
 | No | Gereksinim | Yetki | Kabul kriteri | İlgili |
 |---|---|---|---|---|
 | FR-ANN-01 | Kullanıcı duyuruları görür | Giriş yapmış herkes | 200, sayfalı, yeniden eskiye. Her duyuruda `id`, `title`, `body`, yazarın görünen adı, `publishedAt`, `updatedAt`. Dashboard için `size=3` ile son 3 duyuru alınır | B9 |
-| FR-ANN-02 | Yönetici duyuru yayınlar | `ANNOUNCEMENT_CREATE` | 200; `publishedAt` = şimdi (Clock), yazar isteği yapan kullanıcıdır. Başlık 3–100, metin 1–2.000 karakter (öneri); aykırıysa 400 | B6 |
-| FR-ANN-03 | Yönetici duyuruyu düzenler | `ANNOUNCEMENT_UPDATE` | 200; başlık ve metin değişir, `updatedAt` dolar, `publishedAt` değişmez. Yetkisi olan herkes düzenleyebilir, sadece yazarı değil (öneri). Duyuru yoksa 404 | B6 |
+| FR-ANN-02 | Yönetici duyuru yayınlar | `ANNOUNCEMENT_CREATE` | 200; `publishedAt` = şimdi (Clock), yazar isteği yapan kullanıcıdır. Başlık 3–100, metin 1–2.000 karakter; aykırıysa 400 | B6 |
+| FR-ANN-03 | Yönetici duyuruyu düzenler | `ANNOUNCEMENT_UPDATE` | 200; başlık ve metin değişir, `updatedAt` dolar, `publishedAt` değişmez. Yetkisi olan herkes düzenleyebilir, sadece yazarı değil. Duyuru yoksa 404 | B6 |
 | FR-ANN-04 | Yönetici duyuruyu siler | `ANNOUNCEMENT_DELETE` | 200; duyuru listede görünmez, aynı duyuruyu tekrar silme veya düzenleme isteği 404 | B6 |
 | FR-ANN-05 | Duyuru yetkisi olmayan kullanıcı duyuru yönetemez | — | Yatırımcı ve İzleyici token'larıyla FR-ANN-02…04'teki endpoint'ler 403 | INV-08 |
 
@@ -344,7 +344,7 @@ Admin ve Piyasa Yöneticisi için özet istatistikler. Sadece gerçekleşen işl
 | No | Gereksinim | Yetki | Kabul kriteri | İlgili |
 |---|---|---|---|---|
 | FR-RPT-01 | Yönetici özet raporu görür | `REPORT_READ` | 200. Alanlar: `userCount`, `activeLeagueCount`, `todayTradeCount`, `todayVolume`, `topInstruments[{symbol, tradeCount}]`, `volumeByMarket[{marketCode, volume}]` | B7 |
-| FR-RPT-02 | Rapor değerleri tanımlı kurallarla hesaplanır | `REPORT_READ` | `userCount`: aktif kullanıcı sayısı (öneri). `activeLeagueCount`: `ACTIVE` lig sayısı. "Bugün": `Europe/Istanbul` takvim günü (Clock). Hacim = Σ fiyat × adet, komisyon hariç. `topInstruments`: bugün en çok işlem gören ilk 5 varlık, eşitlikte sembol alfabetik (öneri). `volumeByMarket`: bugünkü hacmin piyasalara dağılımı. Örnek: bugün THYAO 10 @100, THYAO 5 @110, BTC 1 @2.000 → `todayTradeCount` 3, `todayVolume` 3.550; `topInstruments` [THYAO 2, BTC 1]; `volumeByMarket` [BIST 1.550, CRYPTO 2.000] | B7 |
+| FR-RPT-02 | Rapor değerleri tanımlı kurallarla hesaplanır | `REPORT_READ` | `userCount`: aktif kullanıcı sayısı. `activeLeagueCount`: `ACTIVE` lig sayısı. "Bugün": `Europe/Istanbul` takvim günü (Clock). Hacim = Σ fiyat × adet, komisyon hariç. `topInstruments`: bugün en çok işlem gören ilk 5 varlık, eşitlikte sembol alfabetik. `volumeByMarket`: bugünkü hacmin piyasalara dağılımı, piyasa koduna göre sıralı, sadece bugün işlem gören piyasalar. Her piyasanın hacmi 2 haneye yuvarlanır, `todayVolume` bunların toplamıdır. Örnek: bugün THYAO 10 @100, THYAO 5 @110, BTC 1 @2.000 → `todayTradeCount` 3, `todayVolume` 3.550; `topInstruments` [THYAO 2, BTC 1]; `volumeByMarket` [BIST 1.550, CRYPTO 2.000] | B7 |
 | FR-RPT-03 | Bekleyen, reddedilen ve iptal edilen emirler rapora girmez | `REPORT_READ` | Örnekteki üç işleme ek olarak bir `REJECTED` ve bir `PENDING` emir olsa da `todayTradeCount` 3 kalır | — |
 | FR-RPT-04 | `REPORT_READ` yetkisi olmayan kullanıcı raporu göremez | — | Yatırımcı ve İzleyici token'larıyla 403 | INV-08 |
 
@@ -568,3 +568,6 @@ Aşağıdakiler bilerek yapılmaz ve gereksinim numarası almaz (`BorsaLig.md` �
 | S12 | Kişisel portföy ne zaman ve hangi bakiyeyle açılır? Kaynaklarda bakiye yok | Kayıtta otomatik, 100.000 nakitle (FR-PRT-01). Yeniden doldurma (reset) yok | **Kapandı (21 Ara): öneri kabul** |
 | S13 | Lig silinebilir mi, üye ligden kendisi ayrılabilir mi? Kaynaklarda ikisi de yok | OWNER `PENDING` ligi silebilsin (üyelikler ve lig portföyleri de silinir), başlamış lig silinemesin. Üye kendisi ayrılamasın, OWNER çıkarır (FR-LGE-09). Silme, mobil ödevin istediği CRUD'u lig için tamamlar | **Kapandı (21 Ara):** OWNER başlamamış ligi silebilir (FR-LGE-21). Kullanıcının kararıyla üye de ligden ayrılabilir (FR-LGE-22…24) |
 | S14 | LLM'e ulaşılamazsa (kota, ağ, servis kesintisi) deploy durmalı mı? | Faz 10'da konuşulacak (`PLAN.md` Faz 10 "Konuşulacaklar"). Kod tarafının kararı değil, pipeline politikası | Açık (Faz 10) |
+| S15 | Pasif varlığa alarm kurulabilsin mi, pasif varlık izleme listesine eklenebilsin mi? Simülatör pasif varlığın fiyatını değiştirmez, alarmı hiç çalmaz | Alarm 422, izleme listesine eklenebilir | **Kapandı (24 Ara): öneri kabul,** FR-ALR-01 ve FR-WCH-05'e yazıldı |
+| S16 | FR-USR-06 sadece Admin'in kendisini koruyordu. İki Admin aynı anda birbirini pasifleştirirse ya da `USER_UPDATE` verilen başka bir rol tek Admin'i pasifleştirirse sistem yöneticisiz kalır | Son aktif Admin pasifleştirilemez, silinemez, rolü değiştirilemez (422) | **Kapandı (24 Ara): öneri kabul,** FR-USR-06'ya yazıldı |
+| S17 | Canlıda ilk Admin nasıl açılacak? Kayıt hep Yatırımcı açar, hazır kullanıcılar sadece `ci` profilindedir | Hesap normal kayıtla açılır, rolü veritabanında bir sorguyla `ADMIN` yapılır. Kod yazılmaz | **Kapandı (24 Ara): öneri kabul.** Sorgu `docs/prompts/10-duyuru-yonetim-rapor.md` "Doğrulama" bölümünde |
