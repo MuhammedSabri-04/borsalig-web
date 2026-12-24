@@ -1,4 +1,4 @@
-// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri, P-7.7 – portföy adresleri belgesi, P-8.7 – lig adresleri belgesi
+// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri, P-7.7 – portföy adresleri belgesi, P-8.7 – lig adresleri belgesi, P-9.6 – izleme listesi adresleri belgesi
 package com.muhammedsabri.integration.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -219,6 +219,19 @@ class SecurityConfigTest {
 				.andExpect(jsonPath("$.paths['/api/v1/leagues/{id}/members/{userId}']", hasKey("delete")))
 				.andExpect(jsonPath("$.paths['/api/v1/leagues'].get.parameters[*].name",
 						containsInAnyOrder("scope", "page", "size")));
+	}
+
+	@Test
+	@DisplayName("NFR-API-06 API belgesi izleme listesi adreslerini içerir")
+	void apiBelgesiIzleme() throws Exception {
+		mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.paths['/api/v1/watchlists']", hasKey("get")))
+				.andExpect(jsonPath("$.paths['/api/v1/watchlists']", hasKey("post")))
+				.andExpect(jsonPath("$.paths['/api/v1/watchlists/{id}']", hasKey("put")))
+				.andExpect(jsonPath("$.paths['/api/v1/watchlists/{id}']", hasKey("delete")))
+				.andExpect(jsonPath("$.paths['/api/v1/watchlists/{id}/items']", hasKey("post")))
+				.andExpect(jsonPath("$.paths['/api/v1/watchlists/{id}/items/{instrumentId}']", hasKey("delete")))
+				.andExpect(jsonPath("$.paths['/api/v1/watchlists'].get.parameters").doesNotExist());
 	}
 
 	@Test

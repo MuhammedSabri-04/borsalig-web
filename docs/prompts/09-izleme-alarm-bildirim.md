@@ -59,7 +59,7 @@ liste yok → 404 "İzleme listesi bulunamadı", başkasının → 403 (FORBIDDE
 - list(userId): sadece kendi listeleri, içindeki varlıklar sembole göre
 - create(userId, request), rename(userId, id, request): ad varsa 409 "Bu adla bir listeniz var".
   Aynı anda gelen iki istek için saveAndFlush + DataIntegrityViolationException → aynı 409 (SectorServiceImpl kalıbı)
-- delete(userId, id): kayıtları veritabanı siler (ON DELETE CASCADE), varlıklara dokunulmaz
+- delete(userId, id): listedeki kayıtlar da silinir, varlıklara dokunulmaz
 - addItem(userId, id, request): varlık yok → 404 "Varlık bulunamadı"; listede var → 409 "Bu varlık listede zaten var". Pasif varlık eklenebilir (S15)
 - removeItem(userId, id, instrumentId): listede yok → 404 "Bu varlık listede yok"
 
@@ -167,6 +167,7 @@ integration/controller/WatchlistControllerTest:
 - FR-WCH-05, 06 ekleme, ikinci ekleme 409, olmayan varlık 404, çıkarma, listede olmayan 404
 - FR-WCH-07 / INV-07 başkasının listesine dört değiştirme isteği (ad, silme, ekleme, çıkarma) 403, liste değişmez
 - FR-WCH-05 aynı varlığı aynı anda ekleyen iki istekten ikincisi 409 (late kalıbı)
+- FR-WCH-01 aynı adla aynı anda oluşturulan iki listeden ikincisi 409; FR-WCH-05 liste silinirken eklenen varlık 404 (late)
 integration/controller/PriceAlertControllerTest:
 - FR-ALR-01 kurma; 0, negatif, 5 ondalık ve bilinmeyen condition 400; olmayan varlık 404; pasif varlık 422
 - FR-ALR-06 sayfalı, yeniden eskiye, sadece kendi alarmları · FR-ALR-07, 08 / INV-07 silme, olmayan 404, başkasınınki 403
@@ -231,3 +232,4 @@ integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs bu dosyanın 13 i
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
 | 24 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Koddan önce projenin geçici bir kopyasında, gerçek PostgreSQL 16 ile denendi: alarm silinirken fiyat değişimi (kilitli ve kilitsiz), aynı anda iki fiyat değişikliği, eşik değerleri | S15 kullanıcının kararı (24 Ara), dosyayı kullanıcı onayladı | |
+| 24 Ara | P-9.1 (P-9.5, P-9.6 izleme kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | İzleme listesi: 4 DTO, repository, servis, controller, 6 adres; 31 yeni test ve belge testi. Tam takım yeşil: unit 261, integration 329 | Yok. Prompt'a iki eşzamanlılık testi eklendi (aynı adla oluşturma, silinirken ekleme), silme satırı açıklandı | |
