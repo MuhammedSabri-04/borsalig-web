@@ -288,7 +288,7 @@ Prompt: `docs/prompts/09-izleme-alarm-bildirim.md` ve `docs/prompts/10-duyuru-yo
 
 - [x] Prompt dokümanı: `docs/prompts/11-react-arayuzu.md` (24 Ara onaylandı)
 - [ ] Prompt dokümanı: `docs/prompts/12-selenium-e2e.md` (E2E'den önce)
-- [ ] `frontend/` iskeleti: Vite + React (JavaScript), react-router, grafik için Recharts; geliştirmede Vite proxy `/api` → `localhost:8080` (CORS gerekmez)
+- [x] `frontend/` iskeleti: Vite + React (JavaScript), react-router, grafik için Recharts; geliştirmede Vite proxy `/api` → `localhost:8080` (CORS gerekmez)
 - [ ] `frontend-maven-plugin`: Maven build'i React'i derleyip `static/` klasörüne koyar (P-11.4). `Dockerfile` değişmez, hazır jar'ı kopyalar (K8).
 - [ ] Sayfa yenileme için API dışı adresleri `index.html`'e yönlendiren ayar (`SpaConfig`, P-11.4)
 - [ ] Ortak API katmanı: token ekleme, 401'de girişe yönlendirme. JWT `localStorage`'da tutulursa XSS riski raporda belirtilir.

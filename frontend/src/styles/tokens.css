@@ -1,0 +1,50 @@
+/* P-11.1 – Tasarım dili: renkler, yazı tipleri, ölçüler.
+   Renk kodu sadece bu dosyada yazılır, diğer dosyalar değişkeni kullanır. Mobil tema aynı değerleri alır (K11). */
+:root {
+  /* Ana renkler */
+  --color-primary: #0b4a58;
+  --color-primary-dark: #07343f;
+  --color-on-primary: #ffffff;
+  --color-on-primary-soft: #c9dee2;
+  --color-accent: #ffc36b;
+
+  /* Zemin, metin, çizgi */
+  --color-surface: #ffffff;
+  --color-surface-soft: #e9f0f1;
+  --color-skeleton: #d5e1e3;
+  --color-text: #0c2127;
+  --color-text-soft: #4e656c;
+  --color-line: #cfdbde;
+  --color-input: #7f969c;
+
+  /* Kâr ve zarar */
+  --color-profit: #0a6b3d;
+  --color-profit-on-accent: #075431;
+  --color-loss: #a8231c;
+
+  /* Durum rozetleri: zemin ve yazı */
+  --color-badge-green: #ddf1e5;
+  --color-badge-green-text: #0a6b3d;
+  --color-badge-yellow: #ffebcb;
+  --color-badge-yellow-text: #7a4a00;
+  --color-badge-red: #fbe3e1;
+  --color-badge-red-text: #a8231c;
+  --color-badge-gray: #e9f0f1;
+  --color-badge-gray-text: #4e656c;
+
+  /* Giriş ekranındaki örnek sıralamanın çubukları (3. çubuk kehribar) */
+  --color-rank-1: #2e6c7a;
+  --color-rank-2: #3a7a88;
+  --color-rank-4: #245e6b;
+  --color-rank-5: #33717f;
+
+  /* Klavyeyle gezerken görünen çerçeve. Petrol zeminli bölümler bunu kehribara çevirir. */
+  --color-focus: var(--color-primary);
+
+  --font-body: 'Sofia Sans', 'Segoe UI', system-ui, sans-serif;
+  --font-display: 'Sofia Sans Extra Condensed', 'Arial Narrow', sans-serif;
+
+  --radius: 4px;
+  --sidebar-width: 232px;
+  --content-width: 1200px;
+}

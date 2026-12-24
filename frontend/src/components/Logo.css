@@ -1,0 +1,20 @@
+/* P-11.1 – Rengi bulunduğu yerden alır: petrol zeminde beyaz, beyaz zeminde petrol yazılır */
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.logo-mark {
+  width: 24px;
+  height: 21px;
+  fill: currentColor;
+}
+
+.logo-mark-accent {
+  fill: var(--color-accent);
+}

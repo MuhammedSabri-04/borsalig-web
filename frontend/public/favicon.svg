@@ -1,0 +1,7 @@
+<!-- P-11.1 – Sekme simgesi: tasarımdaki üç çubuk işareti -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <rect width="32" height="32" rx="6" fill="#0B4A58"/>
+  <rect x="6" y="7" width="20" height="4.5" rx="1" fill="#FFFFFF"/>
+  <rect x="6" y="13.75" width="14.4" height="4.5" rx="1" fill="#FFC36B"/>
+  <rect x="6" y="20.5" width="8.8" height="4.5" rx="1" fill="#FFFFFF" fill-opacity=".6"/>
+</svg>
