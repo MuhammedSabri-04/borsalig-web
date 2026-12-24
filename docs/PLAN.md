@@ -61,6 +61,7 @@ Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'
 | K8  | Docker imajında jar                                   | ✅ Hazır jar kopyalanır | Jar pipeline'ın Build aşamasında bir kez üretilir, Dockerfile onu kopyalar. Test edilen jar = canlıdaki jar. `BorsaLig.md`'deki çok aşamalı taslak geçersiz.                       |
 | K9  | Backend prompt dokümanları (PDD)                      | ✅ Hocanın örneği + ekler | `docs/prompts/`, kurallar `README.md`'de. Hocanın şablonu (`P-x.y`, `AC-x.y`) + gereksinim numaraları, referans dokümanlar, doğrulama, kullanım kaydı. Koddan prompt'a `// P-x.y` atfı. `BorsaLig.md` §19'daki prompt şablonunun yerine geçer (mobil M14'teki "aynı şablon" mobil tarafa G1'de bildirilecek). 🔗 |
 | K10 | Kapalı piyasada emir                                  | ✅ Kuyruğa alınır       | 21 Ara. Gerçek borsadaki gibi: emir `PENDING` bekler, piyasa açılınca verilme sırasına göre o anki fiyattan gerçekleşir, kurallar o anda yeniden denetlenir. Bekleyen emir iptal edilebilir (`ORDER_CANCEL`). İş kuralıyla reddedilen emir `REJECTED` olarak saklanır (Midas'taki gibi geçmişte görünür). INV-06'nın anlamı buna göre değişti. Bekleyen emir nakdi veya adedi bloke eder (bankalardaki gibi), yeni emirler kullanılabilir tutarla denetlenir. Lig bitince bekleyen emirler iptal edilir. Ayrıntı: `docs/requirements.md` TRD. 🔗 |
+| K11 | Web ve mobil tasarımı                                 | ✅ Tek dil, iki yerleşim | 24 Ara. Renk, yazı tipi, etiket, para biçimi ve rozetler ortak; web'de sol menü ve tablo, mobilde alt menü ve satır listesi. Kaynak: kullanıcının mobil ekran tasarımı ([A Puan Durumu](https://claude.ai/artifact/ReQpQggME1qpWu5WB4ydyu)). Renk değerleri `docs/prompts/11-react-arayuzu.md` "Tasarım dili" bölümünde, mobil 05 aynı değerleri alır. 🔗 |
 
 ---
 
@@ -285,11 +286,15 @@ Prompt: `docs/prompts/09-izleme-alarm-bildirim.md` ve `docs/prompts/10-duyuru-yo
 
 ## Faz 9 – React arayüzü + Selenium E2E
 
+- [x] Prompt dokümanı: `docs/prompts/11-react-arayuzu.md` (24 Ara onaylandı)
+- [ ] Prompt dokümanı: `docs/prompts/12-selenium-e2e.md` (E2E'den önce)
 - [ ] `frontend/` iskeleti: Vite + React (JavaScript), react-router, grafik için Recharts; geliştirmede Vite proxy `/api` → `localhost:8080` (CORS gerekmez)
-- [ ] `frontend-maven-plugin`: Maven build'i React'i derleyip `static/` klasörüne koyar. `Dockerfile`'a `COPY frontend` eklenir.
-- [ ] Sayfa yenileme için API dışı adresleri `index.html`'e yönlendiren controller
+- [ ] `frontend-maven-plugin`: Maven build'i React'i derleyip `static/` klasörüne koyar (P-11.4). `Dockerfile` değişmez, hazır jar'ı kopyalar (K8).
+- [ ] Sayfa yenileme için API dışı adresleri `index.html`'e yönlendiren ayar (`SpaConfig`, P-11.4)
 - [ ] Ortak API katmanı: token ekleme, 401'de girişe yönlendirme. JWT `localStorage`'da tutulursa XSS riski raporda belirtilir.
 - [ ] Sayfalar: giriş, kayıt, piyasalar, varlık detayı + emir, portföy, işlem geçmişi, liglerim, lig oluştur/katıl, lig detayı + sıralama, admin paneli
+- [ ] Backend: `GET /orders` için isteğe bağlı `status` süzgeci (FR-TRD-18, P-11.7) 🔗
+- [ ] Duyurular, profil, takip listesi, fiyat alarmı ve bildirim sayfaları (24 Ara kararı; takip, alarm ve bildirim yönetim sayfalarından sonra, API'leri hazır)
 - [ ] Rol bazlı menü ve butonlar (İzleyici "Al" butonunu görmez). Asıl kontrol yine backend'de.
 - [ ] Etkileşimli her elemana `data-testid`
 - [ ] E2E altyapısı: headless Chrome. Veri sonradan yüklendiği için her adımda `WebDriverWait` kullanılır. Test verisi API/SQL ile hazırlanır, fiyat test endpoint'iyle sabitlenir.

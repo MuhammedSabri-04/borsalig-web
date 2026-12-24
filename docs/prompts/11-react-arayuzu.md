@@ -1,0 +1,278 @@
+---
+tags: [borsalig, ydg, pdd, prompts, react, arayuz]
+---
+
+# 11 – React arayüzü
+
+**Amaç:** Mobil uygulamayla aynı tasarım dilini kullanan, bilgisayar ekranına göre yerleştirilmiş web arayüzü. Aynı `/api/v1` API'sini kullanır, Spring Boot'un jar'ı içinde tek uygulama olarak yayınlanır.
+
+**Bağlam:** Faz 0–8 bitti, `requirements.md`'deki bütün `/api/v1` adresleri yayında (AC-10.13). `SecurityConfig` API dışındaki adresleri açık bırakıyor (P-5.4), CORS kapalı (NFR-SEC-06). Selenium senaryoları `12-selenium-e2e.md`'de yazılacak ve bu dosyadaki `data-testid` adlarını kullanacak.
+
+**Gereksinimler:** FR-AUTH-01, 02, 04…08, 11…15 · FR-MKT-01…13 · FR-SIM-01, 08, 09, 10 · FR-TRD-01, 02, 05, 07, 08, 10, 11, 17, 18, 22, 23, 25, 26, 29 · FR-PRT-02…05, 07 · FR-LGE-01…14, 16, 18, 21…25 · FR-ANN-01…04 · FR-USR-01…07 · FR-ROLE-01…05 · FR-RPT-01, 02 · FR-WCH-01…06 · FR-ALR-01, 03, 04, 06, 07 · FR-NTF-01…04 · NFR-API-04, 05, 07, 08 · NFR-SEC-03, 05, 06
+
+**Referans dokümanlar:** `AGENTS.md` "React arayüzü" · `docs/PLAN.md` K1, K8, K11 · `docs/requirements.md` (ilgili modül) · `borsalig-mobile: docs/prompts/02-functional-requirements.md` "Ortak ekran davranışı" ve "Ekranlar ve gereksinimler" (ekranların davranışı) · `borsalig-mobile: docs/prompts/06-authentication-authorization.md` §6, §7 (menü ve buton yetkileri) · Tasarım: [BorsaLig mobil ekranları](https://claude.ai/artifact/ReQpQggME1qpWu5WB4ydyu), "A Puan Durumu" sayfası, 24 Ara hâli
+
+> [!note] Kullanıcının 24 Ara kararları
+> **K11:** Web ve mobil tek tasarım dilini paylaşır (renk, yazı tipi, etiket, para biçimi, durum rozeti), yerleşimleri ayrıdır. Tasarımın kaynağı kullanıcının mobil ekran tasarımıdır.
+> **Kapsam:** Takip listesi, fiyat alarmı ve bildirim sayfaları web'de de olur. Yönetim sayfalarından sonra yapılır (P-11.12).
+
+> [!note] Bu dosyanın onayıyla `requirements.md`'de değişen (24 Ara, işlendi)
+> FR-TRD-18: `GET /orders` isteğe bağlı `status` parametresi alır (`PENDING`, `FILLED`, `REJECTED`, `CANCELLED`). Bilinmeyen değer 400, verilmezse bütün emirler döner. Tasarımdaki "Tümü / Bekleyen / Gerçekleşen / Red" süzgeci bunu istiyor. Liste sayfalı geldiği için süzme tarayıcıda yapılamaz, sadece açık sayfayı süzerdi.
+
+## Bu dosyadaki kararlar
+
+"Denendi" yazanlar 24 Ara'da projenin dışında, geçici bir klasörde denendi.
+
+| Konu | Karar | Neden |
+|---|---|---|
+| Sürümler | React 19.3.1, react-router 8.5.5, Recharts 3.11.3, Vite 8.4.6, `@vitejs/plugin-react` 6.4.0, Node 24.11.1 | Denendi: birlikte kuruluyor ve derleniyor. Node, kullanıcının bilgisayarındaki sürümle aynı; pipeline da bunu kullanır |
+| Stil | Düz CSS ve CSS değişkenleri, bileşen kütüphanesi yok | Renkler tek dosyada durur, mobil tema da aynı değerleri alır |
+| Yazı tipi | Sofia Sans ve Sofia Sans Extra Condensed, `@fontsource` paketlerinden | Uygulamayla birlikte sunulur; sayfa ve Selenium testleri dış siteye bağlı kalmaz |
+| ₺ işareti | Kalın başlık sayılarında ayrı bir parça olarak, daha küçük ve gövde yazı tipiyle | Denendi: iki yazı tipinde de ₺ yok, tarayıcı başka yazı tipinden getiriyor ve işaret sayıdan iri duruyor |
+| React çıktısı | Vite doğrudan `target/classes/static`'e yazar | Denendi. Üretilen dosyalar kaynak koda ve Git'e karışmaz, jar'a kendiliğinden girer |
+| Maven'da atlama | `-DskipFrontend` ile React derlenmez | Unit ve integration testlerinin arayüze ihtiyacı yok, boşuna beklenmez. Varsayılan derlemektir: unutulursa arayüzsüz jar çıkmasın |
+| Sayfa yenileme | Controller yerine statik dosya çözücü (`SpaConfig`) | Her yeni sayfa için backend'e adres eklemek gerekmez. `/api/**` hiç etkilenmez, olmayan API adresi 404 JSON dönmeye devam eder |
+| Token | `localStorage` | Sayfa yenilenince oturum sürer. XSS riski raporda belirtilir: sayfaya kötü niyetli kod girerse token'ı okuyabilir. Önlem: React metni kaçışlı yazar, `dangerouslySetInnerHTML` kullanılmaz |
+| Veri okuma | Küçük bir `useApi` hook'u | Ek kütüphane gerekmez. Periyodik yenileme ve eski cevabı yok sayma tek yerde |
+| Hitap | Arayüz metinleri tasarımdaki gibi "sen" diliyle, backend mesajları olduğu gibi | Tasarım böyle yazılmış. Mobil 02'deki "siz"li metinler yerine tasarımdakiler kullanılır |
+| Adresler | Türkçe, Türkçe karaktersiz (`/piyasalar`, `/ligler/12`) | Kullanıcının gördüğü metin Türkçedir. Dosya ve değişken adları İngilizce kalır |
+
+## Tasarım dili (mobil ile ortak)
+
+| Değişken | Değer | Nerede |
+|---|---|---|
+| `--color-primary` | `#0B4A58` | Menü, başlık bandı, ana buton, bağlantı |
+| `--color-primary-dark` | `#07343F` | Üstüne gelince |
+| `--color-on-primary-soft` | `#C9DEE2` | Petrol zemin üstünde ikincil metin |
+| `--color-accent` | `#FFC36B` | Kendi satırın, seçili sekme çizgisi, bildirim rozeti |
+| `--color-text` / `--color-text-soft` | `#0C2127` / `#4E656C` | Ana metin / ikincil metin |
+| `--color-line` / `--color-input` | `#CFDBDE` / `#7F969C` | Satır çizgisi / form alanı kenarı |
+| `--color-surface-soft` / `--color-skeleton` | `#E9F0F1` / `#D5E1E3` | Soluk zemin / yükleniyor kutuları |
+| `--color-profit` / `--color-loss` | `#0A6B3D` / `#A8231C` | Kâr / zarar. Kehribar zeminde kâr `#075431` |
+| `--color-rank-1`, `-2`, `-4`, `-5` | `#2E6C7A` · `#3A7A88` · `#245E6B` · `#33717F` | Giriş ekranındaki örnek sıralamanın çubukları (3. çubuk kehribar) |
+| Rozetler (zemin / yazı) | yeşil `#DDF1E5` / `#0A6B3D` · sarı `#FFEBCB` / `#7A4A00` · kırmızı `#FBE3E1` / `#A8231C` · gri `#E9F0F1` / `#4E656C` | Gerçekleşti, Devam ediyor · Bekliyor, Başlamadı · Reddedildi · İptal edildi, Bitti |
+
+- **Yazı:** gövde Sofia Sans 16 px (400, 600, 700). Başlık, sembol ve büyük sayı Sofia Sans Extra Condensed (700, 800). Sayılar `tabular-nums`.
+- **Biçim:** köşe 4 px, gölge yok, bölümler çizgi veya soluk zeminle ayrılır. Yeşil ve kırmızı sadece kâr/zarar ve durum için kullanılır.
+- **İmza öğesi:** lig sıralamasında kullanıcının kendi satırı kehribar zeminli ve "Sen" yazılı.
+- **Web yerleşimi:** solda 232 px petrol menü, sağda içerik (en fazla 1200 px). Mobildeki satır listeleri web'de tablo olur. 900 px altında menü üst çubuğa iner ve düğmeyle açılır.
+
+## Sayfalar
+
+| Adres | Sayfa | Gereken yetki | Mobil ekran | Prompt |
+|---|---|---|---|---|
+| `/giris`, `/kayit` | Giriş, kayıt | Girişsiz | 1, 2 | P-11.3 |
+| `/` | Ana sayfa | Giriş yapmış herkes | 3 | P-11.9 |
+| `/piyasalar` | Varlık listesi | Giriş yapmış herkes | 4 | P-11.5 |
+| `/varliklar/:id` | Varlık detayı ve emir formu | Giriş yapmış herkes, form `ORDER_CREATE` | 5, 6 | P-11.5, P-11.6 |
+| `/portfoy` | Portföy | `PORTFOLIO_READ` | 8 | P-11.7 |
+| `/emirler` | Emirler ve işlemler | `PORTFOLIO_READ` | 7 | P-11.7 |
+| `/ligler` | Liglerim, tüm ligler | `LEAGUE_READ` | 9 | P-11.8 |
+| `/ligler/yeni`, `/ligler/:id/duzenle` | Lig formu | `LEAGUE_CREATE` | 10 | P-11.8 |
+| `/ligler/:id` | Sıralama ve bilgi | `LEAGUE_READ` | 11 | P-11.8 |
+| `/duyurular` | Duyurular | Giriş yapmış herkes | 3 | P-11.9 |
+| `/profil` | Ad, şifre, çıkış | Giriş yapmış herkes | 13 | P-11.9 |
+| `/yonetim/kullanicilar` | Kullanıcılar | `USER_READ` | 14 | P-11.10 |
+| `/yonetim/roller` | Roller ve yetkiler | `ROLE_MANAGE` | 15 | P-11.10 |
+| `/yonetim/piyasa` | Varlıklar, piyasalar ve sektörler, piyasa olayı, duyurular | `MARKET_MANAGE`, `INSTRUMENT_*`, `MARKET_EVENT_TRIGGER`, `ANNOUNCEMENT_*` kodlarından biri | 16 | P-11.11 |
+| `/yonetim/raporlar` | Raporlar | `REPORT_READ` | 20 | P-11.11 |
+| `/takip` | Takip ettiklerim | `WATCHLIST_MANAGE` | 17 | P-11.12 |
+| `/alarmlar` | Fiyat alarmları | `ALERT_MANAGE` | 18 | P-11.12 |
+| `/bildirimler` | Bildirimler | Giriş yapmış herkes | 12 | P-11.12 |
+
+## Promptlar
+
+Her prompt'un başına `README.md`'deki "Genel sistem bağlamı" ile şu ek bağlam konur:
+
+```text
+Bu iş frontend/ klasöründeki React uygulamasıdır. JavaScript (TypeScript yok), fonksiyon bileşenleri, düz CSS. İzin verilen paketler: react, react-dom, react-router, recharts, iki @fontsource paketi. Başka paket eklemeden önce sor.
+- Sayfalar src/pages/, ortak bileşenler src/components/, API çağrıları src/api/, oturum src/auth/, hook ve biçimlendirme src/lib/. Bileşen fetch çağırmaz, src/api'deki fonksiyonu çağırır.
+- Hesap yapma: bakiye, kâr/zarar, sıra, piyasa açık mı hep cevaptan okunur. Tek istisna emir formundaki "yaklaşık tutar".
+- Her veri sayfası dört durumu gösterir: yükleniyor (gri kutular), hata ("Tekrar dene"), boş (sayfaya özel metin), veri. Yazma sürerken buton kapalıdır, istek iki kez gitmez.
+- Buton ve menü yetki koduna göre gizlenir, rol adına bakılmaz. Bu sadece görünüştür, asıl kontrol backend'dedir.
+- Etkileşimli her elemanda ve testin okuyacağı her değerde data-testid: İngilizce, küçük harf, tireli (login-submit, instrument-row-THYAO, portfolio-available-cash).
+- Form alanlarının etiketi vardır, tıklanan şey gerçek button veya a elemanıdır, klavyeyle kullanılabilir.
+- Her dosyanın ilk satırı: // P-11.x – kısa açıklama
+```
+
+### P-11.1 – İskelet ve tema
+```text
+frontend/ klasöründe Vite + React uygulaması kur: package.json (sürümler "Bu dosyadaki kararlar" tablosunda, ^ olmadan), package-lock.json, vite.config.js, index.html (lang="tr", başlık BorsaLig), src/main.jsx, src/router.jsx, src/styles/tokens.css, src/styles/base.css.
+- src/components/Logo.jsx ve sekme simgesi public/favicon.svg: tasarımın açılış ekranındaki üç çubuk işareti (giderek kısalan, ortadaki kehribar) ve "BorsaLig" yazısı.
+- vite.config.js: port 5173 ve strictPort; /api istekleri http://localhost:8080'e yönlenir; build çıktısı ../target/classes/static, emptyOutDir açık.
+- tokens.css: "Tasarım dili" tablosundaki renkler ve yazı tipleri CSS değişkeni olarak. Başka hiçbir CSS dosyasında renk kodu yazılmaz.
+- Şimdilik tek sayfa: logo, renk örnekleri ve GET /api/v1/users/me cevabının durum kodu. Token olmadığı için 401 beklenir; bu, yönlendirmenin backend'e ulaştığını gösterir. P-11.3'te kalkar.
+- .gitignore: frontend/node_modules/ ve frontend/node/.
+```
+
+### P-11.2 – API katmanı ve oturum
+```text
+src/api/client.js: request(method, path, {query, body, anonymous}) fonksiyonu; token'ı localStorage'da saklayan fonksiyonlar da burada.
+- /api/v1 önekini ve varsa Authorization: Bearer başlığını ekler, RootEntity'den data'yı çıkarır.
+- Hatada ApiException(status, code, message, fieldErrors) fırlatır. exception.message liste ise fieldErrors'a [{field, message}], metin ise message'a gider.
+- Cevap JSON değilse (backend kapalıyken Vite 500 ve düz metin döner) veya hiç gelmezse: "Sunucuya ulaşılamadı".
+- 401: login ve register (anonymous) dışında oturum biter: token silinir, /giris açılır. 1007'de backend'in mesajı, diğerlerinde "Oturumun sona erdi, yeniden giriş yap" gösterilir. Eski token'la gidip geç dönen 401, bu arada açılan yeni oturumu kapatmaz.
+- 403: mesaj gösterilir ve /users/me yeniden okunur, menü yeni yetkilere göre çizilir (FR-ROLE-04).
+src/api/ altında modül başına bir dosya: auth, users, markets, instruments, orders, portfolios, leagues, announcements. Diğerleri kendi prompt'unda eklenir.
+
+src/auth/AuthContext.jsx: user, permissions, can(kod), login, register, logout, refreshUser. Açılışta token varsa GET /users/me okunur; ağ hatasında token silinmez, "Tekrar dene" gösterilir. expiresAt tarayıcı saatiyle karşılaştırılmaz. Çıkışta POST /auth/logout çağrılır, sonuç ne olursa olsun token silinir. localStorage sekmeler arasında ortaktır: başka sekmede çıkış ya da başka hesapla giriş yapılırsa bu sekme de kullanıcıyı yeniden okur, ekranda eski ad kalmaz.
+src/auth/RequireAuth.jsx: girişsizi /giris'e, yetkisi olmayanı / adresine "Bu sayfaya erişim yetkin yok" mesajıyla gönderir. Girişli kullanıcı /giris ve /kayit'a gelirse / adresine gider.
+src/components/Toast.jsx: sayfanın altında tek satır kısa mesaj; birkaç saniye sonra kapanır, yeni mesaj eskisinin yerine geçer.
+
+src/lib/useApi.js: useApi(fonksiyon, bağımlılıklar, {interval}) → {data, error, loading, reload}. Bağımlılık değişince önceki isteğin cevabı yok sayılır. interval verilirse periyodik okur; sekme gizliyken durur, görünür olunca bir kez okur. Yenileme hatası eldeki veriyi silmez.
+src/lib/format.js: para 1.234,56 ₺ · fiyat en az 2, en fazla 4 hane · kâr/zarar işaretli (+1.234,56 ₺, −689,80 ₺) · yüzde +%2,35 · zaman 24.12.2026 14:05. Zaman metinden ayrıştırılır, tarayıcının saat dilimiyle çevrilmez (NFR-API-08).
+src/lib/labels.js: sabit değerlerin (rol, emir ve lig durumu, yön, alarm koşulu, bildirim türü) Türkçe etiketleri mobil 02'deki tablodan; bilinmeyen değer olduğu gibi yazılır.
+```
+
+### P-11.3 – Kabuk, ortak bileşenler, giriş ve kayıt
+```text
+src/components/: AppLayout (sol menü + içerik), PageHeader, Button, Field (etiket, hata, ipucu; şifrede göster/gizle), Icon (tasarımdaki simgeler), Loading, ErrorView, Can (yetki yoksa hiçbir şey çizmez). Diğer ortak bileşenler (Select, Tabs, Badge, DataTable, Pagination, EmptyState, ConfirmDialog, Money) ilk kullanıldıkları sayfayla birlikte yazılır.
+
+Sol menü (gereken kod "Sayfalar" tablosunda; öğesi kalmayan grubun başlığı da görünmez):
+- Ana sayfa, Piyasalar, Portföy, Emirlerim, Ligler
+- Yönetim: Kullanıcılar, Roller ve yetkiler, Piyasa yönetimi, Raporlar
+- Altta: kullanıcının adı ve rolü, Profil, Çıkış yap
+Menüye sadece sayfası yazılmış öğeler eklenir, boş sayfaya giden bağlantı olmaz.
+
+Giriş: solda petrol zemin üstünde "BorsaLig – Sanal parayla al sat, arkadaşlarını geç." ve 3. satırı kehribar "Sen" olan örnek sıralama, sağda form. 401 mesajı formun altında; şifre temizlenir, e-posta kalır.
+Kayıt: görünen ad, e-posta, şifre. "Hesabın 100.000 ₺ sanal parayla açılır. Gerçek para yatırılmaz." 400 alanın altında, 409 e-posta alanının altında. Başarıda ayrıca giriş yapmadan ana sayfa açılır.
+Form kontrolü: e-posta biçimi, şifre en az 8 karakter, ad 1–50. Hatalıysa istek gitmez.
+Ana sayfa şimdilik sadece karşılama metni ve rol; bölümleri P-11.9'da gelir. Bilinmeyen adreste "Sayfa bulunamadı", beklenmeyen arayüz hatasında "Bir şeyler ters gitti" ve "Sayfayı yenile".
+testid: login-email, login-password, login-submit, login-error, register-name, register-email, register-password, register-submit, nav-<öğe>, logout, current-user.
+```
+
+### P-11.4 – Spring Boot'a gömme #birlikte
+```text
+pom.xml: frontend-maven-plugin 2.0.2. generate-resources aşamasında üç adım: install-node-and-npm (v24.11.1), npm ci, npm run build. skipFrontend özelliği varsayılan false, üç adımın skip ayarına bağlı.
+
+config/SpaConfig (WebMvcConfigurer): "/**" için classpath:/static/ ve özel PathResourceResolver.
+- Dosya varsa dosya döner.
+- Yol api/, actuator/, swagger-ui veya v3/ ile başlıyorsa ya da son parçasında nokta varsa (eksik .js gibi) bulunamadı sayılır.
+- Diğer her yol index.html döner.
+Unit test (geçici klasördeki örnek dosyalarla): dosya, sayfa adresi, iç içe sayfa adresi, api/ yolu, eksik .js. Integration: token'la olmayan /api/v1 adresi hâlâ 404 ApiError, tokensız 401.
+
+pipeline.yml: Unit ve Integration komutlarına -DskipFrontend. Build aşaması değişmez, React'i Maven derler. Dockerfile, docker-compose.yml ve application.yml değişmez (K8: jar hazır kopyalanır).
+AGENTS.md: komutlara -DskipFrontend, frontend/ klasör ağacına auth/, lib/, styles/ eklenir.
+```
+
+### P-11.5 – Piyasalar ve varlık detayı
+```text
+/piyasalar: arama kutusu (yazma 300 ms durunca), piyasa sekmeleri (Tümü, sonra GET /markets'tan gelenler, altında Açık / Kapalı), sektör seçimi, tablo (sembol, ad, piyasa, sektör, fiyat), sayfalama. Süzgeçler ve sayfa adres çubuğunda durur (?market=BIST&q=thy&page=1), yenileyince kaybolmaz. Fiyat 5 sn'de bir yenilenir. Boş: "Aramana uyan varlık yok" ve "Süzgeçleri temizle".
+/varliklar/:id: başlıkta sembol, ad, büyük fiyat, piyasa açık/kapalı ve saatleri (00:00–00:00 ise "Gün boyu"). Solda fiyat grafiği (Recharts çizgi; son 60 / 240 / 1.000 kayıt), sektör, kişisel portföydeki adet (PORTFOLIO_READ). Sağda emir formu (P-11.6). Fiyat ve grafik 5 sn'de bir yenilenir. 404: "Varlık bulunamadı". Pasif varlıkta "Pasif" rozeti görünür, emir formu görünmez.
+Recharts kullanan sayfalar ayrı parça olarak yüklenir (react-router lazy), ilk açılış ağırlaşmaz.
+testid: instrument-search, market-tab-<kod>, instrument-row-<sembol>, instrument-price.
+```
+
+### P-11.6 – Emir verme
+```text
+Varlık detayının sağındaki form, sadece ORDER_CREATE olana görünür. İzleyici Al / Sat göremez (FR-TRD-17).
+- Alım / Satım seçimi; portföy seçimi (kişisel, ya da leagueStatus = ACTIVE ve leftAt boş olan lig portföyleri); adet (− ve + düğmeli); alımda kullanılabilir nakit, satımda kullanılabilir adet ve "Tümünü sat".
+- Yaklaşık tutar = adet × son fiyat. "Son fiyatla, komisyon hariç. BIST komisyonu binde 2." (oran GET /markets'tan).
+- Piyasa kapalıysa sarı kutu: "Emrin kuyruğa alınır. Piyasa açılınca açılış fiyatından gerçekleşir, şimdiki fiyattan değil. O zamana kadar tutar bloke edilir." Buton "Emri kuyruğa gönder" olur.
+- Kontrol: adet tam sayı ve en az 1, satımda en fazla kullanılabilir adet. Alımda bakiye kontrol edilmez, kararı backend verir.
+- POST /orders {portfolioId, instrumentId, side, type: "MARKET", quantity}. FILLED: "Emir gerçekleşti", fiyat ve komisyon. PENDING: "Emrin kuyruğa alındı". 422: ret nedeni ve "Emirlerim'de gör". 409: backend'in mesajı, emir kendiliğinden yeniden gönderilmez. Sonra portföy bilgisi yenilenir.
+testid: order-side-buy, order-side-sell, order-portfolio, order-quantity, order-total, order-submit, order-result, order-error.
+```
+
+### P-11.7 – Portföy, emirler ve işlem geçmişi
+```text
+Backend: DtoOrderQueryIU'ya isteğe bağlı OrderStatus status. Verilirse repository durumla süzer, sıra aynı (yeniden eskiye). Bilinmeyen değer 400 ve field: status. Mevcut cevap ve portfolioId kuralı değişmez. Unit ve integration testleri FR-TRD-18 adıyla.
+
+/portfoy: portföy seçimi (lig adı, durumu, "Ayrıldın"). Başlıkta toplam varlık ve kâr/zarar; özet: hisse değeri, nakit, bloke, kullanılabilir nakit, başlangıç bakiyesi. Pozisyon tablosu: sembol, adet (bloke adet), ortalama maliyet, güncel fiyat, değer, kâr/zarar ve yüzdesi. 5 sn'de bir yenilenir. Emir verilemeyen portföyde nedeni yazar. Boş: "Henüz pozisyonun yok" ve "Piyasalara git".
+/emirler: iki sekme. Emirler: portföy seçimi, durum süzgeci (Tümü, Bekleyen, Gerçekleşen, Red, İptal), tablo (varlık, yön, adet, durum rozeti, fiyat ve komisyon ya da bloke tutar ya da ret nedeni, zaman), bekleyende "İptal et" (ORDER_CANCEL, onaylı). İşlemler: varlık, yön, adet, fiyat, komisyon, zaman. İkisi de sayfalı.
+testid: portfolio-select, portfolio-total, portfolio-cash, portfolio-available-cash, holding-row-<sembol>, holding-quantity-<sembol>, order-row-<id>, order-status-<id>, order-cancel-<id>.
+```
+
+### P-11.8 – Ligler
+```text
+/ligler: "Liglerim" (LEAGUE_JOIN) ve "Tüm ligler" sekmeleri. Tablo: ad, durum rozeti, başlangıç–bitiş, başlangıç bakiyesi, üye sayısı, "Ayrıldın". "Lig oluştur" (LEAGUE_CREATE), "Koduyla katıl" (LEAGUE_JOIN) penceresi; 404, 409 ve 422 pencerede görünür, başarıda lig açılır.
+/ligler/yeni ve /ligler/:id/duzenle: ad (3–50), başlangıç bakiyesi (1.000–10.000.000, düzenlemede kilitli), başlangıç ve bitiş günü ile saati, piyasalar (en az bir). Zaman ofsetsiz gider: 2026-12-28T10:00:00. 400 alanın altında, 404 ve 422 mesaj olarak.
+/ligler/:id: başlıkta ad, durum, bitiş. Sıralama sekmesi: sıra, ad, toplam varlık, kâr/zarar; kendi satırın kehribar ve "Sen". Backend'in sırası aynen gösterilir. ACTIVE ligde 5 sn'de bir yenilenir. FINISHED: kazanan kartı ve "Sıralama bitiş anındaki değerlerle sabitlendi." Bilgi sekmesi: tarihler, bakiye, piyasalar, kurucu, davet kodu ("Kopyala", sadece doluysa), üyeler.
+İşlemler (hepsi onaylı): OWNER ve PENDING → düzenle, üye çıkar, ligi sil. MEMBER, leftAt boş, PENDING veya ACTIVE → ligden ayrıl. Üye çıkınca detay yeniden okunur, davet kodu değişmiştir.
+testid: league-create, league-join, league-join-code, league-join-submit, league-name, league-balance, league-start-date, league-start-time, league-end-date, league-end-time, league-market-<kod>, league-submit, league-invite-code, ranking-row-<sıra>, ranking-name-<sıra>, ranking-total-<sıra>.
+```
+
+### P-11.9 – Ana sayfa, duyurular, profil
+```text
+/ : bölümler yetkiye göre. Üstte petrol blokta devam eden bir ligde kullanıcının sırası ve hemen üstündeki ile altındaki kişi (GET /leagues?scope=mine, GET /leagues/{id}/ranking). Altında kişisel portföy özeti, diğer liglerdeki sırası ("6 kişide 5. sıradasın"), piyasaların açık/kapalı durumu, son 3 duyuru. Her bölüm kendi yükleniyor ve hata durumunu gösterir, biri düşerse diğerleri çalışır. Ligi olmayana "Lig kur" ve "Koduyla katıl"; portföyü görmeyen rollere kendi yönetim sayfalarının kısayolları.
+/duyurular: sayfalı liste, tam metin, yazan ve zaman, değiştiyse "düzenlendi". Satır sonları korunur.
+/profil: e-posta ve rol (salt okunur), görünen ad, şifre değiştirme (eski, yeni, yeni tekrar). Eski şifre yanlışsa 422 o alanın altında, oturum kapanmaz.
+```
+
+### P-11.10 – Kullanıcılar ve roller
+```text
+src/api/admin.js. /yonetim/kullanicilar: arama, rol süzgeci, sayfalı tablo (ad, e-posta, rol, "Pasif" rozeti, kayıt zamanı). Ekle (USER_CREATE), rol değiştir ve pasifleştir / aktifleştir (USER_UPDATE), sil (USER_DELETE), hepsi onaylı. Kendi satırında değiştirme ve silme yok. 422 mesajı olduğu gibi gösterilir (son aktif Admin, geçmişi olan kullanıcı).
+/yonetim/roller: rol sekmeleri (ad ve yetki sayısı), konuya göre gruplu 22 onay kutusu (açıklama ve kod). Admin rolünde ROLE_MANAGE kilitli. Kaydet sadece değişiklik varsa açık; tam liste gider. Kendi rolün değiştiyse /users/me okunur, menü hemen güncellenir.
+```
+
+### P-11.11 – Piyasa yönetimi ve raporlar
+```text
+/yonetim/piyasa, her sekme kendi koduyla:
+- Varlıklar (INSTRUMENT_*): includeInactive=true listesi, ekle (piyasa, sektör, sembol, ad, başlangıç fiyatı), düzenle (ad, sektör, aktif), sil (422'de "Pasifleştir" önerisi).
+- Piyasalar ve sektörler (MARKET_MANAGE): ekle, düzenle, sil. Mobil bunu web'e bıraktı (M26), tasarımı yoktur; diğer sekmelerin tablo ve form düzeni kullanılır. Piyasa: kod, ad, para birimi, açılış, kapanış, komisyon oranı (0–0,05), hafta sonu açık, aktif.
+- Piyasa olayı (MARKET_EVENT_TRIGGER): simülatör durumu, Durdur / Başlat; hedef (piyasa veya sektör), yüzde (−50…+50, 0 olamaz), onaylı.
+- Duyurular (ANNOUNCEMENT_*): ekle, düzenle, sil. Başlık 3–100, metin en fazla 2.000.
+/yonetim/raporlar: dört sayı kartı, en çok işlem gören varlıklar (yatay çubuk), hacmin piyasalara dağılımı (pasta, yanında yüzde ve tutar). Piyasanın rengi sabittir, sıraya göre değişmez: BIST #0B4A58, CRYPTO #E08A1E, FX #8FB6BE. NASDAQ'ın rengi tasarımda yok, bu adımda diğer üçünden ayırt edilecek şekilde seçilir. Bugün işlem yoksa "Bugün henüz işlem yok".
+```
+
+### P-11.12 – Takip, alarm ve bildirim
+```text
+Backend hazır (P-9.1, P-9.2, P-9.4), yeni endpoint yazılmaz.
+/takip: liste sekmeleri, tablo (sembol, ad, fiyat, "Pasif" rozeti), listeden çıkar, yeni liste, yeniden adlandır, sil (onaylı). Boş: "Henüz listen yok. Takip etmek istediğin varlıkları bir listede topla, fiyatlarını tek yerden gör."
+/alarmlar: sayfalı tablo (sembol, koşul, hedef fiyat, Aktif / Tetiklendi, zamanlar), sil (onaylı). Düzenleme yok (FR-ALR-04). "Her alarm bir kez çalar."
+/bildirimler: güne göre gruplu liste, okunmamışlar kalın ve noktalı, "Tümünü okundu yap". Tıklanınca okundu olur ve türüne göre /alarmlar, /ligler veya /emirler açılır.
+Varlık detayına "Takip listesine ekle" (WATCHLIST_MANAGE) ve "Alarm kur" (ALERT_MANAGE, pasif varlıkta yok). Ana sayfaya "Takip ettiklerim" bölümü. Menüye Takip ettiklerim, Fiyat alarmları ve okunmamış sayısı rozetli Bildirimler; sayı 30 sn'de bir ve okundu işleminden sonra yenilenir.
+testid: watchlist-add, alert-create, alert-price, alert-submit, notification-badge, notification-row-<id>.
+```
+
+## Kabul kriterleri
+
+- **AC-11.1** `npm run dev` ile 5173 açılır, `/api` istekleri 8080'e ulaşır, tarayıcıda CORS hatası yoktur (NFR-SEC-06).
+- **AC-11.2** (FR-AUTH-01, 05, 06) Kayıt olan ana sayfayı görür. Yanlış şifrede formda "E-posta veya şifre hatalı", sayfa değişmez.
+- **AC-11.3** (FR-AUTH-08, 11, 12) Yenilenen sayfada oturum sürer. Geçersiz token'la giriş sayfası, pasif hesapta backend'in mesajı görünür.
+- **AC-11.4** `./mvnw package -DskipTests` sonrası `java -jar` ile tek başına 8080'de arayüz açılır; `/ligler/1` adresi yenilenince 404 vermez.
+- **AC-11.5** (NFR-API-02, NFR-SEC-03) Olmayan `/api/v1` adresi token'la 404 `ApiError`, tokensız 401 döner; `index.html` dönmez.
+- **AC-11.6** (FR-MKT-02, 03, 05) Arama ve süzgeçler sayfa yenilenince korunur. Fiyat sayfa yenilenmeden değişir.
+- **AC-11.7** (FR-TRD-02, 05, FR-PRT-05) Alımdan sonra pozisyon portföyde görünür, kullanılabilir nakit düşer. Sayılar API'nin döndürdüğüyle aynıdır.
+- **AC-11.8** (FR-TRD-10, 22) Kapalı piyasada emir "Bekliyor" görünür ve iptal edilebilir.
+- **AC-11.9** (FR-TRD-18) `status` süzgeci sadece o durumu ve doğru `totalElements`'i döner, bilinmeyen değer 400, parametresiz istek eskisi gibi.
+- **AC-11.10** (FR-TRD-17, INV-08) İzleyici emir formunu, Portföy ve Emirlerim menülerini görmez.
+- **AC-11.11** (FR-LGE-01, 03, 11, 12) Lig kurulur, davet kodu görünür, ikinci kullanıcı koduyla katılır. Kendi satırı kehribardır.
+- **AC-11.12** (FR-ROLE-04) Yatırımcıdan `ORDER_CREATE` alınınca açık sekmede ilk emir 403 mesajı gösterir ve form kaybolur.
+- **AC-11.13** (FR-MKT-06…12, FR-SIM-08, 09, FR-ANN-02…04, FR-RPT-01) Yönetim işlemleri arayüzden yapılır, her sekme sadece kendi yetkisiyle görünür.
+- **AC-11.14** (FR-WCH-05, FR-ALR-01, 03, FR-NTF-04) Varlık listeye eklenir, alarm tetiklenince bildirim rozeti artar.
+- **AC-11.15** 1366 px ve 390 px genişlikte sayfa yana kaymaz; geniş tablolar kendi içinde kayar.
+- **AC-11.16** Unit ve integration komutları yeşil, pipeline yeşil, canlıda aynı commit'in arayüzü açılır.
+
+## Kapsam dışı
+
+- Koyu tema: tasarımda koyu renkler yok. Ayarlar sayfası: yenileme süresi 5 sn'de sabit, geliştirici modu mobile özel.
+- Giriş ekranındaki tırmanma animasyonu; web'de aynı sıralama sabit durur.
+- "Sunucu uyanıyor" ekranı: arayüzü de aynı sunucu verdiği için sunucu uyurken sayfa zaten açılmaz.
+- React birim testleri (Vitest). Arayüz Selenium ile doğrulanır (`12-selenium-e2e.md`).
+- Çoklu dil, WebSocket, çevrimdışı çalışma.
+
+## Çıktılar
+
+`frontend/**`, `pom.xml`, `config/SpaConfig`, `dto/DtoOrderQueryIU`, `repository/OrderRepository`, `service/impl/OrderServiceImpl`, `.github/workflows/pipeline.yml`, `.gitignore`, `AGENTS.md`. Testler: `SpaConfigTest` (unit), `SecurityConfigTest`, `OrderServiceImplTest`, `OrderControllerTest`.
+
+**Mobil etkisi 🔗:** `GET /orders` isteğe bağlı `status` parametresi kazanır, mevcut cevap değişmez. Mobil 05 (UI/UX) renkleri aynı tasarımdan alır; iki yazı tipinde de ₺ olmadığı orada da geçerlidir.
+
+## Doğrulama
+
+> [!note] Yerelde Admin
+> Yönetim sayfalarını denemek için yerel veritabanında bir hesap Admin yapılır (S17'deki sorgu, `docker exec -it borsalig-db psql -U borsalig borsalig`).
+
+| Komut | Sonuç |
+|---|---|
+| `cd frontend && npm run dev` (5173) | |
+| `./mvnw package -DskipTests`, sonra `java -jar target/borsalig.jar` | |
+| `./mvnw test "-DexcludedGroups=integration,e2e" "-DskipFrontend"` | |
+| `./mvnw test "-Dgroups=integration" "-DskipFrontend"` | |
+| Pipeline ve canlı (AC-11.16) | |
+
+## Kullanım kaydı
+
+| Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
+|---|---|---|---|---|---|
+| 24 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Renkler ve metinler kullanıcının tasarım dosyasından çıkarıldı. Paket sürümleri, Vite çıktı klasörü ve yazı tiplerindeki ₺ eksikliği geçici klasörde denendi | Tasarım kaynağı ve kapsam (takip, alarm, bildirim) kullanıcının kararı | |
