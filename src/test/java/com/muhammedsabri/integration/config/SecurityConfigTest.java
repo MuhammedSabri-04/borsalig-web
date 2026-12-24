@@ -255,6 +255,9 @@ class SecurityConfigTest {
 				.andExpect(jsonPath("$.paths['/api/v1/admin/users/{id}']", hasKey("delete")))
 				.andExpect(jsonPath("$.paths['/api/v1/admin/users/{id}/role']", hasKey("put")))
 				.andExpect(jsonPath("$.paths['/api/v1/admin/users/{id}/active']", hasKey("put")))
+				.andExpect(jsonPath("$.paths['/api/v1/admin/roles']", hasKey("get")))
+				.andExpect(jsonPath("$.paths['/api/v1/admin/permissions']", hasKey("get")))
+				.andExpect(jsonPath("$.paths['/api/v1/admin/roles/{id}/permissions']", hasKey("put")))
 				.andExpect(content().string(not(containsString("passwordHash"))));
 	}
 

@@ -24,12 +24,13 @@ import com.muhammedsabri.support.TradingIntegrationTest;
 class AdminAuthorizationTest extends TradingIntegrationTest {
 
 	private static final String USERS = "/api/v1/admin/users";
+	private static final String ROLES = "/api/v1/admin/roles";
 	private static final String ANNOUNCEMENTS = "/api/v1/announcements";
 	private static final String ANNOUNCEMENT = "{\"title\": \"Başlık\", \"body\": \"Metin\"}";
 
 	@ParameterizedTest(name = "{0}")
 	@EnumSource(value = RoleName.class, names = "ADMIN", mode = EnumSource.Mode.EXCLUDE)
-	@DisplayName("FR-USR-08 / INV-08 / NFR-SEC-05 Admin dışındaki roller kullanıcı yönetimi adreslerinde 403 alır")
+	@DisplayName("FR-USR-08 / FR-ROLE-06 / INV-08 / NFR-SEC-05 Admin dışındaki roller 9 yönetim adresinde 403 alır")
 	void yonetimAdresleri(RoleName role) throws Exception {
 		Investor target = investor("100.00");
 
@@ -37,6 +38,7 @@ class AdminAuthorizationTest extends TradingIntegrationTest {
 
 		assertThat(count("users", "id = ? AND active AND role_id = (SELECT id FROM roles WHERE name = 'INVESTOR')",
 				target.userId())).isEqualTo(1);
+		assertThat(count("role_permissions", "role_id = ?", viewerRoleId())).isEqualTo(1);
 	}
 
 	@ParameterizedTest(name = "{0}")
@@ -92,8 +94,14 @@ class AdminAuthorizationTest extends TradingIntegrationTest {
 				delete(ANNOUNCEMENTS + "/" + announcementId));
 	}
 
-	private static List<MockHttpServletRequestBuilder> adminRequests(Long userId) {
-		return List.of(get(USERS), get(USERS + "/" + userId), withBody(post(USERS), """
+	private Long viewerRoleId() {
+		return jdbcTemplate.queryForObject("SELECT id FROM roles WHERE name = 'VIEWER'", Long.class);
+	}
+
+	private List<MockHttpServletRequestBuilder> adminRequests(Long userId) {
+		return List.of(get(ROLES), get("/api/v1/admin/permissions"),
+				withBody(put(ROLES + "/" + viewerRoleId() + "/permissions"), "{\"permissions\": [\"ROLE_MANAGE\"]}"),
+				get(USERS), get(USERS + "/" + userId), withBody(post(USERS), """
 				{"email": "%s", "password": "%s", "displayName": "Ali", "role": "ADMIN"}""".formatted(newEmail(), PASSWORD)),
 				withBody(put(USERS + "/" + userId + "/role"), "{\"role\": \"ADMIN\"}"),
 				withBody(put(USERS + "/" + userId + "/active"), "{\"active\": false}"), delete(USERS + "/" + userId));

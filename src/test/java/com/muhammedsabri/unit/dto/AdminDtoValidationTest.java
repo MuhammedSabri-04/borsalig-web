@@ -1,8 +1,9 @@
-// P-10.5 – Duyuru ve kullanıcı yönetimi isteklerinin alan kuralları
+// P-10.5 – Duyuru, kullanıcı ve rol yönetimi isteklerinin alan kuralları
 package com.muhammedsabri.unit.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -16,6 +17,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 import com.muhammedsabri.dto.DtoAnnouncementIU;
 import com.muhammedsabri.dto.DtoRegisterIU;
+import com.muhammedsabri.dto.DtoRolePermissionsIU;
 import com.muhammedsabri.dto.DtoUserActiveIU;
 import com.muhammedsabri.dto.DtoUserCreateIU;
 import com.muhammedsabri.dto.DtoUserFilterIU;
@@ -95,6 +97,15 @@ class AdminDtoValidationTest {
 		assertThat(errors(new DtoUserFilterIU("a\u0000", null)))
 				.containsExactly("Arama metni geçersiz karakter içeriyor");
 		assertThat(errors(new DtoUserFilterIU(null, null))).isEmpty();
+	}
+
+	@Test
+	@DisplayName("FR-ROLE-03 yetki listesi gönderilmeli ve içinde null olamaz, boş liste geçerlidir")
+	void yetkiListesi() {
+		assertThat(errors(new DtoRolePermissionsIU(null))).containsExactly("Yetki listesi gönderilmeli");
+		assertThat(errors(new DtoRolePermissionsIU(Collections.singletonList(null))))
+				.containsExactly("Yetki kodu boş olamaz");
+		assertThat(errors(new DtoRolePermissionsIU(List.of()))).isEmpty();
 	}
 
 	private static DtoAnnouncementIU title(String title) {
