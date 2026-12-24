@@ -1,4 +1,4 @@
-// P-4.3 – League repository'si, P-8.1 – lig satırının kilitlenmesi, P-8.2 – liste, P-8.5 – süresi dolanlar
+// P-4.3 – League repository'si, P-8.1 – lig satırının kilitlenmesi, P-8.2 – liste, P-8.5 – süresi dolanlar, P-10.4 – süren lig sayısı
 package com.muhammedsabri.repository;
 
 import java.time.LocalDateTime;
@@ -40,6 +40,12 @@ public interface LeagueRepository extends JpaRepository<League, Long> {
 			where l.status <> com.muhammedsabri.model.LeagueStatus.FINISHED and l.endAt <= :now
 			order by l.endAt, l.id""")
 	List<Long> findDueIds(LocalDateTime now);
+
+	// League.statusAt'in ACTIVE kuralı. Kayıtlı durum hiçbir zaman ACTIVE olmaz, saatten hesaplanır (FR-LGE-25).
+	@Query("""
+			select count(l) from League l
+			where l.status <> com.muhammedsabri.model.LeagueStatus.FINISHED and l.startAt <= :now and l.endAt > :now""")
+	long countActive(LocalDateTime now);
 
 	// Kullanıcının ligleri. Süren ligden ayrıldıysa üyelik kaydı durduğu için o lig de gelir (FR-LGE-10).
 	@Query("select l from League l where exists (select 1 from LeagueMember m where m.league = l and m.user.id = :userId)")

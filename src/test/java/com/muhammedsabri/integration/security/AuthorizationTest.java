@@ -1,98 +1,104 @@
-// P-5.10 – Rol ve yetki kodu denetimi (değişiklikler aynı token'la denenir)
+// P-5.10 – Rol ve yetki kodu denetimi (değişiklikler aynı token'la denenir), P-10.6 – gerçek yönetim adresleriyle
 package com.muhammedsabri.integration.security;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.test.web.servlet.ResultActions;
 
-import com.muhammedsabri.support.AuthIntegrationTest;
+import com.muhammedsabri.model.OrderSide;
+import com.muhammedsabri.model.RoleName;
+import com.muhammedsabri.support.TradingIntegrationTest;
 
-// Token her testte bir kez, başta alınır. Sonraki bütün istekler aynı token'la gider.
-class AuthorizationTest extends AuthIntegrationTest {
+// Yatırımcının token'ı her testte bir kez, başta alınır. Sonraki bütün istekleri aynı token'la gider.
+class AuthorizationTest extends TradingIntegrationTest {
 
-	private static final String ORDER = "/api/v1/probe/order";
-	private static final String REPORT = "/api/v1/probe/report";
+	// requirements.md "Roller ve varsayılan yetkiler" tablosundaki Yatırımcı sütunu.
+	private static final List<String> INVESTOR_CODES = List.of("ORDER_CREATE", "ORDER_CANCEL", "PORTFOLIO_READ",
+			"LEAGUE_CREATE", "LEAGUE_JOIN", "LEAGUE_READ", "WATCHLIST_MANAGE", "ALERT_MANAGE");
 
-	private String email;
-	private String token;
+	private Investor investor;
+	private String admin;
+	private Long instrumentId;
 
 	@BeforeEach
-	void registerInvestor() throws Exception {
-		email = newEmail();
-		token = register(email);
+	void setUp() throws Exception {
+		investor = investor("100000.00");
+		admin = registerAs(RoleName.ADMIN);
+		instrumentId = addInstrument(addMarket("00:00", "00:00", true), addSector());
 	}
 
 	// Rol-yetki eşlemesi bütün testlerin ortak verisi: her testten sonra seed'deki hâline döner.
 	@AfterEach
-	void restoreInvestorPermissions() {
-		grantToInvestor("ORDER_CREATE");
-		revokeFromInvestor("REPORT_READ");
-	}
-
-	@Test
-	@DisplayName("INV-08 emir yetkisi olan Yatırımcı 200 alır")
-	void yatirimciYetkili() throws Exception {
-		call(ORDER).andExpect(status().isOk());
+	void restoreInvestorPermissions() throws Exception {
+		setInvestorCodes(INVESTOR_CODES);
 	}
 
 	@ParameterizedTest(name = "{0}")
-	@ValueSource(strings = { "VIEWER", "ADMIN", "MARKET_MANAGER" })
+	@EnumSource(value = RoleName.class, names = { "VIEWER", "ADMIN", "MARKET_MANAGER" })
 	@DisplayName("INV-08 / NFR-API-02 emir yetkisi olmayan rol ApiError gövdeli 403 alır")
-	void yetkisizRol(String role) throws Exception {
+	void yetkisizRol(RoleName role) throws Exception {
 		setRole(role);
 
-		call(ORDER).andExpect(status().isForbidden())
+		buy().andExpect(status().isForbidden())
 				.andExpect(jsonPath("$.status").value(403))
 				.andExpect(jsonPath("$.exception.code").value("1006"))
 				.andExpect(jsonPath("$.exception.message").value("Bu işlem için yetkiniz yok"))
-				.andExpect(jsonPath("$.exception.path").value(ORDER));
+				.andExpect(jsonPath("$.exception.path").value("/api/v1/orders"));
 	}
 
 	@Test
-	@DisplayName("FR-ROLE-04 yetki rolden alınınca aynı token 403, geri verilince 200 alır")
+	@DisplayName("FR-ROLE-04 / INV-08 Admin yetkiyi rolden alınca aynı token'la emir 403, geri verince 200 alır")
 	void yetkiDegisikligiHemenEtkili() throws Exception {
-		call(ORDER).andExpect(status().isOk());
+		buy().andExpect(status().isOk());
 
-		revokeFromInvestor("ORDER_CREATE");
-		call(ORDER).andExpect(status().isForbidden());
+		setInvestorCodes(INVESTOR_CODES.stream().filter(code -> !code.equals("ORDER_CREATE")).toList());
+		buy().andExpect(status().isForbidden());
 		// Mobil 403'ten sonra menüsünü bu listeyle yeniler.
 		call("/api/v1/users/me").andExpect(jsonPath("$.data.permissions", not(hasItem("ORDER_CREATE"))));
 
-		grantToInvestor("ORDER_CREATE");
-		call(ORDER).andExpect(status().isOk());
+		setInvestorCodes(INVESTOR_CODES);
+		buy().andExpect(status().isOk());
 	}
 
 	@Test
-	@DisplayName("FR-USR-04 kullanıcının rolü değişince aynı token bir sonraki istekte yeni rolle çalışır")
+	@DisplayName("FR-USR-04 / INV-08 Admin rolü değiştirince aynı token bir sonraki istekte yeni rolle çalışır")
 	void rolDegisikligiHemenEtkili() throws Exception {
-		call(ORDER).andExpect(status().isOk());
+		buy().andExpect(status().isOk());
 
-		setRole("VIEWER");
-		call(ORDER).andExpect(status().isForbidden());
+		setRole(RoleName.VIEWER);
+		buy().andExpect(status().isForbidden());
+
+		setRole(RoleName.INVESTOR);
+		buy().andExpect(status().isOk());
 	}
 
 	@Test
 	@DisplayName("NFR-SEC-08 yetki rol adına değil koda bağlıdır: Yatırımcı'ya REPORT_READ verilince rapor açılır")
 	void yetkiKodaBagli() throws Exception {
-		call(REPORT).andExpect(status().isForbidden());
+		call("/api/v1/admin/reports").andExpect(status().isForbidden());
 
-		grantToInvestor("REPORT_READ");
-		call(REPORT).andExpect(status().isOk());
+		setInvestorCodes(Stream.concat(INVESTOR_CODES.stream(), Stream.of("REPORT_READ")).toList());
+		call("/api/v1/admin/reports").andExpect(status().isOk());
 
-		revokeFromInvestor("REPORT_READ");
-		call(REPORT).andExpect(status().isForbidden());
+		setInvestorCodes(INVESTOR_CODES);
+		call("/api/v1/admin/reports").andExpect(status().isForbidden());
 	}
 
 	@Test
@@ -104,27 +110,23 @@ class AuthorizationTest extends AuthIntegrationTest {
 				.andExpect(content().string(not(containsString("IllegalStateException"))));
 	}
 
+	private ResultActions buy() throws Exception {
+		return order(investor, OrderSide.BUY, instrumentId, 1);
+	}
+
 	private ResultActions call(String path) throws Exception {
-		return mockMvc.perform(withToken(get(path), token));
+		return mockMvc.perform(withToken(get(path), investor.token()));
 	}
 
-	// Yönetim endpoint'leri Faz 8'de. Admin'in yapacağı değişiklik burada doğrudan veritabanında yapılır.
-	private void setRole(String role) {
-		jdbcTemplate.update("UPDATE users SET role_id = (SELECT id FROM roles WHERE name = ?) WHERE email = ?", role,
-				email);
+	private void setRole(RoleName role) throws Exception {
+		mockMvc.perform(withToken(withBody(put("/api/v1/admin/users/" + investor.userId() + "/role"),
+				"{\"role\": \"" + role + "\"}"), admin)).andExpect(status().isOk());
 	}
 
-	private void grantToInvestor(String code) {
-		jdbcTemplate.update("""
-				INSERT INTO role_permissions (role_id, permission_id)
-				SELECT r.id, p.id FROM roles r, permissions p WHERE r.name = 'INVESTOR' AND p.code = ?
-				ON CONFLICT DO NOTHING""", code);
-	}
-
-	private void revokeFromInvestor(String code) {
-		jdbcTemplate.update("""
-				DELETE FROM role_permissions
-				WHERE role_id = (SELECT id FROM roles WHERE name = 'INVESTOR')
-				  AND permission_id = (SELECT id FROM permissions WHERE code = ?)""", code);
+	private void setInvestorCodes(List<String> codes) throws Exception {
+		Long roleId = jdbcTemplate.queryForObject("SELECT id FROM roles WHERE name = 'INVESTOR'", Long.class);
+		String list = codes.stream().map(code -> '"' + code + '"').collect(Collectors.joining(", "));
+		mockMvc.perform(withToken(withBody(put("/api/v1/admin/roles/" + roleId + "/permissions"),
+				"{\"permissions\": [" + list + "]}"), admin)).andExpect(status().isOk());
 	}
 }

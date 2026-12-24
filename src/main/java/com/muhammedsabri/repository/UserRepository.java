@@ -1,4 +1,4 @@
-// P-4.3 – User repository'si, P-5.3 – rol ve yetkileriyle okuma, P-10.2 – arama ve Admin sayısı
+// P-4.3 – User repository'si, P-5.3 – rol ve yetkileriyle okuma, P-10.2 – arama ve Admin sayısı, P-10.4 – aktif kullanıcı sayısı
 package com.muhammedsabri.repository;
 
 import java.util.Optional;
@@ -36,4 +36,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
 	Page<User> search(String q, RoleName role, Pageable pageable);
 
 	long countByRoleNameAndActiveTrue(RoleName role);
+
+	long countByActiveTrue();
 }

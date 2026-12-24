@@ -1,4 +1,4 @@
-// P-10.6 – Yönetim ve duyuru adreslerinde yetki
+// P-10.6 – Yönetim, duyuru ve rapor adreslerinde yetki
 package com.muhammedsabri.integration.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -25,6 +25,7 @@ class AdminAuthorizationTest extends TradingIntegrationTest {
 
 	private static final String USERS = "/api/v1/admin/users";
 	private static final String ROLES = "/api/v1/admin/roles";
+	private static final String REPORTS = "/api/v1/admin/reports";
 	private static final String ANNOUNCEMENTS = "/api/v1/announcements";
 	private static final String ANNOUNCEMENT = "{\"title\": \"Başlık\", \"body\": \"Metin\"}";
 
@@ -43,31 +44,31 @@ class AdminAuthorizationTest extends TradingIntegrationTest {
 
 	@ParameterizedTest(name = "{0}")
 	@EnumSource(value = RoleName.class, names = { "INVESTOR", "VIEWER" })
-	@DisplayName("FR-ANN-05 / INV-08 / NFR-SEC-05 Yatırımcı ve İzleyici duyuru yönetemez, 403")
-	void duyuruYetkisiz(RoleName role) throws Exception {
+	@DisplayName("FR-ANN-05 / FR-RPT-04 / INV-08 / NFR-SEC-05 Yatırımcı ve İzleyici duyuru yönetemez ve raporu göremez, 403")
+	void duyuruVeRaporYetkisiz(RoleName role) throws Exception {
 		Long announcementId = addAnnouncement();
 
-		assertForbidden(announcementRequests(announcementId), registerAs(role));
+		assertForbidden(announcementAndReportRequests(announcementId), registerAs(role));
 
 		assertThat(count("announcements", "id = ? AND updated_at IS NULL", announcementId)).isEqualTo(1);
 	}
 
 	@ParameterizedTest(name = "{0}")
 	@EnumSource(value = RoleName.class, names = { "ADMIN", "MARKET_MANAGER" })
-	@DisplayName("FR-ANN-02 / FR-ANN-03 / FR-ANN-04 Admin ve Piyasa Yöneticisi duyuru yönetir, 200")
+	@DisplayName("FR-ANN-02 / FR-ANN-03 / FR-ANN-04 / FR-RPT-01 Admin ve Piyasa Yöneticisi duyuru yönetir ve raporu görür, 200")
 	void yetkiliRoller(RoleName role) throws Exception {
 		String token = registerAs(role);
 
-		for (MockHttpServletRequestBuilder request : announcementRequests(addAnnouncement())) {
+		for (MockHttpServletRequestBuilder request : announcementAndReportRequests(addAnnouncement())) {
 			mockMvc.perform(withToken(request, token)).andExpect(status().isOk());
 		}
 	}
 
 	@Test
-	@DisplayName("NFR-SEC-03 / INV-08 bütün yönetim ve duyuru adresleri tokensız 401 alır")
+	@DisplayName("NFR-SEC-03 / INV-08 bütün yönetim, duyuru ve rapor adresleri tokensız 401 alır")
 	void tokensiz() throws Exception {
 		List<MockHttpServletRequestBuilder> requests = Stream.of(adminRequests(investor("100.00").userId()),
-				announcementRequests(addAnnouncement()), List.of(get(ANNOUNCEMENTS))).flatMap(List::stream).toList();
+				announcementAndReportRequests(addAnnouncement()), List.of(get(ANNOUNCEMENTS))).flatMap(List::stream).toList();
 
 		for (MockHttpServletRequestBuilder request : requests) {
 			mockMvc.perform(request).andExpect(status().isUnauthorized())
@@ -88,8 +89,8 @@ class AdminAuthorizationTest extends TradingIntegrationTest {
 				RETURNING id""", Long.class, account(RoleName.ADMIN, "100.00").userId(), LOGIN);
 	}
 
-	private static List<MockHttpServletRequestBuilder> announcementRequests(Long announcementId) {
-		return List.of(withBody(post(ANNOUNCEMENTS), ANNOUNCEMENT),
+	private static List<MockHttpServletRequestBuilder> announcementAndReportRequests(Long announcementId) {
+		return List.of(get(REPORTS), withBody(post(ANNOUNCEMENTS), ANNOUNCEMENT),
 				withBody(put(ANNOUNCEMENTS + "/" + announcementId), ANNOUNCEMENT),
 				delete(ANNOUNCEMENTS + "/" + announcementId));
 	}
