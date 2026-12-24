@@ -241,9 +241,9 @@ integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs bu dosyanın 14 i
 
 | Komut | Sonuç |
 |---|---|
-| `./mvnw test "-DexcludedGroups=integration,e2e"` | |
-| `./mvnw test "-Dgroups=integration"` | |
-| AC-10.1…10.13 | |
+| `./mvnw test "-DexcludedGroups=integration,e2e"` | ✅ 323 test, 0 hata (24 Ara) |
+| `./mvnw test "-Dgroups=integration"` | ✅ 416 test, 0 hata (24 Ara) |
+| AC-10.1…10.13 | ✅ testlerle doğrulandı; `requirements.md`'deki bütün `/api/v1` adresleri kodda var |
 | Pipeline ve canlı (AC-10.14, push sonrası) | |
 
 ## Kullanım kaydı

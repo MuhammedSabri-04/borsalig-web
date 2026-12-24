@@ -276,7 +276,8 @@ Prompt: `docs/prompts/09-izleme-alarm-bildirim.md` ve `docs/prompts/10-duyuru-yo
 - [x] Prompt dokümanları (P-9.x, P-10.x) kullanıcı onayladı ve commit'lendi
 - [x] İzleme listesi CRUD, fiyat alarmı (bir kez tetiklenir ve pasifleşir), bildirimler, duyurular
 - [x] Admin: kullanıcı yönetimi (FR-USR-01…08), rol-yetki yönetimi (FR-ROLE-01…06), raporlar. Kullanıcı ekleme Faz 4'teki `IUserService.createUser`'ı kullanır
-- [ ] Integration: alarm tetiklenmesi, admin yetkileri. Faz 4'ten buraya kalanlar: yönetim endpoint'leri yetkisiz rolde 403 (FR-USR-08, FR-ROLE-06), Admin'in kendini kilitlemesi 422 (FR-USR-06, FR-ROLE-05), yetki ve rol değişikliği gerçek endpoint'lerle (FR-ROLE-04, FR-USR-04, NFR-SEC-08)
+- [x] Integration: alarm tetiklenmesi, admin yetkileri. Faz 4'ten buraya kalanlar: yönetim endpoint'leri yetkisiz rolde 403 (FR-USR-08, FR-ROLE-06), Admin'in kendini kilitlemesi 422 (FR-USR-06, FR-ROLE-05), yetki ve rol değişikliği gerçek endpoint'lerle (FR-ROLE-04, FR-USR-04, NFR-SEC-08)
+- [ ] Push, yeşil pipeline ve canlı deneme (AC-9.14, AC-10.14; ilk Admin Neon'da sorguyla yapılır, S17); ardından mobil oturuma verilecek prompt
 
 **Bitti sayılır:** tüm `/api/v1` endpoint'leri canlıda ve Swagger'da. API sözleşmesi bu noktadan sonra sadece genişler.
 

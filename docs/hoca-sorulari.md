@@ -6,10 +6,10 @@ tags: [borsalig, ydg, sunum]
 
 Her soruda önce söylenecek kısa cevap, gerekirse altında "Detay" var. Detay, hoca üstelerse diye.
 
-**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki), Faz 5 (piyasalar ve fiyat simülatörü), Faz 6 (emir ve portföy) ve Faz 7 (ligler). Son güncelleme: 23 Aralık 2026.
+**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki), Faz 5 (piyasalar ve fiyat simülatörü), Faz 6 (emir ve portföy), Faz 7 (ligler) ve Faz 8 (izleme listesi, alarm, bildirim, yönetim). Son güncelleme: 24 Aralık 2026.
 
 > [!note] Faz 2'de kod yazılmadı
-> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Test saati Faz 5'te, kuyruk ve blokaj Faz 6'da, ligler Faz 7'de kodlandı. Alarmlar ve AI ajanı `docs/requirements.md`'de yazılı ama henüz kodlanmadı (Faz 8–10). Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
+> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Test saati Faz 5'te, kuyruk ve blokaj Faz 6'da, ligler Faz 7'de, alarmlar ve yönetim Faz 8'de kodlandı. Web arayüzü ve AI ajanı henüz kodlanmadı (Faz 9–10). Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
 
 ## Önce bunları bil
 
@@ -286,7 +286,7 @@ Detay: `AuthorizationTest` bunu aynı token'la deniyor: yetki kaldırılınca 40
 ### Rol ile yetki arasındaki fark ne?
 "Rol bir yetki listesi. Endpoint'ler rol adına değil yetki koduna bakıyor, örneğin `ORDER_CREATE`. Böylece admin bir rolün listesini değiştirince kod değişmeden sonuç değişiyor."
 
-Detay: 4 rol, 22 yetki kodu var. Kontrol `@PreAuthorize("hasAuthority('KOD')")` ile yapılıyor. Rol ve yetkileri ekrandan yönetme Faz 8'de. Faz 5'ten beri gerçek adresler de böyle korunuyor: 13 yönetim adresinin hepsi Yatırımcı ve İzleyici ile denenip 403 aldığı görülüyor (`MarketAuthorizationTest`).
+Detay: 4 rol, 22 yetki kodu var. Kontrol `@PreAuthorize("hasAuthority('KOD')")` ile yapılıyor. Admin bir rolün listesini `PUT /admin/roles/{id}/permissions` ile değiştiriyor. Yönetim adreslerinin hepsi yetkisiz rollerle denenip 403 aldığı görülüyor (`MarketAuthorizationTest`, `AdminAuthorizationTest`).
 
 ### Testin yetkiyi gerçekten koruduğunu nereden biliyorsunuz?
 "Bozup denedik. Yetki denetimini açan satırı (`@EnableMethodSecurity`) geçici olarak kaldırdık, 8 testten 6'sı kırıldı. O satır olmadan uygulama hata vermeden çalışıyor ama herkes her şeyi yapabiliyor."
@@ -441,7 +441,7 @@ Detay: Nakit 1.000, iki bekleyen alım: 501,00 ve 400,80 bloke. Fiyat 120'ye ç�
 ### Bir lig baştan sona nasıl işliyor?
 "Biri ligi kuruyor, davet kodunu paylaşıyor. Katılan herkese aynı bakiyeyle ayrı bir portföy açılıyor. Süre dolunca toplam değeri en yüksek olan kazanıyor ve üyelere bildirim oluşuyor."
 
-Detay: Lig başladıktan sonra kimse katılamaz, ayarlar da değişmez. Böylece herkes eşit başlar (INV-04). Bildirimler kaydediliyor, okuma adresleri Faz 8'de gelecek.
+Detay: Lig başladıktan sonra kimse katılamaz, ayarlar da değişmez. Böylece herkes eşit başlar (INV-04). Üye bildirimi `GET /notifications` ile okuyor.
 
 ### Lig nasıl bitiyor?
 "5 saniyede bir çalışan bir görev süresi dolan ligleri buluyor. Kazananı ve herkesin son değerini kaydediyor, bekleyen emirleri iptal ediyor, bildirimleri oluşturuyor. Hepsi tek transaction'da."
@@ -484,6 +484,54 @@ Detay: 8 karakter, 31 harf ve rakamdan. Karışan 0, O, 1, I ve L yok.
 
 ---
 
+## İzleme listesi, alarm, bildirim ve yönetim (Faz 8)
+
+> [!note] Henüz canlıda değil
+> Faz 8 kodlandı ve testleri yeşil, ama push edilmedi (24 Ara). Push'tan sonra bu not güncellenmeli.
+
+### Fiyat alarmı nasıl çalışıyor?
+"Kullanıcı hedef fiyat koyuyor. Fiyat değişince aynı işlemin içinde alarmlara bakılıyor, hedefe ulaşan alarm bildirim oluşturup kapanıyor."
+
+Detay: Fiyatı üç yer değiştiriyor (simülatör, piyasa olayı, test adresi), üçü de aynı denetimi çağırıyor. Fiyat, alarm ve bildirim tek transaction'da yazılıyor. Hedef 110 ise 109,99'da çalmıyor, 110,00'da çalıyor, 111'de ikinci kez çalmıyor.
+
+### Fiyat değişirken kullanıcı alarmını silerse?
+"Alarmı kilitleyerek okuyoruz. Silinen alarm atlanıyor, fiyat ve diğer kullanıcıların bildirimleri normal yazılıyor."
+
+Detay: Kilidi kaldırıp denedik. Bir kişinin silmesi yüzünden fiyat değişikliği de geri alındı ve istek 409 aldı.
+
+### Deadlock yaşadınız mı?
+"Evet, test yazarken bulduk. Admin bir kullanıcıyı silerken o kullanıcının alarmı çalarsa iki işlem birbirini bekliyordu. Silmede sırayı değiştirdik: önce alarmlar, sonra kullanıcı."
+
+Detay: Fiyat adımı önce alarmı, sonra bildirim için kullanıcıyı kilitliyor. Silme tersini yapıyordu. İkisi aynı sırayı izleyince bekleme oluşuyor ama kilitlenme oluşmuyor. Bu durum `UserAdminControllerTest`'te sürekli deneniyor.
+
+### Admin bir yetkiyi kaldırınca kullanıcının yeniden giriş yapması gerekiyor mu?
+"Hayır, bir sonraki istekte geçerli. Yatırımcı rolünden `ORDER_CREATE`'i alınca aynı token'la verilen emir 403 alıyor, geri verince 200."
+
+Detay: `AuthorizationTest` bunu gerçek yönetim adresleriyle, tek token'la deniyor.
+
+### Admin kendini ya da son Admin'i kilitleyebilir mi?
+"Hayır. Kendi rolünü ve aktifliğini değiştiremiyor. Son aktif Admin'i de kimse pasifleştiremiyor, silemiyor, 422 dönüyor."
+
+Detay: Admin rolünden `ROLE_MANAGE` yetkisi de çıkarılamıyor. İki Admin aynı anda birbirini pasifleştirirse işlemler sıraya giriyor, ikincisi 422 alıyor.
+
+### Kullanıcı silinince emirleri ne oluyor?
+"Emri, lig üyeliği veya duyurusu olan kullanıcı silinmiyor, 422 alıyor. Onun yerine pasifleştiriliyor: giriş yapamıyor ama geçmişi duruyor."
+
+Detay: Reddedilmiş veya iptal edilmiş emir de geçmiş sayılıyor. Hiç işlemi olmayan kullanıcı izleme listesi ve alarmlarıyla birlikte siliniyor.
+
+### Kullanıcı adını değiştirirken Admin onu pasifleştirirse?
+"İkisi de geçerli oluyor. Hibernate normalde bütün kolonları yazdığı için hesap yeniden aktif oluyordu. `@DynamicUpdate` ile sadece değişen kolon yazılıyor."
+
+### Canlıda ilk Admin nasıl oluşuyor?
+"Hesap normal kayıtla açılıyor, sonra rolü veritabanında tek bir SQL sorgusuyla Admin yapılıyor. Bunun için API'de adres yok, olsaydı saldırı noktası olurdu. Diğer yöneticileri o Admin API'den ekliyor."
+
+### Rapordaki sayılar birbirini tutuyor mu?
+"Evet. Günün işlemlerini tek sorguyla okuyup bütün alanları ondan hesaplıyoruz. Ayrı sorgular olsaydı aralarına yeni bir işlem girebilirdi."
+
+Detay: Toplam hacim, piyasaların yuvarlanmış hacimlerinin toplamı. Gün İstanbul saatiyle değişiyor: 23:59:59'daki işlem o güne, 00:00:00'daki ertesi güne yazılıyor. Bekleyen, reddedilen ve iptal edilen emirler sayılmıyor.
+
+---
+
 ## Cevaplamadan önce kendini dene
 
 Cevapları kapatıp şunları sesli anlat:
@@ -509,3 +557,6 @@ Cevapları kapatıp şunları sesli anlat:
 19. Hata olunca her şey geri alınırken reddedilen emir nasıl saklanıyor?
 20. Lig bitince sırayla neler oluyor, yarıda hata çıkarsa ne olur?
 21. Lig tam biterken gelen emir neden kazananı yanlış hesaplatamıyor?
+22. Fiyat değiştiğinde alarmın bildirime dönüşmesine kadar sırayla neler oluyor?
+23. Kullanıcı silme ile alarm arasındaki deadlock nasıl oluşuyordu, nasıl çözüldü?
+24. Sistemin yöneticisiz kalmasını hangi üç kural engelliyor?

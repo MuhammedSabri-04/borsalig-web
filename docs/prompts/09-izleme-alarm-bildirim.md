@@ -222,9 +222,9 @@ integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs bu dosyanın 13 i
 
 | Komut | Sonuç |
 |---|---|
-| `./mvnw test "-DexcludedGroups=integration,e2e"` | |
-| `./mvnw test "-Dgroups=integration"` | |
-| AC-9.1…9.13 | |
+| `./mvnw test "-DexcludedGroups=integration,e2e"` | ✅ 288 test, 0 hata (24 Ara) |
+| `./mvnw test "-Dgroups=integration"` | ✅ 362 test, 0 hata (24 Ara) |
+| AC-9.1…9.13 | ✅ testlerle doğrulandı |
 | Pipeline ve canlı (AC-9.14, push sonrası) | |
 
 ## Kullanım kaydı
