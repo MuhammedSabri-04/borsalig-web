@@ -291,7 +291,7 @@ Prompt: `docs/prompts/09-izleme-alarm-bildirim.md` ve `docs/prompts/10-duyuru-yo
 - [x] `frontend/` iskeleti: Vite + React (JavaScript), react-router, grafik için Recharts; geliştirmede Vite proxy `/api` → `localhost:8080` (CORS gerekmez)
 - [ ] `frontend-maven-plugin`: Maven build'i React'i derleyip `static/` klasörüne koyar (P-11.4). `Dockerfile` değişmez, hazır jar'ı kopyalar (K8).
 - [ ] Sayfa yenileme için API dışı adresleri `index.html`'e yönlendiren ayar (`SpaConfig`, P-11.4)
-- [ ] Ortak API katmanı: token ekleme, 401'de girişe yönlendirme. JWT `localStorage`'da tutulursa XSS riski raporda belirtilir.
+- [x] Ortak API katmanı: token ekleme, 401'de girişe yönlendirme. JWT `localStorage`'da tutulursa XSS riski raporda belirtilir.
 - [ ] Sayfalar: giriş, kayıt, piyasalar, varlık detayı + emir, portföy, işlem geçmişi, liglerim, lig oluştur/katıl, lig detayı + sıralama, admin paneli
 - [ ] Backend: `GET /orders` için isteğe bağlı `status` süzgeci (FR-TRD-18, P-11.7) 🔗
 - [ ] Duyurular, profil, takip listesi, fiyat alarmı ve bildirim sayfaları (24 Ara kararı; takip, alarm ve bildirim yönetim sayfalarından sonra, API'leri hazır)

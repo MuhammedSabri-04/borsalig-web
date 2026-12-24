@@ -1,0 +1,18 @@
+/* P-11.2 */
+.toast-region {
+  position: fixed;
+  right: 16px;
+  bottom: 24px;
+  left: 16px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  max-width: 480px;
+  padding: 12px 18px;
+  border-radius: var(--radius);
+  background: var(--color-text);
+  color: var(--color-surface);
+}

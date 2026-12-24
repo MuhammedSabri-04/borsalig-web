@@ -1,0 +1,31 @@
+/* P-11.2 – Hızlı cevapta gri kutular bir an yanıp sönmesin diye 200 ms sonra görünür */
+.loading {
+  animation: loading-appear 0.15s 0.2s backwards;
+}
+
+.loading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 56px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.loading-row::before,
+.loading-row::after {
+  width: 34%;
+  height: 16px;
+  border-radius: var(--radius);
+  background: var(--color-skeleton);
+  content: '';
+}
+
+.loading-row::after {
+  width: 72px;
+}
+
+@keyframes loading-appear {
+  from {
+    opacity: 0;
+  }
+}

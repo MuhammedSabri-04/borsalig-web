@@ -1,0 +1,19 @@
+/* P-11.2 */
+.error-view {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 480px;
+  padding: 40px 24px;
+}
+
+.error-view svg {
+  color: var(--color-primary);
+}
+
+.error-view h2 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+}

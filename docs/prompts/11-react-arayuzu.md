@@ -44,7 +44,7 @@ tags: [borsalig, ydg, pdd, prompts, react, arayuz]
 | `--color-primary` | `#0B4A58` | Menü, başlık bandı, ana buton, bağlantı |
 | `--color-primary-dark` | `#07343F` | Üstüne gelince |
 | `--color-on-primary-soft` | `#C9DEE2` | Petrol zemin üstünde ikincil metin |
-| `--color-accent` | `#FFC36B` | Kendi satırın, seçili sekme çizgisi, bildirim rozeti |
+| `--color-accent` | `#FFC36B` | Kendi satırın, seçili sekme çizgisi, bildirim rozeti. Beyaz zeminde ince çizgi olarak `#D9820F` (`--color-accent-on-light`) |
 | `--color-text` / `--color-text-soft` | `#0C2127` / `#4E656C` | Ana metin / ikincil metin |
 | `--color-line` / `--color-input` | `#CFDBDE` / `#7F969C` | Satır çizgisi / form alanı kenarı |
 | `--color-surface-soft` / `--color-skeleton` | `#E9F0F1` / `#D5E1E3` | Soluk zemin / yükleniyor kutuları |
@@ -117,7 +117,8 @@ src/api/ altında modül başına bir dosya: auth, users, markets, instruments, 
 
 src/auth/AuthContext.jsx: user, permissions, can(kod), login, register, logout, refreshUser. Açılışta token varsa GET /users/me okunur; ağ hatasında token silinmez, "Tekrar dene" gösterilir. expiresAt tarayıcı saatiyle karşılaştırılmaz. Çıkışta POST /auth/logout çağrılır, sonuç ne olursa olsun token silinir. localStorage sekmeler arasında ortaktır: başka sekmede çıkış ya da başka hesapla giriş yapılırsa bu sekme de kullanıcıyı yeniden okur, ekranda eski ad kalmaz.
 src/auth/RequireAuth.jsx: girişsizi /giris'e, yetkisi olmayanı / adresine "Bu sayfaya erişim yetkin yok" mesajıyla gönderir. Girişli kullanıcı /giris ve /kayit'a gelirse / adresine gider.
-src/components/Toast.jsx: sayfanın altında tek satır kısa mesaj; birkaç saniye sonra kapanır, yeni mesaj eskisinin yerine geçer.
+Açılışta kullanıcı okunana kadar hiçbir sayfa çizilmez, giriş formu bir an görünüp kaybolmaz.
+src/components/: Icon (tasarımdaki simgeler), Button (gönderirken kapalı, üç çubuk hareketli), Loading (gri kutular), ErrorView (mesaj ve "Tekrar dene"), Toast (sayfanın altında tek satır kısa mesaj; birkaç saniye sonra kapanır, yeni mesaj eskisinin yerine geçer).
 
 src/lib/useApi.js: useApi(fonksiyon, bağımlılıklar, {interval}) → {data, error, loading, reload}. Bağımlılık değişince önceki isteğin cevabı yok sayılır. interval verilirse periyodik okur; sekme gizliyken durur, görünür olunca bir kez okur. Yenileme hatası eldeki veriyi silmez.
 src/lib/format.js: para 1.234,56 ₺ · fiyat en az 2, en fazla 4 hane · kâr/zarar işaretli (+1.234,56 ₺, −689,80 ₺) · yüzde +%2,35 · zaman 24.12.2026 14:05. Zaman metinden ayrıştırılır, tarayıcının saat dilimiyle çevrilmez (NFR-API-08).
@@ -126,7 +127,9 @@ src/lib/labels.js: sabit değerlerin (rol, emir ve lig durumu, yön, alarm koşu
 
 ### P-11.3 – Kabuk, ortak bileşenler, giriş ve kayıt
 ```text
-src/components/: AppLayout (sol menü + içerik), PageHeader, Button, Field (etiket, hata, ipucu; şifrede göster/gizle), Icon (tasarımdaki simgeler), Loading, ErrorView, Can (yetki yoksa hiçbir şey çizmez). Diğer ortak bileşenler (Select, Tabs, Badge, DataTable, Pagination, EmptyState, ConfirmDialog, Money) ilk kullanıldıkları sayfayla birlikte yazılır.
+src/components/: AppLayout (sol menü + içerik), PageHeader, Field (etiket, hata, ipucu; şifrede göster/gizle), FormError, Can (yetki yoksa hiçbir şey çizmez). Diğer ortak bileşenler (Select, Tabs, Badge, DataTable, Pagination, EmptyState, ConfirmDialog, Money) ilk kullanıldıkları sayfayla birlikte yazılır.
+
+src/lib/useForm.js: form değerleri, alan hataları ve gönderim tek yerde. Kontrol hatalıysa istek gitmez. Backend'in alan hatası alanın altına, kalanı formun altına düşer. Gönderim sürerken ikinci kez gönderilmez.
 
 Sol menü (gereken kod "Sayfalar" tablosunda; öğesi kalmayan grubun başlığı da görünmez):
 - Ana sayfa, Piyasalar, Portföy, Emirlerim, Ligler
@@ -277,3 +280,4 @@ testid: watchlist-add, alert-create, alert-price, alert-submit, notification-bad
 |---|---|---|---|---|---|
 | 24 Ara | — | Claude Opus 5.6 (Claude Code, VS Code) | Bu dosya yazıldı. Renkler ve metinler kullanıcının tasarım dosyasından çıkarıldı. Paket sürümleri, Vite çıktı klasörü ve yazı tiplerindeki ₺ eksikliği geçici klasörde denendi | Tasarım kaynağı ve kapsam (takip, alarm, bildirim) kullanıcının kararı | |
 | 24 Ara | P-11.1 | Claude Opus 5.6 (Claude Code, VS Code) | `frontend/` iskeleti: Vite, React, react-router, tasarım renkleri ve yazı tipleri, logo, geçici deneme sayfası. 5173'ten açılan sayfa yönlendirmeyle 8080'deki backend'den 401 (kod 1005) aldı; kopya klasörde `npm ci` ve `npm run build` geçti, çıktı `target/classes/static`'e düştü. Kilit dosyasında Linux paketleri de var (CI Ubuntu) | Deneme sayfası cevabın gövdesini okumuyordu, tarayıcı isteği bitmemiş sayıyordu; gövde okunuyor | |
+| 24 Ara | P-11.2 | Claude Opus 5.6 (Claude Code, VS Code) | API istemcisi ve 8 modül dosyası, oturum (`AuthContext`), sayfa kapıları (`RequireAuth`), `useApi`, sayı ve zaman biçimi, etiketler, ilk ortak bileşenler. Denendi: sahte cevaplarla 35 istemci ve biçim, 16 `useApi` kontrolü; backend'in geçici bir kopyasına karşı Chrome'da 19 oturum kontrolü (yanlış şifre, yenileme, çıkış ve geri tuşu, geçersiz token, pasif hesap, sunucu yokken "Tekrar dene", iki sekme, 403 sonrası rolün ekranda değişmesi, yetkisiz sayfa) | 401 kuralı genişletildi: token elle silinmişken gelen 401 de oturumu bitiriyor | |
