@@ -1,0 +1,24 @@
+/* P-11.11 */
+.check-field {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 46px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.check-field input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.check-field small {
+  display: block;
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}

@@ -1,7 +1,9 @@
 // P-11.10 – Menü öğeleri ve hangi yetkiyle göründükleri. Soldaki menü ve ana sayfadaki "Yönetim" bölümü kullanır.
+// P-11.11 – piyasa yönetimi ve raporlar
 import { useAuth } from '../auth/AuthContext.jsx';
+import { MARKET_ADMIN_PERMISSIONS } from './marketAdminTabs.js';
 
-// permission: öğeyi görmek için gereken yetki kodu. Yazılmamışsa giriş yapan herkes görür.
+// permission: öğeyi görmek için gereken yetki kodu, listeyse biri yeter. Yazılmamışsa giriş yapan herkes görür.
 // detail: öğenin alt sayfaları. Varlık detayındayken de menüde Piyasalar açık görünür.
 // Sadece sayfası hazır olan öğe eklenir, boş sayfaya giden bağlantı olmaz.
 const MENU = [
@@ -21,6 +23,14 @@ const MENU = [
     items: [
       { name: 'users', to: '/yonetim/kullanicilar', text: 'Kullanıcılar', icon: 'users', permission: 'USER_READ' },
       { name: 'roles', to: '/yonetim/roller', text: 'Roller ve yetkiler', icon: 'roles', permission: 'ROLE_MANAGE' },
+      {
+        name: 'market-admin',
+        to: '/yonetim/piyasa',
+        text: 'Piyasa yönetimi',
+        icon: 'marketAdmin',
+        permission: MARKET_ADMIN_PERMISSIONS,
+      },
+      { name: 'reports', to: '/yonetim/raporlar', text: 'Raporlar', icon: 'reports', permission: 'REPORT_READ' },
     ],
   },
 ];

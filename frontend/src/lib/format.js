@@ -1,9 +1,10 @@
 // P-11.2 – Sayı ve zaman yazımı: 1.234,56 ₺ · +%2,35 · 24.12.2026 14:05, P-11.5 – grafik ve piyasa saatleri,
 // P-11.6 – yazılan adedi okuma ve komisyon oranı, P-11.8 – gün ve yazılan tutarı okuma,
-// P-11.9 – adıyla kâr/zarar
+// P-11.9 – adıyla kâr/zarar, P-11.11 – binde, yazılan yüzde ve pay
 const amountDigits = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const priceDigits = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const integerDigits = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
+const shareDigits = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const rateDigits = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 
 const MINUS = '−'; // Klavyedeki tire değil, eksi işareti: "+" ile aynı genişlikte
@@ -77,9 +78,26 @@ export function parseAmount(text) {
     : NaN;
 }
 
+// Kutuya yazılan yüzde: "5", "+5", "-2,5" ve "−2,50". Anlaşılmayan metin NaN olur.
+export function parsePercent(text) {
+  const trimmed = text.replace(/[\s%]/g, '').replace(MINUS, '-');
+  return /^[+-]?\d{1,3}(,\d{1,2})?$/.test(trimmed) ? Number(trimmed.replace(',', '.')) : NaN;
+}
+
+// Bütünün içindeki pay: %53,1. Sıfıra yuvarlanan pay "%0,1'den az" olur.
+export function formatShare(part, whole) {
+  const percent = (part / whole) * 100;
+  return percent < 0.05 ? '%0,1’den az' : `%${shareDigits.format(percent)}`;
+}
+
+// 0.0015 → "1,5"
+export function formatPerMille(rate) {
+  return rateDigits.format(rate * 1000);
+}
+
 // Komisyon oranı: 0.002 → "binde 2" · 0.0015 → "binde 1,5" · 0 → "yok"
 export function formatCommissionRate(rate) {
-  return rate === 0 ? 'yok' : `binde ${rateDigits.format(rate * 1000)}`;
+  return rate === 0 ? 'yok' : `binde ${formatPerMille(rate)}`;
 }
 
 // "2026-12-24T14:05:33" → "24.12.2026 14:05". Backend İstanbul saatini ofsetsiz gönderir (NFR-API-08).

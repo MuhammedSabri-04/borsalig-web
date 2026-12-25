@@ -35,6 +35,14 @@
   --color-badge-gray: #e9f0f1;
   --color-badge-gray-text: #4e656c;
 
+  /* Piyasaların rapordaki sabit renkleri. NASDAQ'ınki renk körlüğü denetiminden geçen kahverengidir:
+     kırmızı ve yeşil kâr/zarar demek. Sonradan eklenen piyasa gridir. */
+  --color-market-BIST: var(--color-primary);
+  --color-market-CRYPTO: #e08a1e;
+  --color-market-FX: #8fb6be;
+  --color-market-NASDAQ: #8a5a1f;
+  --color-market-other: var(--color-skeleton);
+
   /* Giriş ekranındaki örnek sıralamanın çubukları (3. çubuk kehribar) */
   --color-rank-1: var(--color-primary-light);
   --color-rank-2: #3a7a88;

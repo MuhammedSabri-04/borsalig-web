@@ -10,7 +10,7 @@ import DetailHeader from '../components/DetailHeader.jsx';
 import ErrorView from '../components/ErrorView.jsx';
 import Facts, { Fact } from '../components/Facts.jsx';
 import Loading from '../components/Loading.jsx';
-import PageHeader from '../components/PageHeader.jsx';
+import RecordNotFound from '../components/RecordNotFound.jsx';
 import RoleChoice from '../components/RoleChoice.jsx';
 import { formatDateTime } from '../lib/format.js';
 import { label } from '../lib/labels.js';
@@ -32,12 +32,11 @@ export default function UserPage() {
 
 function UserNotFound() {
   return (
-    <div data-testid="user-not-found">
-      <PageHeader title="Kullanıcı bulunamadı" />
-      <Link className="button button-primary" to="/yonetim/kullanicilar" data-testid="back-to-users">
-        Kullanıcılara dön
-      </Link>
-    </div>
+    <RecordNotFound
+      title="Kullanıcı bulunamadı"
+      back={{ to: '/yonetim/kullanicilar', text: 'Kullanıcılara dön', testid: 'back-to-users' }}
+      testid="user-not-found"
+    />
   );
 }
 

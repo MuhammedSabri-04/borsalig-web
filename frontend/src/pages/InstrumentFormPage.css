@@ -1,0 +1,9 @@
+/* P-11.11 */
+.instrument-fixed {
+  max-width: 34rem;
+  margin-bottom: 24px;
+}
+
+.instrument-fixed .facts {
+  margin-top: 0;
+}

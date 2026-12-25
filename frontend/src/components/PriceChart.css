@@ -6,7 +6,6 @@
 }
 
 .price-chart text {
-  fill: var(--color-text-soft);
   font-variant-numeric: normal;
 }
 

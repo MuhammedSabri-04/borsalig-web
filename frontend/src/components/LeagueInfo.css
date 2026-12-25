@@ -75,21 +75,6 @@
   font-size: var(--text-md);
 }
 
-.members button {
-  flex: none;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-loss);
-  font-weight: 700;
-  text-align: right;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
 @media (width < 64em) {
   .league-info {
     grid-template-columns: minmax(0, 1fr);

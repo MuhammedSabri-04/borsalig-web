@@ -1,0 +1,132 @@
+/* P-11.11 */
+/* Dört sayı yan yana, aralarında çizgi. Büyük olan daha çok yer alır. */
+.report-numbers {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  border-block: 1px solid var(--color-line);
+}
+
+.report-numbers > div {
+  padding: 16px 20px 16px 0;
+}
+
+.report-numbers > div + div {
+  padding-left: 20px;
+  border-left: 1px solid var(--color-line);
+}
+
+.report-numbers dt {
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+.report-numbers dd {
+  font-family: var(--font-display);
+  font-size: var(--display-md);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.report-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px 56px;
+  margin-top: 32px;
+}
+
+.report-charts h2 {
+  margin-bottom: 16px;
+}
+
+.report-bars {
+  width: 100%;
+  font-size: var(--text-md);
+}
+
+/* Kütüphane eksenin genişliğini düz rakam ve düz yazıyla ölçer, farklı çizilirse büyük sayı kesilir */
+.report-bars text {
+  font-variant-numeric: normal;
+}
+
+.report-volume {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px 32px;
+}
+
+.report-pie {
+  flex: none;
+  width: 11rem;
+  height: 11rem;
+}
+
+.report-volume ul {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.report-volume li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.report-volume li:last-child {
+  border-bottom: 0;
+}
+
+.report-volume li > span:last-child {
+  grid-column: 2;
+  color: var(--color-text-soft);
+  overflow-wrap: anywhere;
+}
+
+.report-swatch {
+  width: 14px;
+  height: 14px;
+}
+
+@media (width < 64em) {
+  .report-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .report-numbers dd {
+    font-size: var(--display-sm);
+  }
+}
+
+/* Dar ekranda ikişer ikişer durur. Hacim yarıma sığmayacak kadar büyükse kendi satırına geçer.
+   Soldaki ve üstteki çizgiler kutunun dışında kalıp kesilir, sadece aradakiler görünür. */
+@media (width < 56.25em) {
+  .report-numbers {
+    display: flex;
+    flex-wrap: wrap;
+    margin-inline: -16px;
+    overflow: hidden;
+  }
+
+  .report-numbers > div,
+  .report-numbers > div + div {
+    flex: 1 1 40%;
+    margin: -1px 0 0 -1px;
+    padding: 14px 16px;
+    border-top: 1px solid var(--color-line);
+    border-left: 1px solid var(--color-line);
+  }
+
+  /* Mobil tasarımın ölçüsü: açıklama telefonda da pastanın yanına sığar */
+  .report-pie {
+    width: 8.25rem;
+    height: 8.25rem;
+  }
+
+  .report-volume {
+    gap: 20px;
+  }
+}

@@ -75,7 +75,8 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('storage', onStorage);
   }, [actions]);
 
-  const can = (permission) => session.user?.permissions.includes(permission) ?? false;
+  // Bir kod ya da kodların listesi. Listede biri yeter.
+  const can = (permission) => [permission].flat().some((code) => session.user?.permissions.includes(code));
 
   return <AuthContext value={{ ...session, ...actions, can }}>{children}</AuthContext>;
 }

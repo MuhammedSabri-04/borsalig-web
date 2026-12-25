@@ -1,0 +1,29 @@
+/* P-11.11 – Sekmelerin ortak düzeni: üstte süzgeç ya da sayı, sağda ekleme düğmesi */
+.admin-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 16px 0 12px;
+}
+
+.admin-bar > p {
+  min-height: 1lh; /* sayı gelince liste aşağı kaymasın */
+  color: var(--color-text-soft);
+}
+
+.admin-bar > .button {
+  margin-left: auto;
+}
+
+/* Kutu en uzun seçeneği kadar genişler, uzun bir sektör adı satırı bölmesin */
+.admin-bar .select {
+  max-width: 14rem;
+}
+
+@media (width < 56.25em) {
+  .admin-bar .select {
+    flex: 1 1 10rem;
+    max-width: none;
+  }
+}

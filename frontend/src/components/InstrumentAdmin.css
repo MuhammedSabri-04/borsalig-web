@@ -1,0 +1,59 @@
+/* P-11.11 */
+.admin-instruments {
+  grid-template-columns: auto minmax(9rem, 1fr) auto fit-content(12rem) repeat(2, auto); /* uzun sektör adı alta iner */
+  column-gap: 32px;
+}
+
+.admin-instruments td {
+  overflow-wrap: anywhere;
+}
+
+/* Dar ekran: sembol ve fiyat, ad ve durum, altında piyasa ile sektör */
+@media (width < 64em) {
+  .admin-instruments tbody tr {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'symbol symbol price'
+      'name name status'
+      'market sector sector';
+  }
+
+  .admin-instruments .cell-symbol {
+    grid-area: symbol;
+  }
+
+  .admin-instruments .cell-name {
+    grid-area: name;
+  }
+
+  .admin-instruments .cell-market {
+    grid-area: market;
+  }
+
+  .admin-instruments .cell-sector {
+    grid-area: sector;
+  }
+
+  .admin-instruments .cell-price {
+    grid-area: price;
+  }
+
+  .admin-instruments .cell-status {
+    grid-area: status;
+  }
+
+  .admin-instruments .cell-price,
+  .admin-instruments .cell-status {
+    text-align: right;
+  }
+
+  .admin-instruments .cell-market,
+  .admin-instruments .cell-sector {
+    color: var(--color-text-soft);
+    font-size: var(--text-sm);
+  }
+
+  .admin-active {
+    display: none;
+  }
+}

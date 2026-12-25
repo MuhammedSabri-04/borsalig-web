@@ -1,0 +1,100 @@
+/* P-11.11 */
+.admin-markets {
+  grid-template-columns: auto minmax(0, 1fr) repeat(4, auto);
+  column-gap: 32px;
+}
+
+.admin-markets td {
+  overflow-wrap: anywhere;
+}
+
+.admin-market-open {
+  color: var(--color-profit);
+  font-weight: 600;
+}
+
+.admin-sectors {
+  margin-top: 24px;
+  outline: none;
+}
+
+.admin-sectors ul {
+  border-top: 1px solid var(--color-input);
+}
+
+/* Geniş ekranda iki sütun: sektör adları kısadır, tek sütunda düğmeler addan çok uzağa düşerdi */
+.admin-sectors ul {
+  columns: 2;
+  column-gap: 48px;
+}
+
+.admin-sectors li {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 8px 0;
+  break-inside: avoid;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.admin-sectors li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sector-form {
+  display: grid;
+  gap: 14px;
+}
+
+@media (width < 64em) {
+  .admin-markets tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'code status'
+      'name currency'
+      'hours commission';
+  }
+
+  .admin-markets .cell-code {
+    grid-area: code;
+  }
+
+  .admin-markets .cell-name {
+    grid-area: name;
+  }
+
+  .admin-markets .cell-currency {
+    grid-area: currency;
+  }
+
+  .admin-markets .cell-hours {
+    grid-area: hours;
+  }
+
+  .admin-markets .cell-commission {
+    grid-area: commission;
+  }
+
+  .admin-markets .cell-status {
+    grid-area: status;
+  }
+
+  .admin-markets .cell-currency,
+  .admin-markets .cell-commission,
+  .admin-markets .cell-status {
+    text-align: right;
+  }
+
+  .admin-markets .cell-currency,
+  .admin-markets .cell-hours,
+  .admin-markets .cell-commission {
+    color: var(--color-text-soft);
+    font-size: var(--text-sm);
+  }
+
+  .admin-sectors ul {
+    columns: 1;
+  }
+}

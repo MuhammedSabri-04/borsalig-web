@@ -9,6 +9,7 @@ import Button from './Button.jsx';
 import ConfirmDialog from './ConfirmDialog.jsx';
 import Facts, { Fact } from './Facts.jsx';
 import Icon from './Icon.jsx';
+import TextButton from './TextButton.jsx';
 import { useToast } from './Toast.jsx';
 import './LeagueInfo.css';
 
@@ -186,14 +187,14 @@ function Members({ league, onRemove }) {
             <span>{member.userId === user.id ? 'Sen' : member.displayName}</span>
             {member.role === 'OWNER' && <span className="members-role">{label('leagueRole', member.role)}</span>}
             {member.role !== 'OWNER' && onRemove && (
-              <button
-                type="button"
+              <TextButton
+                danger
                 aria-label={`${member.displayName} adlı üyeyi çıkar`}
                 data-testid={`member-remove-${member.userId}`}
                 onClick={() => onRemove(member)}
               >
                 Çıkar
-              </button>
+              </TextButton>
             )}
           </li>
         ))}

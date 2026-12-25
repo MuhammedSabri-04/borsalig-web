@@ -3,6 +3,8 @@ import { CartesianGrid, Line, LineChart, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatAxisPrice, formatPrice, formatShortDateTime } from '../lib/format.js';
 import './PriceChart.css';
 
+const AXIS_TEXT = { fill: 'var(--color-text-soft)' }; // CSS'ten verilemez, kütüphane rengi satır içi yazar
+
 // prices: eskiden yeniye [{ price, recordedAt }], en az bir kayıt
 export default function PriceChart({ symbol, prices }) {
   const values = prices.map(({ price }) => price);
@@ -28,6 +30,7 @@ export default function PriceChart({ symbol, prices }) {
           minTickGap={48}
           tickLine={false}
           axisLine={false}
+          tick={AXIS_TEXT}
           tickMargin={8}
         />
         <YAxis
@@ -36,6 +39,7 @@ export default function PriceChart({ symbol, prices }) {
           domain={flat ? [lowest * 0.99, lowest * 1.01] : ['auto', 'auto']}
           ticks={flat ? [lowest] : undefined}
           tickFormatter={formatAxisPrice}
+          tick={AXIS_TEXT}
           tickLine={false}
           axisLine={false}
         />

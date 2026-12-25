@@ -1,0 +1,20 @@
+/* P-11.11 */
+/* Açılış ve kapanış yan yana durur, büyük yazıda sığmazsa alt alta geçer */
+.market-form-hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.market-form-hours .field {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+
+.market-form-hours p {
+  flex-basis: 100%;
+  margin-top: -6px;
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}

@@ -1,4 +1,4 @@
-/* P-11.3, P-11.8 – kilitli kutu */
+/* P-11.3, P-11.8 – kilitli kutu, P-11.11 – çok satırlı kutu */
 .field {
   display: grid;
   gap: 5px;
@@ -13,7 +13,8 @@
   position: relative;
 }
 
-.field input {
+.field input,
+.field textarea {
   width: 100%;
   height: 50px;
   padding: 0 14px;
@@ -22,11 +23,20 @@
   background: var(--color-surface);
 }
 
+.field textarea {
+  display: block;
+  height: auto;
+  padding: 12px 14px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
 .field .select select {
   min-height: 50px;
 }
 
-.field input:hover {
+.field input:hover,
+.field textarea:hover {
   border-color: var(--color-primary);
 }
 
@@ -36,7 +46,8 @@
   background: var(--color-surface-soft);
 }
 
-.field input[aria-invalid='true'] {
+.field input[aria-invalid='true'],
+.field textarea[aria-invalid='true'] {
   border-color: var(--color-loss);
 }
 

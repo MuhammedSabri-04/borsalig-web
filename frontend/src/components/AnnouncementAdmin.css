@@ -1,0 +1,36 @@
+/* P-11.11 */
+.admin-announcements {
+  max-width: 46rem;
+  border-top: 1px solid var(--color-line);
+  outline: none;
+}
+
+.admin-announcements article {
+  display: grid;
+  gap: 4px;
+  padding: 16px 0 6px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.admin-announcements article h2 {
+  font-size: var(--text-base);
+}
+
+/* Yöneten kişi duyuruyu tanısın diye ilk üç satır yeter, tam metin düzenleme sayfasındadır */
+.admin-announcement-body {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.admin-announcement-meta {
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}
+
+.admin-announcement-actions {
+  display: flex;
+  gap: 24px;
+}

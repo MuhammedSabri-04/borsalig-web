@@ -1,0 +1,59 @@
+/* P-11.11 */
+.market-event > h2 {
+  padding: 28px 0 14px;
+  font-size: var(--text-xl);
+}
+
+.simulator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  min-height: 80px;
+  margin-top: 16px;
+  padding: 16px 20px;
+  border-radius: var(--radius);
+  background: var(--color-surface-soft);
+}
+
+.simulator > p {
+  flex: 1 1 14rem;
+}
+
+.simulator strong {
+  display: block;
+}
+
+.simulator .button {
+  min-width: 8rem;
+}
+
+.event-form {
+  display: grid;
+  gap: 18px;
+  max-width: 34rem;
+}
+
+/* Kuyruk uyarısı gibi: işlemden önce ne olacağını söyler */
+.event-summary {
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: var(--color-badge-yellow);
+}
+
+.event-form > .button {
+  min-height: 52px;
+}
+
+@media (width < 56.25em) {
+  .simulator {
+    margin: 0 -16px;
+    padding: 16px;
+    border-radius: 0;
+  }
+
+  .simulator .button {
+    flex: 1 1 8rem;
+  }
+}

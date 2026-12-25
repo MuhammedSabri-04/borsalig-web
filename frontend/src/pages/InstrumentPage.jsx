@@ -12,7 +12,7 @@ import Facts, { Fact } from '../components/Facts.jsx';
 import Loading from '../components/Loading.jsx';
 import Money from '../components/Money.jsx';
 import OrderPanel from '../components/OrderPanel.jsx';
-import PageHeader from '../components/PageHeader.jsx';
+import RecordNotFound from '../components/RecordNotFound.jsx';
 import PriceChart from '../components/PriceChart.jsx';
 import RefreshError from '../components/RefreshError.jsx';
 import Tabs from '../components/Tabs.jsx';
@@ -155,11 +155,10 @@ function Holding({ instrumentId, portfolio: { selected, detail, error } }) {
 
 function InstrumentNotFound() {
   return (
-    <div data-testid="instrument-not-found">
-      <PageHeader title="Varlık bulunamadı" />
-      <Link className="button button-primary" to="/piyasalar" data-testid="back-to-markets">
-        Piyasalara dön
-      </Link>
-    </div>
+    <RecordNotFound
+      title="Varlık bulunamadı"
+      back={{ to: '/piyasalar', text: 'Piyasalara dön', testid: 'back-to-markets' }}
+      testid="instrument-not-found"
+    />
   );
 }

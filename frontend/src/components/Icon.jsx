@@ -18,6 +18,14 @@ const SHAPES = {
       <path d="M11 12l8-8M16 7l3 3" />
     </>
   ),
+  marketAdmin: (
+    <>
+      <circle cx="15" cy="7" r="2.5" />
+      <circle cx="9" cy="17" r="2.5" />
+      <path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20" />
+    </>
+  ),
+  reports: <path d="M5 20v-9M12 20V4M19 20v-6" />,
   profile: (
     <>
       <circle cx="12" cy="8" r="4" />
