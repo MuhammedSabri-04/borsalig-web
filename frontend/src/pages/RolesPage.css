@@ -1,0 +1,127 @@
+/* P-11.10 */
+/* Geniş ekranda gruplar iki sütuna dizilir, bir grup ortasından bölünmez */
+.permission-groups {
+  columns: 2;
+  column-gap: 48px;
+  padding-top: 12px;
+}
+
+.permission-groups > section {
+  break-inside: avoid;
+  padding-bottom: 24px;
+}
+
+.permission-groups h2 {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0 8px;
+  border-bottom: 1px solid var(--color-input);
+}
+
+.permission-groups h2 span {
+  color: var(--color-text-soft);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.permission-groups label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--color-line);
+  cursor: pointer;
+}
+
+.permission-groups label:hover {
+  background: var(--color-surface-soft);
+}
+
+.permission-groups label:has(:disabled) {
+  background: none;
+  cursor: default;
+}
+
+.permission-groups input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.permission-groups small {
+  display: block;
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+/* Liste uzundur: kaydetme düğmesi hep görünür */
+.role-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin: 0 -32px;
+  padding: 12px 32px;
+  border-top: 1px solid var(--color-input);
+  background: var(--color-surface);
+}
+
+.role-bar .form-error {
+  flex-basis: 100%;
+}
+
+.role-bar > p {
+  flex: 1 1 auto;
+}
+
+/* Klavyeyle gelinen kutu ve kısa mesaj çubuğun altında kalmasın */
+:root:has(.role-bar) {
+  scroll-padding-bottom: 6rem;
+}
+
+:root:has(.role-bar) .toast-region {
+  bottom: 6rem;
+}
+
+@media (width < 64em) {
+  .permission-groups {
+    columns: 1;
+  }
+}
+
+@media (width < 56.25em) {
+  .role-bar {
+    margin: 0 -16px;
+    padding: 10px 16px;
+  }
+
+  .role-bar .button {
+    flex: 1 1 auto;
+  }
+
+  .role-bar > p {
+    flex-basis: 100%;
+  }
+
+  :root:has(.role-bar) {
+    scroll-padding-bottom: 9rem;
+  }
+
+  :root:has(.role-bar) .toast-region {
+    bottom: 8rem;
+  }
+}
+
+/* Yan çevrilmiş telefonda ve çok büyük yazıda çubuk ekranı kapatmasın, listenin sonunda durur */
+@media (height < 30em) {
+  .role-bar {
+    position: static;
+  }
+}

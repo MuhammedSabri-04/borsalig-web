@@ -1,0 +1,47 @@
+/* P-11.10 */
+.role-choice {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.role-choice legend {
+  padding: 0 0 4px;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.role-choice label {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--color-line);
+  cursor: pointer;
+}
+
+.role-choice input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.role-choice label:has(:checked) span {
+  font-weight: 700;
+}
+
+.role-choice label small {
+  display: block;
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.role-choice .field-error {
+  padding-top: 6px;
+}

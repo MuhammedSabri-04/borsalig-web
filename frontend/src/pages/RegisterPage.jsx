@@ -5,13 +5,13 @@ import AuthLayout from '../components/AuthLayout.jsx';
 import Button from '../components/Button.jsx';
 import Field from '../components/Field.jsx';
 import FormError from '../components/FormError.jsx';
-import { displayNameError, passwordError } from '../lib/accountRules.js';
+import { displayNameError, emailError, passwordError } from '../lib/accountRules.js';
 import { useForm } from '../lib/useForm.js';
 
 function validate({ displayName, email, password }) {
   return {
     displayName: displayNameError(displayName),
-    email: /^\S+@\S+$/.test(email) ? undefined : 'Geçerli bir e-posta yaz, örneğin ad@ornek.com',
+    email: emailError(email),
     password: passwordError(password),
   };
 }

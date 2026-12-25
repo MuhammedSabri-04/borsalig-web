@@ -1,0 +1,28 @@
+/* P-11.10 */
+/* Lig adı ve sembolden uzun olabilen ad ve e-posta */
+.user-heading p {
+  color: var(--color-on-primary-soft);
+}
+
+.user-own {
+  max-width: 40rem;
+  margin-top: 18px;
+}
+
+.user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+  outline: none;
+}
+
+.dialog p + .role-choice {
+  margin-top: 14px;
+}
+
+@media (width < 56.25em) {
+  .user-actions .button {
+    flex: 1 1 auto;
+  }
+}

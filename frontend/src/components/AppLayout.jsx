@@ -1,26 +1,13 @@
-// P-11.3 – Girişten sonraki sayfaların kabuğu: solda menü, sağda açık olan sayfa, P-11.9 – Profil bağlantısı
+// P-11.3 – Girişten sonraki sayfaların kabuğu: solda menü, sağda açık olan sayfa, P-11.9 – Profil bağlantısı,
+// P-11.10 – menü öğeleri lib/menu.js'te
 import { useEffect, useState } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigation } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { label } from '../lib/labels.js';
+import { useMenu } from '../lib/menu.js';
 import Icon from './Icon.jsx';
 import Logo from './Logo.jsx';
 import './AppLayout.css';
-
-// permission: öğeyi görmek için gereken yetki kodu. Yazılmamışsa giriş yapan herkes görür.
-// detail: öğenin alt sayfaları. Varlık detayındayken de menüde Piyasalar açık görünür.
-// Sadece sayfası hazır olan öğe eklenir, boş sayfaya giden bağlantı olmaz.
-const MENU = [
-  {
-    items: [
-      { name: 'home', to: '/', detail: '/duyurular', text: 'Ana sayfa', icon: 'home' },
-      { name: 'markets', to: '/piyasalar', detail: '/varliklar', text: 'Piyasalar', icon: 'markets' },
-      { name: 'portfolio', to: '/portfoy', text: 'Portföy', icon: 'portfolio', permission: 'PORTFOLIO_READ' },
-      { name: 'orders', to: '/emirler', text: 'Emirlerim', icon: 'orders', permission: 'PORTFOLIO_READ' },
-      { name: 'leagues', to: '/ligler', text: 'Ligler', icon: 'leagues', permission: 'LEAGUE_READ' },
-    ],
-  },
-];
 
 // Adres öğenin sayfası ya da onun alt sayfası mı
 function isCurrent({ to, detail }, pathname) {
@@ -30,7 +17,8 @@ function isCurrent({ to, detail }, pathname) {
 }
 
 export default function AppLayout() {
-  const { user, can, logout } = useAuth();
+  const { user, logout } = useAuth();
+  const groups = useMenu();
   const { pathname, key } = useLocation();
   const { state: navigationState } = useNavigation();
   const [menuOpen, setMenuOpen] = useState(false); // sadece dar ekranda, menü düğmesiyle
@@ -46,12 +34,6 @@ export default function AppLayout() {
     event.preventDefault();
     document.getElementById('content').focus();
   }
-
-  // Yetkisi olmayan öğe görünmez, öğesi kalmayan grubun başlığı da görünmez.
-  const groups = MENU.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => !item.permission || can(item.permission)),
-  })).filter((group) => group.items.length > 0);
 
   return (
     <div className="layout">
@@ -77,7 +59,7 @@ export default function AppLayout() {
         <div id="menu" className={menuOpen ? 'sidebar-menu sidebar-menu-open' : 'sidebar-menu'}>
           <nav aria-label="Ana menü">
             {groups.map((group) => (
-              <div key={group.title ?? 'main'}>
+              <div key={group.name}>
                 {group.title && <p className="sidebar-title">{group.title}</p>}
                 <ul aria-label={group.title}>
                   {group.items.map((item) => (

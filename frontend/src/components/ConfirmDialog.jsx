@@ -1,4 +1,5 @@
 // P-11.7 – Onay penceresi: geri alınamayan işlemden önce ne olacağını söyler ve sorar
+// P-11.10 – variant, disabled, cancelText
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { ApiException } from '../api/client.js';
@@ -8,11 +9,15 @@ import FormError from './FormError.jsx';
 import { useToast } from './Toast.jsx';
 
 // onConfirm(): işlemi yapar. ApiException fırlatırsa pencere açık kalır ve mesajı yazar. doneText: başarıda kısa mesaj.
+// variant: onay düğmesinin rengi, geri alınabilen işlemde 'primary'. disabled: pencerede henüz seçim yapılmadı.
 // onClose(): pencere kapandı, sayfa bu bileşeni kaldırır. fallbackFocus: basılan düğme işlemden sonra sayfadan
 // kalkarsa odağın gideceği elemanın ref'i.
 export default function ConfirmDialog({
   title,
   confirmText,
+  cancelText = 'Vazgeç',
+  variant = 'danger',
+  disabled = false,
   doneText,
   onConfirm,
   onClose,
@@ -31,7 +36,7 @@ export default function ConfirmDialog({
     try {
       await onConfirm();
       dialog.current?.close(); // istek sürerken başka sayfaya geçilmişse pencere artık yoktur
-      showToast(doneText);
+      if (doneText) showToast(doneText);
     } catch (failure) {
       if (!(failure instanceof ApiException)) throw failure;
       setError(failure.message);
@@ -62,9 +67,9 @@ export default function ConfirmDialog({
       {/* Odak ilk düğmede başlar: Enter'a yanlışlıkla basan işlemi yapmış olmaz. */}
       <div className="dialog-buttons">
         <Button variant="secondary" disabled={busy} data-testid="confirm-no" onClick={() => dialog.current.close()}>
-          Vazgeç
+          {cancelText}
         </Button>
-        <Button variant="danger" busy={busy} data-testid="confirm-yes" onClick={confirm}>
+        <Button variant={variant} disabled={disabled} busy={busy} data-testid="confirm-yes" onClick={confirm}>
           {confirmText}
         </Button>
       </div>

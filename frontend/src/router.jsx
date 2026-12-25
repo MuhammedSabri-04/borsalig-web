@@ -1,5 +1,5 @@
 // P-11.1 – Sayfa adresleri: hangi adres hangi sayfayı açar, P-11.3 – giriş, kayıt ve kabuk, P-11.5 – piyasalar,
-// P-11.7 – portföy ve emirler, P-11.8 – ligler, P-11.9 – duyurular ve profil
+// P-11.7 – portföy ve emirler, P-11.8 – ligler, P-11.9 – duyurular ve profil, P-11.10 – yönetim
 import { createBrowserRouter } from 'react-router';
 import RequireAuth, { GuestOnly, SessionGate } from './auth/RequireAuth.jsx';
 import AppLayout from './components/AppLayout.jsx';
@@ -17,6 +17,10 @@ import OrdersPage from './pages/OrdersPage.jsx';
 import PortfolioPage from './pages/PortfolioPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
+import RolesPage from './pages/RolesPage.jsx';
+import UserFormPage from './pages/UserFormPage.jsx';
+import UserPage from './pages/UserPage.jsx';
+import UsersPage from './pages/UsersPage.jsx';
 
 // Menülü sayfalar. Yetki isteyen sayfa: <RequireAuth permission="KOD"><Sayfa /></RequireAuth>
 const pages = [
@@ -35,6 +39,10 @@ const pages = [
   { path: '/ligler/:id/duzenle', element: <RequireAuth permission="LEAGUE_CREATE"><LeagueFormPage /></RequireAuth> },
   { path: '/duyurular', element: <AnnouncementsPage /> },
   { path: '/profil', element: <ProfilePage /> },
+  { path: '/yonetim/kullanicilar', element: <RequireAuth permission="USER_READ"><UsersPage /></RequireAuth> },
+  { path: '/yonetim/kullanicilar/yeni', element: <RequireAuth permission="USER_CREATE"><UserFormPage /></RequireAuth> },
+  { path: '/yonetim/kullanicilar/:id', element: <RequireAuth permission="USER_READ"><UserPage /></RequireAuth> },
+  { path: '/yonetim/roller', element: <RequireAuth permission="ROLE_MANAGE"><RolesPage /></RequireAuth> },
   { path: '*', element: <NotFoundPage /> },
 ];
 

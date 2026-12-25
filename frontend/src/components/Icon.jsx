@@ -6,6 +6,18 @@ const SHAPES = {
   portfolio: <path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16" />,
   orders: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
   leagues: <path d="M9 20V6h6v14M3 20v-8h6M15 10h6v10M2 20h20" />,
+  users: (
+    <>
+      <circle cx="9" cy="8" r="3.6" />
+      <path d="M2.5 20c0-4.2 3.2-6 6.5-6s6.5 1.8 6.5 6M15.5 4.6a3.6 3.6 0 0 1 0 6.8M18 14.6c2.2.8 3.5 2.6 3.5 5.4" />
+    </>
+  ),
+  roles: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l8-8M16 7l3 3" />
+    </>
+  ),
   profile: (
     <>
       <circle cx="12" cy="8" r="4" />

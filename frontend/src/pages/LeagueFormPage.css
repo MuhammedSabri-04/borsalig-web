@@ -1,10 +1,4 @@
 /* P-11.8 */
-.league-form {
-  display: grid;
-  gap: 18px;
-  max-width: 34rem;
-}
-
 /* Gün ve saat yan yana durur, büyük yazıda sığmazsa alt alta geçer */
 .league-form-time {
   display: flex;
@@ -55,16 +49,4 @@
 .market-choice label span {
   color: var(--color-text-soft);
   font-size: var(--text-md);
-}
-
-.league-form-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 6px;
-}
-
-.league-form-buttons .button {
-  flex: 1 1 auto;
-  min-height: 52px;
 }

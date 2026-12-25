@@ -1,13 +1,12 @@
 // P-11.8 – Lig kurma ve başlamamış ligi düzenleme (FR-LGE-01, 02, 07, 08)
 import { useId, useRef } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { createLeague, getLeague, updateLeague } from '../api/leagues.js';
 import { getMarkets } from '../api/markets.js';
-import Button from '../components/Button.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import ErrorView from '../components/ErrorView.jsx';
 import Field from '../components/Field.jsx';
-import FormError from '../components/FormError.jsx';
+import Form from '../components/Form.jsx';
 import LeagueNotFound from '../components/LeagueNotFound.jsx';
 import Loading from '../components/Loading.jsx';
 import PageHeader from '../components/PageHeader.jsx';
@@ -15,6 +14,7 @@ import { useToast } from '../components/Toast.jsx';
 import { formatAmount, parseAmount } from '../lib/format.js';
 import { useApi } from '../lib/useApi.js';
 import { useForm } from '../lib/useForm.js';
+import { useGoBack } from '../lib/useGoBack.js';
 import './LeagueFormPage.css';
 
 export default function LeagueFormPage() {
@@ -59,7 +59,7 @@ function blockedText({ myRole, status }) {
 // league: düzenlenen lig, yeni ligde null
 function LeagueForm({ league, markets }) {
   const navigate = useNavigate();
-  const { state } = useLocation();
+  const goBack = useGoBack(league ? `/ligler/${league.id}` : '/ligler');
   const showToast = useToast();
   const element = useRef(null);
 
@@ -84,14 +84,8 @@ function LeagueForm({ league, markets }) {
     else navigate(`/ligler/${id}`, { replace: true });
   }
 
-  // Forma sitenin içinden gelindiyse geldiği sayfaya döner: liste aynı sekmede ve aynı yerde açılır.
-  function goBack() {
-    if (state?.canGoBack) navigate(-1);
-    else navigate(league ? `/ligler/${league.id}` : '/ligler', { replace: true });
-  }
-
   return (
-    <form className="league-form" ref={element} onSubmit={form.onSubmit} noValidate>
+    <Form ref={element} form={form} submitText={league ? 'Kaydet' : 'Ligi kur'} onCancel={goBack} testid="league">
       <Field label="Lig adı" autoComplete="off" data-testid="league-name" {...form.field('name')} />
       <Field
         label="Başlangıç bakiyesi (₺)"
@@ -119,16 +113,7 @@ function LeagueForm({ league, markets }) {
         {...form.field('marketCodes')}
         onChange={(codes) => form.setValue('marketCodes', codes)}
       />
-      <FormError message={form.formError} testid="league-error" />
-      <div className="league-form-buttons">
-        <Button variant="secondary" disabled={form.busy} data-testid="league-cancel" onClick={goBack}>
-          Vazgeç
-        </Button>
-        <Button type="submit" busy={form.busy} data-testid="league-submit">
-          {league ? 'Kaydet' : 'Ligi kur'}
-        </Button>
-      </div>
-    </form>
+    </Form>
   );
 }
 

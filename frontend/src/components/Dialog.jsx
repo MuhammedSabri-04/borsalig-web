@@ -11,6 +11,8 @@ export default function Dialog({ ref, title, busy = false, onClose, children, ..
   useEffect(() => {
     // Geliştirme sırasında React bunu iki kez çalıştırır (StrictMode), açık pencere yeniden açılmaz.
     if (!ref.current.open) ref.current.showModal();
+    // Tarayıcı odağı ilk seçeneğe koyar. Seçili olan varsa klavyeyle gezen oradan başlasın.
+    ref.current.querySelector('input:checked')?.focus();
   }, [ref]);
 
   return (

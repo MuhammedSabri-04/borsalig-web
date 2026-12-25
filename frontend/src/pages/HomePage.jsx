@@ -1,4 +1,5 @@
 // P-11.9 – Ana sayfa: ligdeki sıran, kişisel portföyün, piyasalar ve duyurular (FR-LGE-10, 12, FR-PRT-03, FR-MKT-01, FR-ANN-01)
+// P-11.10 – dar ekranda yönetim sayfaları
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { getAnnouncements } from '../api/announcements.js';
@@ -24,6 +25,7 @@ import {
   formatProfit,
   formatQuantity,
 } from '../lib/format.js';
+import { useMenu } from '../lib/menu.js';
 import { useApi } from '../lib/useApi.js';
 import { usePageTitle } from '../lib/usePageTitle.js';
 import { usePortfolioChoice } from '../lib/usePortfolioChoice.js';
@@ -70,6 +72,7 @@ export default function HomePage() {
       <div className="home-rest">
         {waiting && <Loading rows={8} />}
         <div hidden={waiting}>
+          <AdminPages />
           {plays && others.length > 0 && <OtherLeagues leagues={others} first={first} />}
           {seesLeagues && !plays && <LatestLeagues leagues={leagues} />}
           <Markets />
@@ -216,6 +219,28 @@ function PersonalPortfolio() {
             <strong data-testid="home-portfolio-cash">{formatMoney(availableCash)}</strong>
           </p>
         </>
+      )}
+    </Section>
+  );
+}
+
+// Geniş ekranda aynı bağlantılar solda hep açıktır, bölüm orada görünmez (CSS).
+function AdminPages() {
+  const group = useMenu().find(({ name }) => name === 'admin');
+  if (!group) return null;
+
+  return (
+    <Section className="home-admin" title={group.title} source={{ data: group.items }} testid="home-admin">
+      {(items) => (
+        <ul className="home-rows">
+          {items.map(({ name, to, text }) => (
+            <li key={name}>
+              <Link to={to} data-testid={`home-admin-${name}`}>
+                {text}
+              </Link>
+            </li>
+          ))}
+        </ul>
       )}
     </Section>
   );

@@ -1,0 +1,75 @@
+/* P-11.10 */
+.users-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+  padding-bottom: 12px;
+}
+
+.users-bar p {
+  margin-left: auto;
+  min-height: 1lh; /* sayı gelince liste aşağı kaymasın */
+  color: var(--color-text-soft);
+}
+
+.users {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) repeat(3, auto);
+  column-gap: 32px;
+}
+
+.users td {
+  overflow-wrap: anywhere;
+}
+
+.users td.cell-email,
+.users td.cell-created {
+  color: var(--color-text-soft);
+}
+
+@media (width < 64em) {
+  .users tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name role'
+      'email status'
+      'created created';
+  }
+
+  .users .cell-name {
+    grid-area: name;
+  }
+
+  .users .cell-email {
+    grid-area: email;
+  }
+
+  .users .cell-role {
+    grid-area: role;
+  }
+
+  .users .cell-status {
+    grid-area: status;
+  }
+
+  .users .cell-role,
+  .users .cell-status {
+    justify-self: end;
+    text-align: right;
+  }
+
+  .users td.cell-created {
+    grid-area: created;
+    font-size: var(--text-sm);
+  }
+
+  .users-active {
+    display: none;
+  }
+}
+
+@media (width < 56.25em) {
+  .users-bar .select {
+    flex: 1 1 11rem;
+  }
+}
