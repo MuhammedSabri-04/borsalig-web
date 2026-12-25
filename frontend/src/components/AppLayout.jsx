@@ -17,6 +17,7 @@ const MENU = [
       { name: 'markets', to: '/piyasalar', detail: '/varliklar', text: 'Piyasalar', icon: 'markets' },
       { name: 'portfolio', to: '/portfoy', text: 'Portföy', icon: 'portfolio', permission: 'PORTFOLIO_READ' },
       { name: 'orders', to: '/emirler', text: 'Emirlerim', icon: 'orders', permission: 'PORTFOLIO_READ' },
+      { name: 'leagues', to: '/ligler', text: 'Ligler', icon: 'leagues', permission: 'LEAGUE_READ' },
     ],
   },
 ];

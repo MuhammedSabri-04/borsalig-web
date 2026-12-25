@@ -1,11 +1,12 @@
-// P-11.3 – Form: değerler, alan hataları ve gönderim
+// P-11.3 – Form: değerler, alan hataları ve gönderim, P-11.8 – adı farklı alanlar ve onay kutuları
 import { useState } from 'react';
 import { ApiException } from '../api/client.js';
 
 // validate(values)  hatalı alanların mesajları: { email: 'E-postanı yaz' }. Boş nesne: sorun yok, istek gider.
 // submit(values)    API isteği. Fırlattığı ApiException ilgili alanın ya da formun altında görünür.
 // conflictField     409 ("zaten kayıtlı") hangi alanın altında görünsün
-export function useForm({ initialValues, validate, submit, conflictField }) {
+// fieldNames        backend'de adı farklı olan alanlar: { startAt: 'startDate' }
+export function useForm({ initialValues, validate, submit, conflictField, fieldNames = {} }) {
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState(null);
@@ -37,7 +38,10 @@ export function useForm({ initialValues, validate, submit, conflictField }) {
   function showFieldErrors(found, form) {
     setErrors(found);
     const first = Object.keys(values).find((name) => found[name]);
-    if (first) form.elements[first].focus();
+    if (!first) return;
+    const control = form.elements[first];
+    // Aynı adlı onay kutuları liste olarak gelir, odak ilkine gider.
+    (control instanceof RadioNodeList ? control[0] : control).focus();
   }
 
   function showError(error, form) {
@@ -47,7 +51,7 @@ export function useForm({ initialValues, validate, submit, conflictField }) {
     const fieldErrors =
       error.status === 409 && conflictField
         ? [{ field: conflictField, message: error.message }]
-        : error.fieldErrors;
+        : error.fieldErrors.map((item) => ({ ...item, field: fieldNames[item.field] ?? item.field }));
     const inForm = fieldErrors.filter((item) => item.field in values);
     const others = fieldErrors.filter((item) => !(item.field in values));
 

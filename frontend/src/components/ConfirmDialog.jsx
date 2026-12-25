@@ -1,25 +1,29 @@
 // P-11.7 – Onay penceresi: geri alınamayan işlemden önce ne olacağını söyler ve sorar
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ApiException } from '../api/client.js';
 import Button from './Button.jsx';
+import Dialog from './Dialog.jsx';
 import FormError from './FormError.jsx';
 import { useToast } from './Toast.jsx';
-import './ConfirmDialog.css';
 
-// Tarayıcının kendi dialog elemanıdır: açıkken arkadaki sayfaya geçilmez, kapanınca odak basılan düğmeye döner.
 // onConfirm(): işlemi yapar. ApiException fırlatırsa pencere açık kalır ve mesajı yazar. doneText: başarıda kısa mesaj.
-// onClose(): pencere kapandı, sayfa bu bileşeni kaldırır.
-export default function ConfirmDialog({ title, confirmText, doneText, onConfirm, onClose, children }) {
-  const id = useId();
+// onClose(): pencere kapandı, sayfa bu bileşeni kaldırır. fallbackFocus: basılan düğme işlemden sonra sayfadan
+// kalkarsa odağın gideceği elemanın ref'i.
+export default function ConfirmDialog({
+  title,
+  confirmText,
+  doneText,
+  onConfirm,
+  onClose,
+  fallbackFocus,
+  children,
+}) {
+  const textId = useId();
   const showToast = useToast();
   const dialog = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-
-  useEffect(() => {
-    // Geliştirme sırasında React bunu iki kez çalıştırır (StrictMode), açık pencere yeniden açılmaz.
-    if (!dialog.current.open) dialog.current.showModal();
-  }, []);
 
   async function confirm() {
     setBusy(true);
@@ -37,21 +41,26 @@ export default function ConfirmDialog({ title, confirmText, doneText, onConfirm,
     }
   }
 
+  function close() {
+    // Tarayıcı odağı basılan düğmeye geri verir. O düğme kalktıysa klavyeyle gezen yerini kaybetmesin.
+    // flushSync: sayfa, odağa bakılmadan önce çizilsin.
+    flushSync(onClose);
+    if (document.activeElement === document.body) fallbackFocus?.current?.focus({ preventScroll: true });
+  }
+
   return (
-    <dialog
+    <Dialog
       ref={dialog}
-      className="confirm-dialog"
-      aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-text`}
+      title={title}
+      busy={busy}
+      onClose={close}
+      aria-describedby={textId}
       data-testid="confirm-dialog"
-      onCancel={(event) => busy && event.preventDefault()} // Esc: istek sürerken kapanmaz, sonucu görülmezdi
-      onClose={onClose}
     >
-      <h2 id={`${id}-title`}>{title}</h2>
-      <div id={`${id}-text`}>{children}</div>
+      <div id={textId}>{children}</div>
       <FormError message={error} testid="confirm-error" />
       {/* Odak ilk düğmede başlar: Enter'a yanlışlıkla basan işlemi yapmış olmaz. */}
-      <div className="confirm-dialog-buttons">
+      <div className="dialog-buttons">
         <Button variant="secondary" disabled={busy} data-testid="confirm-no" onClick={() => dialog.current.close()}>
           Vazgeç
         </Button>
@@ -59,6 +68,6 @@ export default function ConfirmDialog({ title, confirmText, doneText, onConfirm,
           {confirmText}
         </Button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }

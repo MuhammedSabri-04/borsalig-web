@@ -1,0 +1,103 @@
+/* P-11.8 – Geniş ekranda solda bilgiler, sağda üyeler. Dar ekranda alt alta. */
+.league-info {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 22rem;
+  gap: 32px 48px;
+  align-items: start;
+  padding-top: 24px;
+  outline: none;
+}
+
+.league-info .facts {
+  margin-top: 0;
+}
+
+.invite-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-bottom: 12px;
+  padding: 18px 20px;
+  border-radius: var(--radius);
+  background: var(--color-surface-soft);
+}
+
+.facts + .invite-code {
+  margin: 24px 0 0;
+}
+
+.invite-code strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: var(--display-md);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  user-select: all; /* tek tıklamada kodun tamamı seçilir */
+}
+
+.invite-code .invite-code-note {
+  flex-basis: 100%;
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+.league-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.members h2 {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-input);
+}
+
+.members li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.members li > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.members-role {
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+.members button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-loss);
+  font-weight: 700;
+  text-align: right;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+@media (width < 64em) {
+  .league-info {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (width < 56.25em) {
+  .league-actions .button {
+    flex: 1 1 auto;
+  }
+}

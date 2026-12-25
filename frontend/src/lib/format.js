@@ -1,5 +1,5 @@
 // P-11.2 – Sayı ve zaman yazımı: 1.234,56 ₺ · +%2,35 · 24.12.2026 14:05, P-11.5 – grafik ve piyasa saatleri,
-// P-11.6 – yazılan adedi okuma ve komisyon oranı
+// P-11.6 – yazılan adedi okuma ve komisyon oranı, P-11.8 – gün ve yazılan tutarı okuma
 const amountDigits = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const priceDigits = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const integerDigits = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
@@ -62,6 +62,14 @@ export function parseQuantity(text) {
   return /^(\d+|\d{1,3}(\.\d{3})+)$/.test(trimmed) ? Number(trimmed.replaceAll('.', '')) : NaN;
 }
 
+// Kutuya yazılan tutar: "100000", "100.000" ve "100.000,00 ₺" aynı sayıdır. Anlaşılmayan metin NaN olur.
+export function parseAmount(text) {
+  const trimmed = text.replace(/[\s₺]/g, '');
+  return /^(\d+|\d{1,3}(\.\d{3})+)(,\d+)?$/.test(trimmed)
+    ? Number(trimmed.replaceAll('.', '').replace(',', '.'))
+    : NaN;
+}
+
 // Komisyon oranı: 0.002 → "binde 2" · 0.0015 → "binde 1,5" · 0 → "yok"
 export function formatCommissionRate(rate) {
   return rate === 0 ? 'yok' : `binde ${rateDigits.format(rate * 1000)}`;
@@ -72,6 +80,11 @@ export function formatCommissionRate(rate) {
 export function formatDateTime(text) {
   const [date, time] = text.split('T');
   return `${date.split('-').reverse().join('.')} ${time.slice(0, 5)}`;
+}
+
+// Sadece günü: 24.12.2026
+export function formatDate(text) {
+  return formatDateTime(text).split(' ')[0];
 }
 
 // Grafikte yıl yazılmaz: 24.12 14:05

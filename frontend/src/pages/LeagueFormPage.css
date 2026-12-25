@@ -1,0 +1,70 @@
+/* P-11.8 */
+.league-form {
+  display: grid;
+  gap: 18px;
+  max-width: 34rem;
+}
+
+/* Gün ve saat yan yana durur, büyük yazıda sığmazsa alt alta geçer */
+.league-form-time {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.league-form-time .field {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+
+.league-form-time .field:first-child {
+  flex: 1.4 1 9.5rem;
+}
+
+.market-choice {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.market-choice legend {
+  padding: 0 0 4px;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.market-choice label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  min-height: 46px;
+  cursor: pointer;
+}
+
+.market-choice input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.market-choice label span {
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+.league-form-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.league-form-buttons .button {
+  flex: 1 1 auto;
+  min-height: 52px;
+}

@@ -1,0 +1,32 @@
+/* P-11.5, P-11.8 – ortak oldu */
+.facts {
+  margin-top: 24px;
+  border-top: 1px solid var(--color-line);
+}
+
+.facts div {
+  display: grid;
+  grid-template-columns: 12rem minmax(0, 1fr);
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.facts dd {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (width < 56.25em) {
+  .facts div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Yazı çok büyütülmüşse ad üstte, değer altta: tarih ve tutar ortasından bölünmesin */
+@media (width < 17em) {
+  .facts div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

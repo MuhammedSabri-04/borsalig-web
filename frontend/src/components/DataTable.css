@@ -1,4 +1,4 @@
-/* P-11.7 – Satırlar tablonun sütunlarını kullanır (subgrid): sütun genişliğini bütün satırların en uzunu belirler */
+/* P-11.7, P-11.8 – .own-row. Satırlar tablonun sütunlarını kullanır (subgrid): sütun genişliğini bütün satırların en uzunu belirler */
 .data-table-scroll {
   overflow-x: auto;
 }
@@ -90,6 +90,15 @@
 .data-table .row-link:focus-visible::after {
   outline: 2px solid var(--color-focus);
   outline-offset: -2px;
+}
+
+/* Kullanıcının kendi satırı: kehribarın tek anlamı "sen buradasın" */
+.data-table .own-row {
+  background: var(--color-accent);
+}
+
+.data-table .own-row .profit {
+  color: var(--color-profit-on-accent);
 }
 
 /* Sadece sembol bağlantıdır. Kutusu parmakla basılacak kadar yüksektir ama satırı uzatmaz. */

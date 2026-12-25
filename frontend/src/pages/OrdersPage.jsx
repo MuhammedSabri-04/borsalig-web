@@ -1,6 +1,5 @@
 // P-11.7 – Emirlerim: emirler, bekleyen emrin iptali ve gerçekleşen işlemler (FR-TRD-18, 22, 23, FR-PRT-07)
 import { useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import { cancelOrder, getOrders } from '../api/orders.js';
 import { getTrades } from '../api/portfolios.js';
@@ -102,13 +101,6 @@ function Orders({ portfolio }) {
     }
   }
 
-  function closeDialog() {
-    // Tarayıcı odağı basılan düğmeye geri verir. Emir artık beklemiyorsa o düğme listeden kalkar:
-    // klavyeyle gezen yerini kaybetmesin diye odak listeye geçer. flushSync: liste bakmadan önce çizilsin.
-    flushSync(() => setCancelling(null));
-    if (document.activeElement === document.body) section.current.focus({ preventScroll: true });
-  }
-
   const columns = can('ORDER_CANCEL') ? [...ORDER_COLUMNS, cancelColumn(setCancelling)] : ORDER_COLUMNS;
 
   return (
@@ -150,7 +142,8 @@ function Orders({ portfolio }) {
           confirmText="Emri iptal et"
           doneText="Emir iptal edildi"
           onConfirm={cancel}
-          onClose={closeDialog}
+          onClose={() => setCancelling(null)}
+          fallbackFocus={section} // emir artık beklemiyorsa "İptal et" listeden kalkar
         >
           <p>
             {cancelling.symbol}, {formatQuantity(cancelling.quantity)} adet{' '}

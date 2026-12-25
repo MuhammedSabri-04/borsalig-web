@@ -1,4 +1,4 @@
-/* P-11.3 */
+/* P-11.3, P-11.8 – kilitli kutu */
 .field {
   display: grid;
   gap: 5px;
@@ -28,6 +28,12 @@
 
 .field input:hover {
   border-color: var(--color-primary);
+}
+
+/* Kilitli: okunur ama değiştirilemez */
+.field input[readonly] {
+  border-color: var(--color-line);
+  background: var(--color-surface-soft);
 }
 
 .field input[aria-invalid='true'] {

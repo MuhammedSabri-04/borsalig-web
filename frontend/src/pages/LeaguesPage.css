@@ -1,0 +1,74 @@
+/* P-11.8 */
+.leagues-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.leagues {
+  grid-template-columns: minmax(0, 1fr) repeat(4, auto);
+  column-gap: 32px;
+}
+
+.leagues .cell-name {
+  overflow-wrap: anywhere;
+}
+
+.leagues .cell-status,
+.leagues .cell-dates {
+  white-space: nowrap;
+}
+
+@media (width < 64em) {
+  /* Bakiye ve üye sayısı son satırı paylaşır, biri solda biri sağda. Rozetlerin sütununa konsalardı iki rozetli
+     ligde bakiyeye yer kalmazdı. */
+  .leagues tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'name status'
+      'dates dates'
+      'facts facts';
+  }
+
+  .leagues .cell-name {
+    grid-area: name;
+  }
+
+  .leagues .cell-status {
+    grid-area: status;
+    align-self: start;
+    text-align: right;
+    white-space: normal;
+  }
+
+  .leagues .cell-dates {
+    grid-area: dates;
+    white-space: normal;
+  }
+
+  .leagues .cell-balance {
+    grid-area: facts;
+    justify-self: start;
+  }
+
+  .leagues .cell-members {
+    grid-area: facts;
+    justify-self: end;
+  }
+
+  .leagues .cell-balance,
+  .leagues .cell-members {
+    color: var(--color-text-soft);
+    font-size: var(--text-md);
+  }
+}
+
+@media (width < 56.25em) {
+  .leagues-actions {
+    width: 100%;
+  }
+
+  .leagues-actions > * {
+    flex: 1 1 auto;
+  }
+}

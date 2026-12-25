@@ -5,6 +5,7 @@ const SHAPES = {
   markets: <path d="M4 17l5-6 4 3 7-8M15 6h5v5" />,
   portfolio: <path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16" />,
   orders: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
+  leagues: <path d="M9 20V6h6v14M3 20v-8h6M15 10h6v10M2 20h20" />,
   search: (
     <>
       <circle cx="11" cy="11" r="6.5" />
@@ -12,6 +13,7 @@ const SHAPES = {
     </>
   ),
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  copy: <path d="M9 9h11v11H9zM5 15H4V4h11v1" />,
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
   chevronDown: <path d="M5 9l7 7 7-7" />,
   minus: <path d="M5 12h14" />,

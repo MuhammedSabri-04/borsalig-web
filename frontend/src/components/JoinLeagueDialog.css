@@ -1,0 +1,14 @@
+/* P-11.8 */
+.join-league {
+  display: grid;
+  gap: 14px;
+}
+
+.join-league input {
+  height: 60px;
+  font-family: var(--font-display);
+  font-size: var(--display-sm);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}

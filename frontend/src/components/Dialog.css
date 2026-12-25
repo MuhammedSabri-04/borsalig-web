@@ -1,5 +1,5 @@
-/* P-11.7 */
-.confirm-dialog {
+/* P-11.7 – onay penceresi, P-11.8 – bütün pencereler */
+.dialog {
   width: min(28rem, 100vw - 32px);
   padding: 24px;
   border: 0;
@@ -8,29 +8,29 @@
   color: var(--color-text);
 }
 
-.confirm-dialog[open] {
+.dialog[open] {
   display: grid;
   gap: 14px;
 }
 
-.confirm-dialog::backdrop {
+.dialog::backdrop {
   background: var(--color-backdrop);
 }
 
-.confirm-dialog h2 {
+.dialog h2 {
   font-family: var(--font-display);
   font-size: var(--display-sm);
   font-weight: 800;
   line-height: 1.05;
 }
 
-.confirm-dialog-buttons {
+.dialog-buttons {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   margin-top: 6px;
 }
 
-.confirm-dialog-buttons .button {
+.dialog-buttons .button {
   flex: 1 1 auto;
 }

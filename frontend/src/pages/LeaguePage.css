@@ -1,0 +1,125 @@
+/* P-11.8 */
+.league-heading {
+  flex: 1 1 22rem;
+  min-width: 0;
+}
+
+.league-heading p,
+.league-winner span {
+  color: var(--color-on-primary-soft);
+}
+
+.league-winner {
+  gap: 2px;
+  text-align: right;
+}
+
+.league-winner strong {
+  font-family: var(--font-display);
+  font-size: var(--display-md);
+  font-weight: 800;
+  line-height: 1.05;
+  overflow-wrap: anywhere;
+}
+
+.league-winner .league-winner-own {
+  color: var(--color-accent);
+}
+
+.detail-header + .tabs-line,
+.refresh-error + .tabs-line {
+  margin-top: 12px;
+}
+
+.ranking-note {
+  padding: 14px 12px;
+  color: var(--color-text-soft);
+}
+
+.ranking {
+  grid-template-columns: 4rem minmax(0, 1fr) repeat(2, auto);
+  column-gap: 32px;
+}
+
+/* İlk üç sıra ve kullanıcının kendi satırı öne çıkar, mobil tasarımdaki gibi */
+.ranking td.cell-rank {
+  color: var(--color-text-soft);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1;
+}
+
+.ranking td.cell-name {
+  overflow-wrap: anywhere;
+}
+
+.ranking td.cell-total {
+  font-weight: 700;
+}
+
+.ranking td.cell-profit {
+  font-weight: 600;
+}
+
+.ranking tbody tr:nth-child(-n + 3) .cell-rank {
+  color: var(--color-primary);
+  font-size: var(--display-sm);
+}
+
+.ranking tbody tr:nth-child(-n + 3) .cell-name,
+.ranking .own-row .cell-name {
+  font-weight: 700;
+}
+
+.ranking tbody .own-row td.cell-rank {
+  color: var(--color-text);
+  font-size: var(--display-md);
+}
+
+@media (width < 64em) {
+  .ranking tbody tr {
+    grid-template-columns: 2.5rem minmax(0, 1fr) fit-content(60%);
+    grid-template-areas:
+      'rank name total'
+      'rank name profit';
+    align-items: center;
+  }
+
+  .ranking .cell-rank {
+    grid-area: rank;
+  }
+
+  .ranking .cell-name {
+    grid-area: name;
+  }
+
+  /* Uzun ad satırı yükseltse de iki tutar birbirinden kopmaz */
+  .ranking .cell-total {
+    grid-area: total;
+    align-self: end;
+    text-align: right;
+  }
+
+  .ranking .cell-profit {
+    grid-area: profit;
+    align-self: start;
+    font-size: var(--text-sm);
+    text-align: right;
+  }
+}
+
+@media (width < 56.25em) {
+  .detail-header + .tabs-line {
+    margin-top: 0;
+  }
+
+  .league-winner {
+    grid-template-columns: minmax(0, 1fr);
+    text-align: left;
+  }
+
+  .ranking-note {
+    padding: 14px 0;
+  }
+}

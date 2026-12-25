@@ -6,8 +6,9 @@ import { getMarkets } from '../api/markets.js';
 import Badge from '../components/Badge.jsx';
 import Button from '../components/Button.jsx';
 import Can from '../components/Can.jsx';
+import DetailHeader from '../components/DetailHeader.jsx';
 import ErrorView from '../components/ErrorView.jsx';
-import Icon from '../components/Icon.jsx';
+import Facts, { Fact } from '../components/Facts.jsx';
 import Loading from '../components/Loading.jsx';
 import Money from '../components/Money.jsx';
 import OrderPanel from '../components/OrderPanel.jsx';
@@ -53,15 +54,14 @@ export default function InstrumentPage() {
       <div className="instrument-body">
         <div>
           <PriceHistory instrument={data} />
-          <dl className="instrument-facts">
-            <div>
-              <dt>Sektör</dt>
-              <dd data-testid="instrument-sector">{data.sectorName}</dd>
-            </div>
+          <Facts>
+            <Fact name="Sektör" testid="instrument-sector">
+              {data.sectorName}
+            </Fact>
             <Can permission="PORTFOLIO_READ">
               <Holding instrumentId={data.id} portfolio={portfolio} />
             </Can>
-          </dl>
+          </Facts>
         </div>
         <Can permission="ORDER_CREATE">
           <OrderPanel ref={orderPanel} instrument={data} markets={markets} portfolio={portfolio} />
@@ -78,17 +78,13 @@ function InstrumentHeader({ instrument, markets, onOrder }) {
   const market = markets?.find(({ code }) => code === instrument.marketCode);
 
   return (
-    <header className="instrument-header">
-      <Link to={`/piyasalar${from}`} data-testid="back-to-markets">
-        <Icon name="back" />
-        Piyasalar
-      </Link>
-      <div className="instrument-name">
+    <DetailHeader back={{ to: `/piyasalar${from}`, text: 'Piyasalar', testid: 'back-to-markets' }}>
+      <div className="detail-name">
         <h1 data-testid="instrument-symbol">{instrument.symbol}</h1>
         {!instrument.active && <Badge data-testid="instrument-passive">Pasif</Badge>}
         <p>{instrument.name}</p>
       </div>
-      <div className="instrument-now">
+      <div className="detail-now">
         <Money text={formatPrice(instrument.currentPrice)} data-testid="instrument-price" />
         {markets && <MarketStatus code={instrument.marketCode} market={market} />}
         {/* Sadece dar ekranda görünür: orada form grafiğin altındadır. */}
@@ -100,7 +96,7 @@ function InstrumentHeader({ instrument, markets, onOrder }) {
           </Can>
         )}
       </div>
-    </header>
+    </DetailHeader>
   );
 }
 
@@ -148,10 +144,12 @@ function Holding({ instrumentId, portfolio: { selected, detail, error } }) {
   const quantity = detail.data && `${formatQuantity(holding?.quantity ?? 0)} adet`;
 
   return (
-    <div>
-      <dt>{selected?.leagueName ? `${selected.leagueName} portföyünde` : 'Kişisel portföyünde'}</dt>
-      <dd data-testid="instrument-holding">{error || detail.error ? 'Okunamadı' : quantity}</dd>
-    </div>
+    <Fact
+      name={selected?.leagueName ? `${selected.leagueName} portföyünde` : 'Kişisel portföyünde'}
+      testid="instrument-holding"
+    >
+      {error || detail.error ? 'Okunamadı' : quantity}
+    </Fact>
   );
 }
 
