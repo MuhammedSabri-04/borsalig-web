@@ -212,7 +212,7 @@ giriş, kayıt, piyasalar, varlık detayı + emir verme, portföy, işlem geçmi
 
 ## 9. Veri modeli (taslak)
 
-> [!note] Kesin tipler ve kısıtlar: mobil `docs/prompts/04-database-design.md`
+> [!note] Kesin tipler ve kısıtlar: mobil `docs/04-database-design.md`
 > Kolon tipleri, CHECK'ler, ON DELETE kuralları, index'ler ve başlangıç verisi orada. Web tarafı onu `docs/prompts/04-veri-modeli.md` ve `db/migration/` ile uyguluyor (21 Ara). Şema değişirse önce mobil 04 ve bu bölüm güncellenir.
 
 ### Çekirdek: 20 tablo
@@ -781,6 +781,8 @@ GitHub Secrets: `LLM_API_KEY`, `JWT_SECRET_CI`, `DEPLOY_HOOK_URL`, `APP_URL`. `G
 
 ## 19. PDD dokümantasyon planı (borsalig-mobile/docs)
 
+> [!note] Güncel düzen mobil `docs/PLAN.md` M35 ve M36'da (25 Ara). Aşağıdaki "Prompt dosyası yapısı" ilk taslaktır: web'de K9, mobilde M36 geçerlidir.
+
 ```
 docs/
 ├─ 01-project-overview.md
@@ -789,17 +791,19 @@ docs/
 ├─ 04-database-design.md
 ├─ 05-ui-ux-guidelines.md
 ├─ 06-authentication-authorization.md
-├─ 07-api-specification.md           → springdoc çıktısına referans
-├─ 08-traceability.md
+├─ 07-coding-standards.md            → kodlama standartları
+├─ 08-deployment.md                  → yayın
+├─ 09-api-specification.md           → springdoc çıktısına referans
+├─ 10-traceability.md
 ├─ modules/
 │   ├─ user-management.md, role-management.md, dashboard.md
 │   ├─ market.md, trading.md, portfolio.md, league.md
 │   └─ watchlist-alerts.md, notification.md, reporting.md
 └─ prompts/
-    ├─ project-setup.md, backend-setup.md, database-implementation.md
-    ├─ authentication.md, user-management.md, role-management.md
-    ├─ market.md, trading.md, league.md, notification.md
-    └─ ui-components.md, testing.md
+    ├─ README.md                     → prompt standardı, şablonlar, indeks
+    ├─ 01-project-setup.md, 02-documentation.md
+    ├─ P03_mobile-skeleton.md … P16_release.md
+    └─ raporlar/P<nn>_rapor.md       → bitiş raporları
 ```
 
 **Modül dokümanı şablonu** (Mobil ödev dokümanındaki 11 başlık):
@@ -830,11 +834,11 @@ docs/
 | Tarih | Amaç | Referans dokümanlar | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 ```
 
-**İzlenebilirlik tablosu** (`08-traceability.md`; backend kodu diğer repoda olduğu için repo adı belirtilir):
+**İzlenebilirlik tablosu** (`10-traceability.md`; backend kodu diğer repoda olduğu için repo adı belirtilir):
 
 ```
 | Gereksinim | Modül dokümanı | Prompt | Kod | Test |
-| FR-TRD-01 Yetersiz bakiyeyle alım yapılamaz | modules/trading.md | prompts/trading.md | borsalig-web: OrderServiceImpl#buy | borsalig-web: OrderServiceTest#yetersizBakiye |
+| FR-TRD-01 Yetersiz bakiyeyle alım yapılamaz | modules/trading.md | prompts/P06_trading.md | borsalig-web: OrderServiceImpl#buy | borsalig-web: OrderServiceTest#yetersizBakiye |
 ```
 
 **Çalışma kuralları:** Önce dokümanlar, sonra kod commit'lenir (Git geçmişi kanıt olur). Mimariyi etkileyen her değişiklikte ilgili doküman güncellenir. Yapay zekânın ürettiği kod incelenir ve test edilir.

@@ -10,7 +10,7 @@ tags: [borsalig, ydg, pdd, prompts, veritabani]
 
 **Gereksinimler:** Şemanın taşıdığı kısıtlar: FR-AUTH-03 · FR-ROLE-01, 02 · FR-MKT-06, 10 · FR-PRT-01 · FR-LGE-01, 06, 21 · FR-TRD-01, 08, 19 · FR-PRT-07 · FR-WCH-01, 05 · FR-ALR-03 · NFR-TST-05, 06 · INV-01, INV-02, INV-04. Servis kuralları (bakiye kontrolü, sahiplik, sıralama) sonraki fazlardadır.
 
-**Referans dokümanlar:** `AGENTS.md` · `borsalig-mobile: docs/prompts/04-database-design.md` (**kesin kaynak**: tipler, kısıtlar, ON DELETE, index'ler, seed; bölüm numaraları aşağıda "mobil 04 §n" diye geçer) · `BorsaLig.md` §9 · `docs/requirements.md` "Roller ve varsayılan yetkiler", "Invariant'lar", NFR-TST-06 · `docs/PLAN.md` K5
+**Referans dokümanlar:** `AGENTS.md` · `borsalig-mobile: docs/04-database-design.md` (**kesin kaynak**: tipler, kısıtlar, ON DELETE, index'ler, seed; bölüm numaraları aşağıda "mobil 04 §n" diye geçer) · `BorsaLig.md` §9 · `docs/requirements.md` "Roller ve varsayılan yetkiler", "Invariant'lar", NFR-TST-06 · `docs/PLAN.md` K5
 
 > [!note] Mobil 04 ile ilişki (mobil B16, M17)
 > Bu dosya şemayı yeniden tanımlamaz, mobil 04'ü uygular. Tablo, kolon, tip veya kısıt değişecekse önce mobil 04 ve `BorsaLig.md` §9, sonra bu dosya, sonra kod değişir. Mobil 04 §11'deki açık nokta 1 (`reserved_amount` sonradan sıfırlanır mı) web Faz 6'ya (`07-emir-ve-portfoy.md`) kalır; şema iki seçeneğe de uyar.

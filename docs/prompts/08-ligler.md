@@ -10,7 +10,7 @@ tags: [borsalig, ydg, pdd, prompts, lig]
 
 **Gereksinimler:** FR-LGE-01 … FR-LGE-25 · FR-TRD-21 (değişti), FR-TRD-24 · FR-NTF-05 (lig bitişi kısmı) · NFR-API-02, 04, 05, 06, 07, 08 · NFR-SEC-04, 05 · INV-04, 05, 06 (biten lig kısmı), 08 · Mobil B5, B17 (lig kısmı)
 
-**Referans dokümanlar:** `AGENTS.md` · `docs/requirements.md` "Ortak kabul kuralları", LGE, FR-TRD-13…15, 21, 24, INV-04…06 · `docs/PLAN.md` B5, B17 · `06-piyasa-ve-simulator.md` P-6.1 (sayfalama), P-6.6 (test adresleri) · `07-emir-ve-portfoy.md` P-7.2, P-7.3, P-7.5 · `borsalig-mobile: docs/prompts/04-database-design.md` §4 (tablo 9–12), §5 (silme davranışı), §9 (transaction sınırları) · `borsalig-mobile: docs/prompts/06-authentication-authorization.md` §8 (lig içi roller), §10 (adres → yetki kodu) · `borsalig-mobile: docs/prompts/02-functional-requirements.md` LGE ve ekran 9–11
+**Referans dokümanlar:** `AGENTS.md` · `docs/requirements.md` "Ortak kabul kuralları", LGE, FR-TRD-13…15, 21, 24, INV-04…06 · `docs/PLAN.md` B5, B17 · `06-piyasa-ve-simulator.md` P-6.1 (sayfalama), P-6.6 (test adresleri) · `07-emir-ve-portfoy.md` P-7.2, P-7.3, P-7.5 · `borsalig-mobile: docs/04-database-design.md` §4 (tablo 9–12), §5 (silme davranışı), §9 (transaction sınırları) · `borsalig-mobile: docs/06-authentication-authorization.md` §8 (lig içi roller), §10 (adres → yetki kodu) · `borsalig-mobile: docs/02-functional-requirements.md` LGE ve ekran 9–11
 
 > [!note] Bu dosyayla `requirements.md`'de değişenler
 > **Kullanıcının 23 Ara kararları (işlendi):**

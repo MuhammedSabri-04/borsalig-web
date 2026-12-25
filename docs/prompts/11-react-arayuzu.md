@@ -10,7 +10,7 @@ tags: [borsalig, ydg, pdd, prompts, react, arayuz]
 
 **Gereksinimler:** FR-AUTH-01, 02, 04…08, 11…15 · FR-MKT-01…13 · FR-SIM-01, 08, 09, 10 · FR-TRD-01, 02, 05, 07, 08, 10, 11, 17, 18, 22, 23, 25, 26, 29 · FR-PRT-02…05, 07 · FR-LGE-01…14, 16, 18, 21…25 · FR-ANN-01…04 · FR-USR-01…07 · FR-ROLE-01…05 · FR-RPT-01, 02 · FR-WCH-01…06 · FR-ALR-01, 03, 04, 06, 07 · FR-NTF-01…04 · NFR-API-04, 05, 07, 08 · NFR-SEC-03, 05, 06
 
-**Referans dokümanlar:** `AGENTS.md` "React arayüzü" · `docs/PLAN.md` K1, K8, K11 · `docs/requirements.md` (ilgili modül) · `borsalig-mobile: docs/prompts/02-functional-requirements.md` "Ortak ekran davranışı" ve "Ekranlar ve gereksinimler" (ekranların davranışı) · `borsalig-mobile: docs/prompts/06-authentication-authorization.md` §6, §7 (menü ve buton yetkileri) · Tasarım: [BorsaLig mobil ekranları](https://claude.ai/artifact/ReQpQggME1qpWu5WB4ydyu), "A Puan Durumu" sayfası, 24 Ara hâli
+**Referans dokümanlar:** `AGENTS.md` "React arayüzü" · `docs/PLAN.md` K1, K8, K11 · `docs/requirements.md` (ilgili modül) · `borsalig-mobile: docs/02-functional-requirements.md` "Ortak ekran davranışı" ve "Ekranlar ve gereksinimler" (ekranların davranışı) · `borsalig-mobile: docs/06-authentication-authorization.md` §6, §7 (menü ve buton yetkileri) · Tasarım: [BorsaLig mobil ekranları](https://claude.ai/artifact/ReQpQggME1qpWu5WB4ydyu), "A Puan Durumu" sayfası, 24 Ara hâli
 
 > [!note] Kullanıcının 24 Ara kararları
 > **K11:** Web ve mobil tek tasarım dilini paylaşır (renk, yazı tipi, etiket, para biçimi, durum rozeti), yerleşimleri ayrıdır. Tasarımın kaynağı kullanıcının mobil ekran tasarımıdır.

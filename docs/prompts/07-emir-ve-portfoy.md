@@ -10,7 +10,7 @@ tags: [borsalig, ydg, pdd, prompts, emir, portfoy]
 
 **Gereksinimler:** FR-TRD-01 … FR-TRD-29 (24 hariç, Faz 7'de) · FR-PRT-02 … FR-PRT-08 · FR-MKT-07 (emir kısmı) · FR-LGE-18, 23, 25 (portföy ve emirdeki kısmı) · NFR-API-02, 04, 05, 06, 07, 08 · NFR-SEC-04, 05 · NFR-TST-03 · INV-01, 02, 03, 06 (kapalı piyasa kısmı), 07, 08
 
-**Referans dokümanlar:** `AGENTS.md` · `docs/requirements.md` "Ortak kabul kuralları", TRD, PRT, INV-01…03, INV-06…08 · `docs/PLAN.md` K10, B9, B11, B17 · `06-piyasa-ve-simulator.md` P-6.1 (sayfalama), P-6.2 (`isOpen`), P-6.5 (zamanlanmış görev), P-6.6 (test adresleri) · `borsalig-mobile: docs/prompts/04-database-design.md` §9 (transaction sınırları), §11 madde 1
+**Referans dokümanlar:** `AGENTS.md` · `docs/requirements.md` "Ortak kabul kuralları", TRD, PRT, INV-01…03, INV-06…08 · `docs/PLAN.md` K10, B9, B11, B17 · `06-piyasa-ve-simulator.md` P-6.1 (sayfalama), P-6.2 (`isOpen`), P-6.5 (zamanlanmış görev), P-6.6 (test adresleri) · `borsalig-mobile: docs/04-database-design.md` §9 (transaction sınırları), §11 madde 1
 
 > [!note] Bu dosyayla `requirements.md`'de değişenler
 > **Kullanıcının 23 Ara kararları (işlendi):**

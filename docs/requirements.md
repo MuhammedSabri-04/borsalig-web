@@ -4,7 +4,7 @@ tags: [borsalig, ydg, gereksinimler]
 
 # BorsaLig – Gereksinimler
 
-Bu dosya BorsaLig'in numaralı gereksinimlerini (FR, NFR) ve bozulmaması gereken kurallarını (INV) tek yerde toplar. Testlerin adları, AI test ajanının senaryoları ve eksik test analizi, `docs/prompts/` altındaki prompt dosyalarının "Gereksinimler" bölümü bu numaralara dayanır. Mobil repodaki `02-functional-requirements.md` aynı numaraları kullanıp ekran davranışıyla genişletir, `08-traceability.md` de her numarayı koda ve teste bağlar.
+Bu dosya BorsaLig'in numaralı gereksinimlerini (FR, NFR) ve bozulmaması gereken kurallarını (INV) tek yerde toplar. Testlerin adları, AI test ajanının senaryoları ve eksik test analizi, `docs/prompts/` altındaki prompt dosyalarının "Gereksinimler" bölümü bu numaralara dayanır. Mobil repodaki `02-functional-requirements.md` aynı numaraları kullanıp ekran davranışıyla genişletir, `10-traceability.md` de her numarayı koda ve teste bağlar.
 
 Kaynaklar: `BorsaLig.md` (§8, §11, §12, §13, §21), `docs/PLAN.md` kararları, mobil `docs/PLAN.md` "Backend istekleri". Bu dosya `docs/prompts/03-gereksinimler.md` ile üretildi.
 

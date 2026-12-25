@@ -10,7 +10,7 @@ tags: [borsalig, ydg, pdd, prompts, auth, yetki]
 
 **Gereksinimler:** FR-AUTH-01 … FR-AUTH-15 · FR-PRT-01 (kayıtta kişisel portföy) · FR-ROLE-04, FR-USR-04 (sadece mekanizma) · NFR-SEC-01, 02, 03, 06, 07, 08 · NFR-API-01, 02, 05, 06, 08 · INV-08 (sadece mekanizma)
 
-**Referans dokümanlar:** `AGENTS.md` · `borsalig-mobile: docs/prompts/06-authentication-authorization.md` (**kesin kaynak:** §10 backend tarafı, §12 beklenen testler; aşağıda "mobil 06 §n" diye geçer) · `docs/requirements.md` "Ortak kabul kuralları", AUTH, NFR-SEC, NFR-API · `BorsaLig.md` §15 "React seçilirse: tek zincir" · `docs/PLAN.md` K1, K6
+**Referans dokümanlar:** `AGENTS.md` · `borsalig-mobile: docs/06-authentication-authorization.md` (**kesin kaynak:** §10 backend tarafı, §12 beklenen testler; aşağıda "mobil 06 §n" diye geçer) · `docs/requirements.md` "Ortak kabul kuralları", AUTH, NFR-SEC, NFR-API · `BorsaLig.md` §15 "React seçilirse: tek zincir" · `docs/PLAN.md` K1, K6
 
 > [!note] Mobil 06 ile ilişki (mobil B16, M17)
 > Bu dosya kuralları yeniden tanımlamaz, mobil 06 §10'u uygular. **Tek fark faz sırasıdır (22 Ara kararı):** `/admin/users`, `/admin/roles` ve `/admin/permissions` Faz 8'de yazılır. Bu fazda onların dayandığı mekanizma kurulur ve sadece testte var olan bir controller ile doğrulanır.

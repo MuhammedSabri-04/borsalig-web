@@ -124,6 +124,7 @@ Mobil repodaki `docs/PLAN.md` "Backend istekleri" tablosundan alındı (G1, 21 A
 | B17 | Portföy listesinde `leagueStatus` ve `leftAt` (emir verilebilir mi); ayrılan üyenin ligi ve portföyü listede kalır (G1'de mobilden, 21 Ara) | FR-PRT-02 · FR-LGE-10, 23, 25                        | 6, 7                     |
 | B18 | Güvenlik taslağı (§15) düzeltmesi: adreste rol kuralı yok, yetki koduna bakılır; sadece register ve login açık; pasifleştirilen kullanıcının 401'inde "hesabınız pasif" mesajı (mobil 06'dan, 21 Ara) | NFR-SEC-03, 08 · FR-AUTH-11, 15 | 4 |
 | B19 | Varlık yönetimi listesinde pasif varlıklar: `GET /instruments?includeInactive=true` (sadece `INSTRUMENT_UPDATE`/`INSTRUMENT_DELETE` olana etkili), cevapta `active` (mobil 16'dan, 21 Ara) | FR-MKT-03 | 5 |
+| B20 | Mobil temel dokümanlar `docs/` altına taşındı, izlenebilirlik 10 numara oldu (mobil M35, 25 Ara). Web'deki atıflar güncellendi; V1 ve V2 migration yorumlarındaki eski yol bilerek kaldı | Süreç: `docs/prompts/README.md` "Mobil ile bağlantı" | ✅ Faz 9 |
 
 ---
 

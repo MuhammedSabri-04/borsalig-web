@@ -136,7 +136,7 @@ Bir prompt kümesi şu koşullarda bitmiş sayılır:
 
 ## Mobil ile bağlantı 🔗
 
-- Mobil `08-traceability.md` ve mobil prompt dosyaları bu klasöre `borsalig-web: docs/prompts/07-emir-ve-portfoy.md (P-7.3)` biçiminde atıf yapar. Dosya adları ve numaralar bu yüzden sabittir.
+- Mobil `10-traceability.md` ve mobil prompt dosyaları bu klasöre `borsalig-web: docs/prompts/07-emir-ve-portfoy.md (P-7.3)` biçiminde atıf yapar. Dosya adları ve numaralar bu yüzden sabittir.
 - `04-veri-modeli.md` ve `05-kimlik-dogrulama-ve-yetki.md` mobil `04-database-design.md` ile `06-authentication-authorization.md`'yi referans doküman olarak verir (mobil B16, M17).
 
 ## Prompt kümeleri ve izlenebilirlik

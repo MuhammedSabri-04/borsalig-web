@@ -10,7 +10,7 @@ tags: [borsalig, ydg, pdd, prompts, izleme, alarm, bildirim]
 
 **Gereksinimler:** FR-WCH-01 … FR-WCH-08 · FR-ALR-01 … FR-ALR-09 · FR-NTF-01 … FR-NTF-06 (05'in lig kısmı Faz 7'de yapıldı) · NFR-TST-01 (alarm kısmı) · NFR-API-02, 04, 05, 06, 07, 08 · NFR-SEC-05 · INV-07, 08 · Mobil B8, B9
 
-**Referans dokümanlar:** `AGENTS.md` · `docs/requirements.md` "Ortak kabul kuralları", WCH, ALR, NTF, FR-TRD-20, 21 · `docs/PLAN.md` B8 · `06-piyasa-ve-simulator.md` P-6.1 (sayfalama), P-6.3 (fiyat) · `07-emir-ve-portfoy.md` P-7.5 (kuyruk) · `08-ligler.md` P-8.1 (kilit ve bildirim) · `borsalig-mobile: docs/prompts/04-database-design.md` §4 (tablo 16–19), §5 · `borsalig-mobile: docs/prompts/06-authentication-authorization.md` §8 (sahiplik), §10 (adres → yetki kodu) · `borsalig-mobile: docs/prompts/02-functional-requirements.md` WCH, ALR, NTF ve ekran 12, 17, 18
+**Referans dokümanlar:** `AGENTS.md` · `docs/requirements.md` "Ortak kabul kuralları", WCH, ALR, NTF, FR-TRD-20, 21 · `docs/PLAN.md` B8 · `06-piyasa-ve-simulator.md` P-6.1 (sayfalama), P-6.3 (fiyat) · `07-emir-ve-portfoy.md` P-7.5 (kuyruk) · `08-ligler.md` P-8.1 (kilit ve bildirim) · `borsalig-mobile: docs/04-database-design.md` §4 (tablo 16–19), §5 · `borsalig-mobile: docs/06-authentication-authorization.md` §8 (sahiplik), §10 (adres → yetki kodu) · `borsalig-mobile: docs/02-functional-requirements.md` WCH, ALR, NTF ve ekran 12, 17, 18
 
 > [!note] Kullanıcının 24 Ara kararı
 > **S15:** Pasif varlığa alarm kurulamaz, 422 (pasif varlığa emir de 422 alıyor ve simülatör onun fiyatını değiştirmediği için alarm hiç çalmazdı). İzleme listesine eklenebilir, cevaptaki `active` alanı durumu gösterir. Varlık sonradan pasifleşirse alarmı silinmez, varlık yeniden aktif olunca çalışmaya devam eder.

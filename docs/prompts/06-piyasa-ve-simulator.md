@@ -10,7 +10,7 @@ tags: [borsalig, ydg, pdd, prompts, piyasa, simulator]
 
 **Gereksinimler:** FR-MKT-01 … FR-MKT-13 (07'nin emir kısmı Faz 6'da) · FR-SIM-01 … FR-SIM-11 · NFR-API-04, 05, 06, 07, 08 · NFR-SEC-04 · NFR-TST-01 (alarm kısmı Faz 8'de), NFR-TST-02 · INV-06 (sadece açık/kapalı hesabı), INV-08
 
-**Referans dokümanlar:** `AGENTS.md` · `docs/requirements.md` "Ortak kabul kuralları", MKT, SIM, NFR-API, NFR-TST · `BorsaLig.md` §13 · `05-kimlik-dogrulama-ve-yetki.md` P-5.1 (hata formatı), P-5.6 (`createUser`'daki 409 kalıbı), P-5.10 (`AuthIntegrationTest`) · `borsalig-mobile: docs/prompts/04-database-design.md` §5 (silme kuralları) · `docs/PLAN.md` K6, B9, B12, B13, B19
+**Referans dokümanlar:** `AGENTS.md` · `docs/requirements.md` "Ortak kabul kuralları", MKT, SIM, NFR-API, NFR-TST · `BorsaLig.md` §13 · `05-kimlik-dogrulama-ve-yetki.md` P-5.1 (hata formatı), P-5.6 (`createUser`'daki 409 kalıbı), P-5.10 (`AuthIntegrationTest`) · `borsalig-mobile: docs/04-database-design.md` §5 (silme kuralları) · `docs/PLAN.md` K6, B9, B12, B13, B19
 
 > [!note] Bu dosyayla `requirements.md`'de değişenler (kullanıcı 22 Ara'da onayladı)
 > - Şu satırlardaki "(öneri)" işaretleri kalktı, değerler aynı kaldı: FR-MKT-01, 03, 05, 06, 09, 11 · FR-SIM-01, 02, 05, 06, 08, 09 · NFR-API-04, 07 · NFR-TST-02.

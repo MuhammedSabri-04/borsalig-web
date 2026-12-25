@@ -31,7 +31,7 @@ import com.muhammedsabri.starter.BorsaligWebApplication;
 import com.muhammedsabri.support.TestData;
 import com.muhammedsabri.support.TestcontainersConfiguration;
 
-// Beklenen değerler borsalig-mobile docs/prompts/04-database-design.md §8'den.
+// Beklenen değerler borsalig-mobile docs/04-database-design.md §8'den.
 @Tag("integration")
 @ActiveProfiles("test")
 @Import({ TestcontainersConfiguration.class, TestData.class })
