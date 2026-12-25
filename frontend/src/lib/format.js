@@ -1,5 +1,6 @@
 // P-11.2 – Sayı ve zaman yazımı: 1.234,56 ₺ · +%2,35 · 24.12.2026 14:05, P-11.5 – grafik ve piyasa saatleri,
-// P-11.6 – yazılan adedi okuma ve komisyon oranı, P-11.8 – gün ve yazılan tutarı okuma
+// P-11.6 – yazılan adedi okuma ve komisyon oranı, P-11.8 – gün ve yazılan tutarı okuma,
+// P-11.9 – adıyla kâr/zarar
 const amountDigits = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const priceDigits = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const integerDigits = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
@@ -43,6 +44,12 @@ export function formatAxisPrice(value) {
 export function formatProfit(value) {
   const text = amountDigits.format(Math.abs(value));
   return plusOrMinusFor(value, text) + text + LIRA;
+}
+
+// Adıyla: "Kâr +976,02 ₺" · "Zarar −689,80 ₺" · "Kâr/zarar 0,00 ₺"
+export function formatNamedProfit(value) {
+  const name = value > 0 ? 'Kâr' : 'Zarar';
+  return `${value === 0 ? 'Kâr/zarar' : name} ${formatProfit(value)}`;
 }
 
 // Kâr/zarar yüzdesi: +%2,35 · −%1,20 · %0,00

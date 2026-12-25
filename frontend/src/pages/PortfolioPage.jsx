@@ -11,7 +11,14 @@ import PageHeader from '../components/PageHeader.jsx';
 import PortfolioSelect from '../components/PortfolioSelect.jsx';
 import Profit from '../components/Profit.jsx';
 import RefreshError from '../components/RefreshError.jsx';
-import { formatMoney, formatPercent, formatPrice, formatProfit, formatQuantity } from '../lib/format.js';
+import {
+  formatMoney,
+  formatNamedProfit,
+  formatPercent,
+  formatPrice,
+  formatProfit,
+  formatQuantity,
+} from '../lib/format.js';
 import { useApi } from '../lib/useApi.js';
 import { canTrade, usePortfolioChoice } from '../lib/usePortfolioChoice.js';
 import './PortfolioPage.css';
@@ -68,7 +75,8 @@ function Summary({ portfolio, detail, stale }) {
         <p className="portfolio-soft">Toplam varlık</p>
         <Money text={formatMoney(detail.totalValue)} data-testid="portfolio-total" />
         <p>
-          <strong data-testid="portfolio-profit">{profitText(detail.profitLoss)}</strong>
+          {/* Petrol zeminde yeşil ve kırmızı okunmaz, yönü kelime söyler */}
+          <strong data-testid="portfolio-profit">{formatNamedProfit(detail.profitLoss)}</strong>
           <span className="portfolio-soft">
             Başlangıç bakiyesi{' '}
             <span data-testid="portfolio-starting-balance">{formatMoney(detail.startingBalance)}</span>
@@ -100,12 +108,6 @@ function Summary({ portfolio, detail, stale }) {
       </dl>
     </section>
   );
-}
-
-// Petrol zeminde yeşil ve kırmızı okunmaz, yönü kelime söyler: "Kâr +976,02 ₺" · "Zarar −689,80 ₺"
-function profitText(value) {
-  const name = value > 0 ? 'Kâr' : 'Zarar';
-  return `${value === 0 ? 'Kâr/zarar' : name} ${formatProfit(value)}`;
 }
 
 // Bu portföyle neden emir verilemediği

@@ -1,12 +1,12 @@
-// P-11.3 – Form: değerler, alan hataları ve gönderim, P-11.8 – adı farklı alanlar ve onay kutuları
+// P-11.3 – Form: değerler, alan hataları ve gönderim, P-11.8 – adı farklı alanlar ve onay kutuları, P-11.9 – errorFields, reset
 import { useState } from 'react';
 import { ApiException } from '../api/client.js';
 
-// validate(values)  hatalı alanların mesajları: { email: 'E-postanı yaz' }. Boş nesne: sorun yok, istek gider.
+// validate(values)  hatalı alanların mesajları: { email: 'E-postanı yaz' }. Mesaj yoksa istek gider.
 // submit(values)    API isteği. Fırlattığı ApiException ilgili alanın ya da formun altında görünür.
-// conflictField     409 ("zaten kayıtlı") hangi alanın altında görünsün
+// errorFields       tek bir alanı ilgilendiren HTTP hataları: { 409: 'email' }, "zaten kayıtlı" e-postanın altında görünür
 // fieldNames        backend'de adı farklı olan alanlar: { startAt: 'startDate' }
-export function useForm({ initialValues, validate, submit, conflictField, fieldNames = {} }) {
+export function useForm({ initialValues, validate, submit, errorFields = {}, fieldNames = {} }) {
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState(null);
@@ -22,6 +22,12 @@ export function useForm({ initialValues, validate, submit, conflictField, fieldN
   function clearErrors() {
     setErrors({});
     setFormError(null);
+  }
+
+  // Gönderilen değerler formda kalmasın (şifreler gibi)
+  function reset() {
+    setValues(initialValues);
+    clearErrors();
   }
 
   // <Field label="E-posta" {...form.field('email')} />
@@ -48,10 +54,10 @@ export function useForm({ initialValues, validate, submit, conflictField, fieldN
     // API'den gelmeyen hata kod hatasıdır, kullanıcı mesajı gibi gösterilmez: konsola düşer.
     if (!(error instanceof ApiException)) throw error;
 
-    const fieldErrors =
-      error.status === 409 && conflictField
-        ? [{ field: conflictField, message: error.message }]
-        : error.fieldErrors.map((item) => ({ ...item, field: fieldNames[item.field] ?? item.field }));
+    const errorField = errorFields[error.status];
+    const fieldErrors = errorField
+      ? [{ field: errorField, message: error.message }]
+      : error.fieldErrors.map((item) => ({ ...item, field: fieldNames[item.field] ?? item.field }));
     const inForm = fieldErrors.filter((item) => item.field in values);
     const others = fieldErrors.filter((item) => !(item.field in values));
 
@@ -68,7 +74,7 @@ export function useForm({ initialValues, validate, submit, conflictField, fieldN
     const found = validate(values);
     showFieldErrors(found, form);
     setFormError(null);
-    if (Object.keys(found).length > 0) return;
+    if (Object.values(found).some(Boolean)) return;
 
     setBusy(true);
     try {
@@ -80,5 +86,5 @@ export function useForm({ initialValues, validate, submit, conflictField, fieldN
     }
   }
 
-  return { values, setValue, clearErrors, field, formError, busy, onSubmit };
+  return { values, setValue, clearErrors, reset, field, formError, busy, onSubmit };
 }

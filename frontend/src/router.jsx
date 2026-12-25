@@ -1,9 +1,10 @@
 // P-11.1 – Sayfa adresleri: hangi adres hangi sayfayı açar, P-11.3 – giriş, kayıt ve kabuk, P-11.5 – piyasalar,
-// P-11.7 – portföy ve emirler, P-11.8 – ligler
+// P-11.7 – portföy ve emirler, P-11.8 – ligler, P-11.9 – duyurular ve profil
 import { createBrowserRouter } from 'react-router';
 import RequireAuth, { GuestOnly, SessionGate } from './auth/RequireAuth.jsx';
 import AppLayout from './components/AppLayout.jsx';
 import Loading from './components/Loading.jsx';
+import AnnouncementsPage from './pages/AnnouncementsPage.jsx';
 import CrashPage from './pages/CrashPage.jsx';
 import HomePage from './pages/HomePage.jsx';
 import LeagueFormPage from './pages/LeagueFormPage.jsx';
@@ -14,6 +15,7 @@ import MarketsPage from './pages/MarketsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
 import PortfolioPage from './pages/PortfolioPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
 import RegisterPage from './pages/RegisterPage.jsx';
 
 // Menülü sayfalar. Yetki isteyen sayfa: <RequireAuth permission="KOD"><Sayfa /></RequireAuth>
@@ -31,6 +33,8 @@ const pages = [
   { path: '/ligler/yeni', element: <RequireAuth permission="LEAGUE_CREATE"><LeagueFormPage /></RequireAuth> },
   { path: '/ligler/:id', element: <RequireAuth permission="LEAGUE_READ"><LeaguePage /></RequireAuth> },
   { path: '/ligler/:id/duzenle', element: <RequireAuth permission="LEAGUE_CREATE"><LeagueFormPage /></RequireAuth> },
+  { path: '/duyurular', element: <AnnouncementsPage /> },
+  { path: '/profil', element: <ProfilePage /> },
   { path: '*', element: <NotFoundPage /> },
 ];
 

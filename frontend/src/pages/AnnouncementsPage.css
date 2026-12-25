@@ -1,0 +1,40 @@
+/* P-11.9 – Metin rahat okunan satır uzunluğunda kalır */
+.announcements {
+  max-width: 46rem;
+}
+
+.announcement-list {
+  border-top: 1px solid var(--color-line);
+  transition: opacity 0.15s 0.15s;
+}
+
+/* Başka sayfa seçildi, duyuruları yolda */
+.announcement-list[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+.announcement-list article {
+  display: grid;
+  gap: 4px;
+  padding: 22px 0 24px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.announcement-list h2 {
+  font-family: var(--font-display);
+  font-size: var(--display-sm);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.announcement-list h2 + p {
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}
+
+/* pre-line: yazanın satır sonları korunur */
+.announcement-body {
+  margin-top: 6px;
+  line-height: 1.5;
+  white-space: pre-line;
+}

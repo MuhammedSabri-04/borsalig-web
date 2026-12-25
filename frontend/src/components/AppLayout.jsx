@@ -1,4 +1,4 @@
-// P-11.3 – Girişten sonraki sayfaların kabuğu: solda menü, sağda açık olan sayfa
+// P-11.3 – Girişten sonraki sayfaların kabuğu: solda menü, sağda açık olan sayfa, P-11.9 – Profil bağlantısı
 import { useEffect, useState } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigation } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -13,7 +13,7 @@ import './AppLayout.css';
 const MENU = [
   {
     items: [
-      { name: 'home', to: '/', text: 'Ana sayfa', icon: 'home' },
+      { name: 'home', to: '/', detail: '/duyurular', text: 'Ana sayfa', icon: 'home' },
       { name: 'markets', to: '/piyasalar', detail: '/varliklar', text: 'Piyasalar', icon: 'markets' },
       { name: 'portfolio', to: '/portfoy', text: 'Portföy', icon: 'portfolio', permission: 'PORTFOLIO_READ' },
       { name: 'orders', to: '/emirler', text: 'Emirlerim', icon: 'orders', permission: 'PORTFOLIO_READ' },
@@ -24,8 +24,9 @@ const MENU = [
 
 // Adres öğenin sayfası ya da onun alt sayfası mı
 function isCurrent({ to, detail }, pathname) {
-  if (to === '/') return pathname === '/';
-  return [to, detail].some((path) => path && `${pathname}/`.startsWith(`${path}/`));
+  if (pathname === to) return true;
+  // Bütün adresler "/" ile başlar, ana sayfa sadece tam eşleşince açıktır.
+  return [to, detail].some((path) => path && path !== '/' && `${pathname}/`.startsWith(`${path}/`));
 }
 
 export default function AppLayout() {
@@ -99,6 +100,14 @@ export default function AppLayout() {
           <div className="sidebar-user">
             <strong data-testid="current-user">{user.displayName}</strong>
             <span>{label('role', user.role)}</span>
+            <Link
+              to="/profil"
+              aria-current={pathname === '/profil' ? 'page' : undefined}
+              data-testid="nav-profile"
+            >
+              <Icon name="profile" />
+              Profil
+            </Link>
             <button type="button" data-testid="logout" onClick={logout}>
               Çıkış yap
             </button>

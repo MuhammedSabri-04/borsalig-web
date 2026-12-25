@@ -1,0 +1,410 @@
+/* P-11.9 – Üstte lig sırası ve yanında portföy (Portföy sayfasının düzeni), altta kalan bölümler.
+   Dar ekranda mobil tasarımdaki gibi alt alta: lig, portföy, ligler, piyasalar, duyurular. */
+.home-top,
+.home-rest {
+  --side: 24rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--side);
+}
+
+.home-top > :only-child {
+  grid-column: 1 / -1;
+}
+
+.home-rest {
+  gap: 48px;
+  align-items: start;
+}
+
+.home-top + .home-rest {
+  margin-top: 32px;
+}
+
+/* Sıran: petrol zeminde ligin adı, altında üç satır */
+.home-league {
+  min-height: 17.5rem;
+  padding: 18px 0 12px;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  --color-focus: var(--color-accent);
+  --color-line: var(--color-primary-light);
+  --color-skeleton: var(--color-primary-light);
+  --color-text-soft: var(--color-on-primary-soft);
+}
+
+.home-league:only-child {
+  border-radius: var(--radius);
+}
+
+/* Satırlar bloğun kenarlarına kadar uzanır, kalan her şey içeriden başlar */
+.home-league > :not(.home-ranking) {
+  padding-inline: 24px;
+}
+
+.home-league-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 20px;
+  padding-bottom: 12px;
+}
+
+.home-league h2 {
+  font-family: var(--font-display);
+  font-size: var(--display-md);
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.home-league-head p {
+  color: var(--color-on-primary-soft);
+}
+
+/* Sütunları liste belirler, üç satır onu izler: sıra ve tutarlar alt alta aynı hizadadır */
+.home-ranking {
+  display: grid;
+  grid-template-columns: minmax(3.5rem, auto) minmax(0, 1fr) auto;
+  column-gap: 16px;
+}
+
+.home-ranking li,
+.home-rank {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.home-rank {
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 24px;
+  color: var(--color-on-primary-soft);
+}
+
+.home-rank span {
+  overflow-wrap: anywhere;
+}
+
+.home-rank > span:last-child {
+  text-align: right;
+}
+
+.home-rank-number {
+  font-family: var(--font-display);
+  font-size: var(--display-sm);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Kendi satırın: kehribarın tek anlamı "sen buradasın" */
+.home-rank-own {
+  min-height: 84px;
+  background: var(--color-accent);
+  color: var(--color-text);
+  text-decoration: none;
+  --color-focus: var(--color-text);
+  outline-offset: -4px;
+}
+
+.home-rank-own:hover {
+  color: var(--color-text);
+}
+
+.home-rank-own > span:not(.home-rank-number) {
+  display: grid;
+}
+
+.home-rank-own strong {
+  font-size: var(--text-xl);
+}
+
+.home-rank-own small {
+  font-size: var(--text-md);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-rank-own .home-rank-number {
+  font-size: var(--display-lg);
+  font-weight: 800;
+}
+
+.home-rank-own .profit,
+.home-rank-own .loss {
+  font-weight: 600;
+}
+
+.home-rank-own .profit {
+  color: var(--color-profit-on-accent);
+}
+
+.home-no-league,
+.home-league > .section-error {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  min-height: 15.5rem;
+}
+
+.home-no-league > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.home-league .button {
+  border-color: var(--color-surface);
+}
+
+/* Kişisel portföy */
+.home-portfolio {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  padding: 18px 24px;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--color-surface-soft);
+}
+
+.home-portfolio:only-child {
+  border-radius: var(--radius);
+}
+
+.home-portfolio .money {
+  font-size: var(--display-lg);
+  line-height: 0.95;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.home-portfolio > .profit,
+.home-portfolio > .loss {
+  font-weight: 700;
+}
+
+.home-portfolio > p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 8px;
+}
+
+.home-portfolio > p > span {
+  color: var(--color-text-soft);
+}
+
+/* Alttaki bölümler: başlığın altında çizgi, satırlar çizgiyle ayrılır */
+.home-rest .section + .section {
+  margin-top: 32px;
+}
+
+.home-rest .section-head {
+  border-bottom: 1px solid var(--color-input);
+}
+
+.home-rows li {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.home-rows a,
+.home-markets li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  min-height: 52px;
+  padding: 6px 0;
+}
+
+.home-rows a {
+  flex-wrap: wrap;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.home-rows a:hover {
+  background: var(--color-surface-soft);
+}
+
+.home-rows a > span {
+  overflow-wrap: anywhere;
+}
+
+.home-rows a > span:last-child {
+  color: var(--color-text);
+}
+
+/* Kod, saatler ve durum üç sütunda alt alta aynı hizadadır */
+.home-markets li {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
+}
+
+.home-markets span {
+  color: var(--color-text-soft);
+  text-wrap: balance; /* sığmazsa saatlerin ortasından değil, "Hafta içi"nden sonra bölünür */
+}
+
+.home-markets .home-market-open {
+  color: var(--color-profit);
+  font-weight: 600;
+}
+
+.home-announcements li {
+  position: relative; /* başlığın bağlantısı satırın tamamını kaplar */
+  display: grid;
+  gap: 4px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.home-announcements li:hover {
+  background: var(--color-surface-soft);
+}
+
+.home-announcements h3 {
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.home-announcements a {
+  text-decoration: none;
+  outline: none;
+}
+
+.home-announcements a::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+
+.home-announcements a:focus-visible::after {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.home-announcement-body {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.home-announcement-meta {
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}
+
+.home-empty {
+  padding: 14px 0;
+  color: var(--color-text-soft);
+}
+
+@media (width < 72em) {
+  .home-top,
+  .home-rest {
+    --side: 20rem;
+  }
+}
+
+@media (width < 64em) {
+  .home-top,
+  .home-rest {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-rest {
+    gap: 32px;
+  }
+
+  .home-league {
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+
+  .home-portfolio {
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+}
+
+@media (width < 56.25em) {
+  .home-top {
+    margin: -20px -16px 0;
+  }
+
+  .home-league,
+  .home-portfolio,
+  .home-top > :only-child {
+    border-radius: 0;
+  }
+
+  .home-league {
+    min-height: 0;
+    padding: 8px 0;
+  }
+
+  .home-league > :not(.home-ranking) {
+    padding-inline: 16px;
+  }
+
+  .home-no-league,
+  .home-league > .section-error {
+    min-height: 0;
+    padding-block: 4px 16px;
+  }
+
+  .home-ranking {
+    grid-template-columns: minmax(2.5rem, auto) minmax(0, 1fr) auto;
+    column-gap: 12px;
+  }
+
+  .home-rank {
+    padding-inline: 16px;
+  }
+
+  .home-portfolio {
+    padding: 10px 16px 18px;
+  }
+
+  .home-portfolio .money {
+    font-size: min(var(--display-lg), 13vw);
+  }
+
+  .home-top + .home-rest {
+    margin-top: 12px;
+  }
+}
+
+/* Telefonda yazısını büyüten: tutar adın, saatler piyasanın altına iner */
+@media (width < 20em) {
+  .home-rank {
+    padding-block: 12px;
+  }
+
+  .home-rank > span {
+    grid-column: 2 / -1;
+  }
+
+  .home-rank > .home-rank-number {
+    grid-row: 1 / span 2;
+    grid-column: 1;
+  }
+
+  .home-rank > span:last-child {
+    text-align: left;
+  }
+
+  .home-markets li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .home-markets span:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+}

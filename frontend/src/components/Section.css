@@ -1,0 +1,26 @@
+/* P-11.9 */
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  min-height: 48px;
+}
+
+.section-head .text-link {
+  font-size: var(--text-md);
+}
+
+.section-error {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 12px 0 16px;
+}
+
+.section-stale {
+  padding-bottom: 8px;
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}

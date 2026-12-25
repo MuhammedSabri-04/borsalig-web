@@ -6,6 +6,12 @@ const SHAPES = {
   portfolio: <path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16" />,
   orders: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
   leagues: <path d="M9 20V6h6v14M3 20v-8h6M15 10h6v10M2 20h20" />,
+  profile: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-5 4-7 8-7s8 2 8 7" />
+    </>
+  ),
   search: (
     <>
       <circle cx="11" cy="11" r="6.5" />

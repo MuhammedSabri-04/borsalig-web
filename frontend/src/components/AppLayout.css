@@ -102,6 +102,11 @@
   font-size: var(--text-md);
 }
 
+/* Menüdeki öğelerle aynı hizada: açıkken kehribar çubuk sol kenardan çıkar */
+.sidebar-user a {
+  margin: 8px 8px 0 -20px;
+}
+
 .sidebar-user button {
   justify-self: start;
   min-height: 44px;
