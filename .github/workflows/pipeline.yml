@@ -22,8 +22,10 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      # Maven React'i de derleyip jar'a koyar (pom.xml). React derlenmezse jar çıkmaz, pipeline burada durur.
+      # ci: paketler sıfırdan ve package-lock.json'daki sürümlerle kurulur, dosyalar uyuşmazsa hata verir.
       - name: Derle ve paketle (testler sonraki aşamalarda)
-        run: ./mvnw -B package -DskipTests
+        run: ./mvnw -B package -DskipTests -Dfrontend.install=ci
       - name: Jar'ı sakla (AI ajanı ve Deploy aynı dosyayı kullanacak)
         uses: actions/upload-artifact@v7
         with:

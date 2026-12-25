@@ -161,7 +161,7 @@ Unit test (geçici klasördeki örnek dosyalarla): dosya, sayfa adresi, iç içe
 SecurityConfigTest'te API dışındaki olmayan adres artık /olmayan.js ile denenir: /olmayan-adres bir sayfa adresidir. Spring'in hazır giriş formu testi durum koduna değil forma ve yönlendirmeye bakar. İki test de React derlenmiş olsa da olmasa da aynı sonucu vermeli.
 
 pipeline.yml: Build komutuna -Dfrontend.install=ci. Unit ve Integration komutları değişmez. Dockerfile, docker-compose.yml ve application.yml değişmez (K8: jar hazır kopyalanır).
-AGENTS.md: komutlara package -DskipTests (React'i de derler), frontend/ klasör ağacına auth/, lib/, styles/ eklenir.
+AGENTS.md: komutlara package -DskipTests (React'i de derler), e2e komutuna "önce package" notu (React test sırasında derlenmez), frontend/ klasör ağacına auth/, lib/, styles/ eklenir.
 ```
 
 ### P-11.5 – Piyasalar ve varlık detayı
@@ -275,9 +275,9 @@ testid: watchlist-add, alert-create, alert-price, alert-submit, notification-bad
 | Komut | Sonuç |
 |---|---|
 | `cd frontend && npm run dev` (5173) | |
-| `./mvnw package -DskipTests`, sonra `java -jar target/borsalig.jar` | |
-| `./mvnw test "-DexcludedGroups=integration,e2e"` | |
-| `./mvnw test "-Dgroups=integration"` | |
+| `./mvnw package -DskipTests`, sonra `java -jar target/borsalig.jar` | 25 Ara (P-11.4): jar açıldı. Kullanıcı kendi bilgisayarında denedi: `/kayit` ve F5, formdan yeni hesap, olmayan API adresinde JSON hata, Swagger |
+| `./mvnw test "-DexcludedGroups=integration,e2e"` | 24 Ara (P-11.4): 337 test geçti |
+| `./mvnw test "-Dgroups=integration"` | 25 Ara (P-11.4): 417 test geçti |
 | Pipeline ve canlı (AC-11.16) | |
 
 ## Kullanım kaydı
@@ -288,3 +288,4 @@ testid: watchlist-add, alert-create, alert-price, alert-submit, notification-bad
 | 24 Ara | P-11.1 | Claude Opus 5.6 (Claude Code, VS Code) | `frontend/` iskeleti: Vite, React, react-router, tasarım renkleri ve yazı tipleri, logo, geçici deneme sayfası. 5173'ten açılan sayfa yönlendirmeyle 8080'deki backend'den 401 (kod 1005) aldı; kopya klasörde `npm ci` ve `npm run build` geçti, çıktı `target/classes/static`'e düştü. Kilit dosyasında Linux paketleri de var (CI Ubuntu) | Deneme sayfası cevabın gövdesini okumuyordu, tarayıcı isteği bitmemiş sayıyordu; gövde okunuyor | |
 | 24 Ara | P-11.2 | Claude Opus 5.6 (Claude Code, VS Code) | API istemcisi ve 8 modül dosyası, oturum (`AuthContext`), sayfa kapıları (`RequireAuth`), `useApi`, sayı ve zaman biçimi, etiketler, ilk ortak bileşenler. Denendi: sahte cevaplarla 35 istemci ve biçim, 16 `useApi` kontrolü; backend'in geçici bir kopyasına karşı Chrome'da 19 oturum kontrolü (yanlış şifre, yenileme, çıkış ve geri tuşu, geçersiz token, pasif hesap, sunucu yokken "Tekrar dene", iki sekme, 403 sonrası rolün ekranda değişmesi, yetkisiz sayfa) | 401 kuralı genişletildi: token elle silinmişken gelen 401 de oturumu bitiriyor | |
 | 24 Ara | P-11.3 | Claude Opus 5.6 (Claude Code, VS Code) | Kabuk ve sol menü, `Field`, `FormError`, `PageHeader`, `Can`, `useForm`, giriş, kayıt, karşılama, 404 ve çökme sayfası. Tasarım Taste Skill yönergeleriyle yapıldı, Impeccable ile denetlendi (ikisi de kurulmadan, geçici klasörden). Denendi: backend'in geçici bir kopyasına karşı Chrome'da sayfa ve oturum kontrolleri; 9 sayfa durumunda axe-core erişilebilirlik taraması (ihlal yok); 19 renk çiftinin kontrastı; 320–1920 px genişlik ve iki kat yazı boyu; Impeccable tarayıcısı (bulgu yok); kopya klasörde `npm run build` | Denetimde bulunup düzeltildi: yazı boyları `px`'ten `rem`'e, 900 px eşiği `em`'e çevrildi (yazı büyütülünce düzen sıkışıyordu); 44 px'ten kısa bağlantılar büyütüldü; boşluksuz uzun ad dar ekranı taşırıyordu; `disabled` buton klavye odağını düşürüyordu; eksik `data-testid`'ler eklendi | |
+| 25 Ara | P-11.4 | Claude Opus 5.6 (Claude Code, VS Code) | React jar'ın içinde: `frontend-maven-plugin` paketleme sırasında derliyor, `SpaConfig` sayfa adreslerini `index.html`'e yönlendiriyor, pipeline'ın Build komutu `npm ci` kullanıyor. Denendi: 337 unit ve 417 integration test; React bilerek bozulunca paketleme durdu ve jar çıkmadı; Build komutu temiz bir Linux container'ında çalıştı, `package-lock.json` uyuşmayınca hata verdi; jar Chrome'da ve kullanıcının bilgisayarında açıldı | Yerelde `npm ci` yerine `npm install`: `npm run dev` açıkken `npm ci` paket klasörünü yarım siliyordu. Kullanıcının paketlemesi `package-lock.json`'ı değiştirdi, `--no-save` eklendi | |

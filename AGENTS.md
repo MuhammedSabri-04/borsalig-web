@@ -52,8 +52,11 @@ com.muhammedsabri
 
 frontend/                React uygulaması (Faz 9)
 ├── src/api/             tek API katmanı: token ekleme, 401'de girişe yönlendirme
+├── src/auth/            oturum ve sayfa kapıları
 ├── src/pages/           sayfalar
-└── src/components/      ortak bileşenler
+├── src/components/      ortak bileşenler
+├── src/lib/             ortak yardımcılar: form, veri okuma, biçimler
+└── src/styles/          renkler ve temel stiller
 ```
 
 - Arayüz sade bir sözleşmedir. Spring anotasyonları (`@RestController`, `@RequestMapping`, `@PreAuthorize`, `@Service`, `@Transactional`) impl sınıfında durur.
@@ -91,7 +94,8 @@ public class OrderControllerImpl extends RestBaseController implements IOrderCon
 # Bash: ./mvnw   PowerShell: .\mvnw.cmd   (PowerShell'de -D argümanlarını tırnak içine al)
 ./mvnw test "-DexcludedGroups=integration,e2e"   # unit, Docker gerekmez
 ./mvnw test "-Dgroups=integration"               # integration, Docker açık olmalı
-./mvnw test "-Dgroups=e2e"                       # Selenium, Docker + Chrome
+./mvnw test "-Dgroups=e2e"                       # Selenium, Docker + Chrome. Önce package: React test sırasında derlenmez
+./mvnw package -DskipTests                       # jar, React'i de derleyip içine koyar
 docker compose up -d                             # yerel PostgreSQL
 ./mvnw spring-boot:run "-Dspring-boot.run.profiles=local"
 cd frontend && npm run dev                       # React geliştirme, Vite proxy /api → localhost:8080
