@@ -1,4 +1,4 @@
-/* P-11.5 */
+/* P-11.5, P-11.12 – uzun adlı sekmeler büzülüp üst üste binmez, yana kayar */
 .tabs {
   display: flex;
 }
@@ -17,6 +17,7 @@
 
 .tabs-line button {
   display: grid;
+  flex: none;
   align-content: center;
   justify-items: center;
   min-width: 7.5rem;

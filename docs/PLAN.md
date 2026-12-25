@@ -294,11 +294,11 @@ Prompt: `docs/prompts/09-izleme-alarm-bildirim.md` ve `docs/prompts/10-duyuru-yo
 - [x] Sayfa yenileme için API dışı adresleri `index.html`'e yönlendiren ayar (`SpaConfig`, P-11.4)
 - [x] Pipeline'ın Build aşaması React'i de derliyor (`-Dfrontend.install=ci`), jar yerelde denendi (P-11.4)
 - [x] Ortak API katmanı: token ekleme, 401'de girişe yönlendirme. JWT `localStorage`'da tutulursa XSS riski raporda belirtilir.
-- [ ] Sayfalar: giriş, kayıt, piyasalar, varlık detayı + emir, portföy, işlem geçmişi, liglerim, lig oluştur/katıl, lig detayı + sıralama, admin paneli
-- [ ] Backend: `GET /orders` için isteğe bağlı `status` süzgeci (FR-TRD-18, P-11.7) 🔗
-- [ ] Duyurular, profil, takip listesi, fiyat alarmı ve bildirim sayfaları (24 Ara kararı; takip, alarm ve bildirim yönetim sayfalarından sonra, API'leri hazır)
-- [ ] Rol bazlı menü ve butonlar (İzleyici "Al" butonunu görmez). Asıl kontrol yine backend'de.
-- [ ] Etkileşimli her elemana `data-testid`
+- [x] Sayfalar: giriş, kayıt, piyasalar, varlık detayı + emir, portföy, işlem geçmişi, liglerim, lig oluştur/katıl, lig detayı + sıralama, admin paneli
+- [x] Backend: `GET /orders` için isteğe bağlı `status` süzgeci (FR-TRD-18, P-11.7) 🔗
+- [x] Duyurular, profil, takip listesi, fiyat alarmı ve bildirim sayfaları (24 Ara kararı; takip, alarm ve bildirim yönetim sayfalarından sonra, API'leri hazır)
+- [x] Rol bazlı menü ve butonlar (İzleyici "Al" butonunu görmez). Asıl kontrol yine backend'de.
+- [x] Etkileşimli her elemana `data-testid`
 - [ ] E2E altyapısı: headless Chrome. Veri sonradan yüklendiği için her adımda `WebDriverWait` kullanılır. Test verisi API/SQL ile hazırlanır, fiyat test endpoint'iyle sabitlenir.
 - [ ] Senaryo: kayıt → giriş → lig oluştur → davet kodu
 - [ ] Senaryo: ikinci kullanıcı koduyla lige katılır

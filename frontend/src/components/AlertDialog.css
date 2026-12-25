@@ -1,0 +1,12 @@
+/* P-11.12 */
+.alert-now {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+}
+
+.alert-note {
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}

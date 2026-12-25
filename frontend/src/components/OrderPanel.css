@@ -67,6 +67,7 @@
 .order-total small {
   color: var(--color-text-soft);
   font-size: var(--text-md);
+  overflow-wrap: anywhere;
 }
 
 .order-form .button {

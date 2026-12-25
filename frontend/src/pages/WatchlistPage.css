@@ -1,0 +1,72 @@
+/* P-11.12 */
+.watchlist-page {
+  outline: none; /* satır kalkınca odağı alır, tıklanacak bir şey değildir */
+}
+
+.watchlist-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+  padding: 8px 0;
+}
+
+.watchlist-bar p {
+  margin-right: auto;
+  color: var(--color-text-soft);
+}
+
+.watchlist-start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.watchlist {
+  grid-template-columns: minmax(6rem, auto) minmax(0, 1fr) repeat(2, auto);
+  column-gap: 32px;
+}
+
+.watchlist td {
+  overflow-wrap: anywhere;
+}
+
+/* Satırın tamamı bağlantıdır, düğme onun üstünde durur */
+.watchlist .text-button {
+  position: relative;
+}
+
+/* Dar ekran: sembol ve fiyat, altında ad ve çıkarma */
+@media (width < 64em) {
+  .watchlist tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'symbol price'
+      'name action';
+  }
+
+  .watchlist .cell-symbol {
+    grid-area: symbol;
+  }
+
+  .watchlist .cell-name {
+    grid-area: name;
+  }
+
+  .watchlist .cell-price {
+    grid-area: price;
+    text-align: right;
+  }
+
+  .watchlist .cell-action {
+    grid-area: action;
+    justify-self: end;
+  }
+}
+
+/* Yan yana birkaç liste adı tek cümle gibi okunmasın */
+@media (width < 56.25em) {
+  .watchlist-page .tabs-line button {
+    padding: 6px 12px;
+  }
+}

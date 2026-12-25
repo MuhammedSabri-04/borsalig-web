@@ -1,11 +1,13 @@
 // P-11.1 – Sayfa adresleri: hangi adres hangi sayfayı açar, P-11.3 – giriş, kayıt ve kabuk, P-11.5 – piyasalar,
 // P-11.7 – portföy ve emirler, P-11.8 – ligler, P-11.9 – duyurular ve profil, P-11.10 – yönetim,
-// P-11.11 – piyasa yönetimi ve raporlar
+// P-11.11 – piyasa yönetimi ve raporlar, P-11.12 – takip, alarm ve bildirimler
 import { createBrowserRouter } from 'react-router';
 import RequireAuth, { GuestOnly, SessionGate } from './auth/RequireAuth.jsx';
 import AppLayout from './components/AppLayout.jsx';
 import Loading from './components/Loading.jsx';
 import { MARKET_ADMIN_PERMISSIONS } from './lib/marketAdminTabs.js';
+import { UnreadProvider } from './lib/UnreadContext.jsx';
+import AlertsPage from './pages/AlertsPage.jsx';
 import AnnouncementFormPage from './pages/AnnouncementFormPage.jsx';
 import AnnouncementsPage from './pages/AnnouncementsPage.jsx';
 import CrashPage from './pages/CrashPage.jsx';
@@ -19,6 +21,7 @@ import MarketAdminPage from './pages/MarketAdminPage.jsx';
 import MarketFormPage from './pages/MarketFormPage.jsx';
 import MarketsPage from './pages/MarketsPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import NotificationsPage from './pages/NotificationsPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
 import PortfolioPage from './pages/PortfolioPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
@@ -27,6 +30,7 @@ import RolesPage from './pages/RolesPage.jsx';
 import UserFormPage from './pages/UserFormPage.jsx';
 import UserPage from './pages/UserPage.jsx';
 import UsersPage from './pages/UsersPage.jsx';
+import WatchlistPage from './pages/WatchlistPage.jsx';
 
 // Piyasa yönetiminin sayfaları. Kod birden çoksa biri yeter.
 const MARKET_ADMIN = '/yonetim/piyasa';
@@ -55,6 +59,9 @@ const pages = [
   { path: '/ligler/yeni', element: <RequireAuth permission="LEAGUE_CREATE"><LeagueFormPage /></RequireAuth> },
   { path: '/ligler/:id', element: <RequireAuth permission="LEAGUE_READ"><LeaguePage /></RequireAuth> },
   { path: '/ligler/:id/duzenle', element: <RequireAuth permission="LEAGUE_CREATE"><LeagueFormPage /></RequireAuth> },
+  { path: '/takip', element: <RequireAuth permission="WATCHLIST_MANAGE"><WatchlistPage /></RequireAuth> },
+  { path: '/alarmlar', element: <RequireAuth permission="ALERT_MANAGE"><AlertsPage /></RequireAuth> },
+  { path: '/bildirimler', element: <NotificationsPage /> },
   { path: '/duyurular', element: <AnnouncementsPage /> },
   { path: '/profil', element: <ProfilePage /> },
   { path: '/yonetim/kullanicilar', element: <RequireAuth permission="USER_READ"><UsersPage /></RequireAuth> },
@@ -83,7 +90,7 @@ export const router = createBrowserRouter([
       { path: '/giris', element: <GuestOnly><LoginPage /></GuestOnly> },
       { path: '/kayit', element: <GuestOnly><RegisterPage /></GuestOnly> },
       {
-        element: <RequireAuth><AppLayout /></RequireAuth>,
+        element: <RequireAuth><UnreadProvider><AppLayout /></UnreadProvider></RequireAuth>,
         // İkinci errorElement: bir sayfa çökerse menü yerinde kalır, kullanıcı başka sayfaya geçebilir.
         children: [{ errorElement: <CrashPage />, children: pages }],
       },

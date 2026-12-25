@@ -5,6 +5,7 @@
   --side: 24rem;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--side);
+  overflow-anchor: none; /* geri dönünce üstteki blok kısalırsa ekran onunla birlikte kaymaz */
 }
 
 .home-top > :only-child {
@@ -276,6 +277,35 @@
 .home-markets .home-market-open {
   color: var(--color-profit);
   font-weight: 600;
+}
+
+/* Sembol ve fiyat alt alta aynı hizadadır */
+/* Ad, sembolün ve fiyatın altındadır: uzun ad dar sütunda da bütün genişliği kullanır */
+.home-watched a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 16px;
+}
+
+.home-watched strong {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.home-watched a > span:not(.live-price) {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  color: var(--color-text-soft);
+  font-weight: 400;
+}
+
+@media (width < 17em) {
+  .home-watched a {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .home-announcements li {

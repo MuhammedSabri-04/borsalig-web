@@ -1,4 +1,5 @@
-// P-11.5 – Varlık detayı: fiyat, piyasa saatleri ve fiyat grafiği (FR-MKT-04, 05), P-11.6 – sağında emir formu
+// P-11.5 – Varlık detayı: fiyat, piyasa saatleri ve fiyat grafiği (FR-MKT-04, 05), P-11.6 – sağında emir formu,
+// P-11.12 – takip listesine ekleme ve alarm
 import { useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { getInstrument, getPrices } from '../api/instruments.js';
@@ -9,6 +10,7 @@ import Can from '../components/Can.jsx';
 import DetailHeader from '../components/DetailHeader.jsx';
 import ErrorView from '../components/ErrorView.jsx';
 import Facts, { Fact } from '../components/Facts.jsx';
+import InstrumentActions from '../components/InstrumentActions.jsx';
 import Loading from '../components/Loading.jsx';
 import Money from '../components/Money.jsx';
 import OrderPanel from '../components/OrderPanel.jsx';
@@ -43,11 +45,13 @@ export default function InstrumentPage() {
   }
 
   const { data } = instrument;
+  const market = markets.data?.find(({ code }) => code === data.marketCode);
   return (
     <>
       <InstrumentHeader
         instrument={data}
-        markets={markets.data}
+        market={market}
+        marketsLoaded={Boolean(markets.data)}
         onOrder={() => orderPanel.current.focus()}
       />
       {instrument.error && <RefreshError />}
@@ -62,6 +66,7 @@ export default function InstrumentPage() {
               <Holding instrumentId={data.id} portfolio={portfolio} />
             </Can>
           </Facts>
+          <InstrumentActions instrument={data} market={market} />
         </div>
         <Can permission="ORDER_CREATE">
           <OrderPanel ref={orderPanel} instrument={data} markets={markets} portfolio={portfolio} />
@@ -71,11 +76,10 @@ export default function InstrumentPage() {
   );
 }
 
-function InstrumentHeader({ instrument, markets, onOrder }) {
+function InstrumentHeader({ instrument, market, marketsLoaded, onOrder }) {
   usePageTitle(instrument.symbol);
   // Listeden gelindiyse süzgeçleri taşır, başka yerden gelindiyse boştur.
   const from = useLocation().state?.from ?? '';
-  const market = markets?.find(({ code }) => code === instrument.marketCode);
 
   return (
     <DetailHeader back={{ to: `/piyasalar${from}`, text: 'Piyasalar', testid: 'back-to-markets' }}>
@@ -86,7 +90,7 @@ function InstrumentHeader({ instrument, markets, onOrder }) {
       </div>
       <div className="detail-now">
         <Money text={formatPrice(instrument.currentPrice)} data-testid="instrument-price" />
-        {markets && <MarketStatus code={instrument.marketCode} market={market} />}
+        {marketsLoaded && <MarketStatus code={instrument.marketCode} market={market} />}
         {/* Sadece dar ekranda görünür: orada form grafiğin altındadır. */}
         {instrument.active && market && (
           <Can permission="ORDER_CREATE">

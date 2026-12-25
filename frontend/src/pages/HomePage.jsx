@@ -1,17 +1,20 @@
 // P-11.9 – Ana sayfa: ligdeki sıran, kişisel portföyün, piyasalar ve duyurular (FR-LGE-10, 12, FR-PRT-03, FR-MKT-01, FR-ANN-01)
-// P-11.10 – dar ekranda yönetim sayfaları
+// P-11.10 – dar ekranda yönetim sayfaları, P-11.12 – takip ettiklerin (FR-WCH-02)
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { getAnnouncements } from '../api/announcements.js';
 import { getLeagues, getRanking } from '../api/leagues.js';
 import { getMarkets } from '../api/markets.js';
 import { getPortfolio } from '../api/portfolios.js';
+import { getWatchlists } from '../api/watchlists.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import AnnouncementMeta from '../components/AnnouncementMeta.jsx';
+import Badge from '../components/Badge.jsx';
 import Button from '../components/Button.jsx';
 import Can from '../components/Can.jsx';
 import JoinLeagueDialog from '../components/JoinLeagueDialog.jsx';
 import LeagueStatus from '../components/LeagueStatus.jsx';
+import LivePrice from '../components/LivePrice.jsx';
 import Loading from '../components/Loading.jsx';
 import Money from '../components/Money.jsx';
 import PageHeader from '../components/PageHeader.jsx';
@@ -40,6 +43,7 @@ export default function HomePage() {
   const seesLeagues = can('LEAGUE_READ');
   const plays = seesLeagues && can('LEAGUE_JOIN');
   const hasPortfolio = can('PORTFOLIO_READ');
+  const watches = can('WATCHLIST_MANAGE');
 
   // Oyuncunun liglerinin hepsi okunur, süreni ve başlamamışı burada seçilir. Diğer roller son 3 ligi görür.
   const leagues = useApi(
@@ -52,8 +56,10 @@ export default function HomePage() {
     { interval: SLOW },
   );
   const { first, others } = splitLeagues(leagues.data ?? []);
-  // Başka ligi var mı belli olana kadar sütun gri kalır, piyasalar göründükten sonra aşağı itilmez.
-  const waiting = plays && leagues.data === undefined && !leagues.error;
+  const watchlists = useApi(async () => (watches ? getWatchlists() : []), [watches], { interval: LIVE });
+  // Bu iki bölümün boyu belli olana kadar sütun gri kalır, piyasalar göründükten sonra aşağı itilmez.
+  // Gri satırlar bölümlerden uzundur: sayfa kısa kalsaydı geri dönünce eski yerine kaydırılamazdı.
+  const waiting = (plays && leagues.loading) || (watches && watchlists.loading);
 
   return (
     <>
@@ -70,9 +76,10 @@ export default function HomePage() {
         <PageHeader title="Ana sayfa" />
       )}
       <div className="home-rest">
-        {waiting && <Loading rows={8} />}
+        {waiting && <Loading rows={16} />}
         <div hidden={waiting}>
           <AdminPages />
+          {watches && <Watched watchlists={watchlists} />}
           {plays && others.length > 0 && <OtherLeagues leagues={others} first={first} />}
           {seesLeagues && !plays && <LatestLeagues leagues={leagues} />}
           <Markets />
@@ -242,6 +249,45 @@ function AdminPages() {
           ))}
         </ul>
       )}
+    </Section>
+  );
+}
+
+// Varlığı olan ilk liste. Takip sayfası da ondan açılır.
+function Watched({ watchlists }) {
+  const list = watchlists.data?.find(({ items }) => items.length > 0);
+
+  return (
+    <Section
+      title="Takip ettiklerim"
+      action={
+        <Link className="text-link" to={list ? `/takip?list=${list.id}` : '/takip'} data-testid="home-watchlist-link">
+          Listeyi aç
+        </Link>
+      }
+      source={watchlists}
+      rows={5}
+      testid="home-watchlist"
+    >
+      {() =>
+        list ? (
+          <ul className="home-rows home-watched">
+            {list.items.slice(0, 5).map(({ instrumentId, symbol, name, currentPrice, active }) => (
+              <li key={instrumentId}>
+                <Link to={`/varliklar/${instrumentId}`} data-testid={`home-watch-${symbol}`}>
+                  <strong>{symbol}</strong>
+                  <span>
+                    {name} {!active && <Badge>Pasif</Badge>}
+                  </span>
+                  <LivePrice value={currentPrice} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="home-empty">Takip ettiğin varlık yok. Bir varlığın sayfasından listene ekleyebilirsin.</p>
+        )
+      }
     </Section>
   );
 }

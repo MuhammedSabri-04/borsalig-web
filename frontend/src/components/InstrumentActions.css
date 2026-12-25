@@ -1,0 +1,17 @@
+/* P-11.12 */
+.instrument-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.instrument-actions:empty {
+  display: none;
+}
+
+@media (width < 56.25em) {
+  .instrument-actions > .button {
+    flex: 1 1 auto;
+  }
+}

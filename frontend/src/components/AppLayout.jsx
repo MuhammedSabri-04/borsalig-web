@@ -1,5 +1,5 @@
 // P-11.3 – Girişten sonraki sayfaların kabuğu: solda menü, sağda açık olan sayfa, P-11.9 – Profil bağlantısı,
-// P-11.10 – menü öğeleri lib/menu.js'te
+// P-11.10 – menü öğeleri lib/menu.js'te, P-11.12 – okunmamış bildirim rozeti ve dar ekranda zil
 import { useEffect, useState } from 'react';
 import { Link, Outlet, ScrollRestoration, useLocation, useNavigation } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -7,6 +7,7 @@ import { label } from '../lib/labels.js';
 import { useMenu } from '../lib/menu.js';
 import Icon from './Icon.jsx';
 import Logo from './Logo.jsx';
+import UnreadBadge from './UnreadBadge.jsx';
 import './AppLayout.css';
 
 // Adres öğenin sayfası ya da onun alt sayfası mı
@@ -43,6 +44,17 @@ export default function AppLayout() {
       <header className="sidebar">
         <div className="sidebar-top">
           <Logo />
+          {/* Sadece dar ekranda: menü kapalıyken de yeni bildirim olduğu görünür */}
+          <Link
+            className="sidebar-bell"
+            to="/bildirimler"
+            aria-current={pathname === '/bildirimler' ? 'page' : undefined}
+            data-testid="nav-bell"
+          >
+            <Icon name="bell" />
+            <span className="visually-hidden">Bildirimler</span>
+            <UnreadBadge testid="bell-badge" />
+          </Link>
           <button
             type="button"
             className="sidebar-toggle"
@@ -71,6 +83,7 @@ export default function AppLayout() {
                       >
                         <Icon name={item.icon} />
                         {item.text}
+                        {item.name === 'notifications' && <UnreadBadge testid="notification-badge" />}
                       </Link>
                     </li>
                   ))}

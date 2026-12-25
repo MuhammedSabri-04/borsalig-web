@@ -1,10 +1,10 @@
 // P-11.11 – Simülatör ve piyasa olayı (FR-SIM-08, 09, 10)
 import { useState } from 'react';
-import { ApiException } from '../api/client.js';
 import { getSectors, searchInstruments } from '../api/instruments.js';
 import { applyMarketEvent, getSimulator, pauseSimulator, resumeSimulator } from '../api/marketAdmin.js';
 import { getAllMarkets } from '../api/markets.js';
 import { formatAmount, formatQuantity, parsePercent } from '../lib/format.js';
+import { useAction } from '../lib/useAction.js';
 import { useApi } from '../lib/useApi.js';
 import { useForm } from '../lib/useForm.js';
 import Button from './Button.jsx';
@@ -32,21 +32,14 @@ export default function MarketEvent() {
 function Simulator() {
   const simulator = useApi(getSimulator, [], { interval: 15_000 }); // başka bir yönetici de değiştirebilir
   const showToast = useToast();
-  const [busy, setBusy] = useState(false);
-
-  async function toggle(running) {
-    setBusy(true);
+  const toggle = useAction(async (running) => {
     try {
       await (running ? pauseSimulator() : resumeSimulator());
       showToast(running ? 'Simülatör durduruldu' : 'Simülatör başlatıldı');
-    } catch (error) {
-      if (!(error instanceof ApiException)) throw error;
-      if (error.status !== 401) showToast(error.message);
     } finally {
       await simulator.reload();
-      setBusy(false);
     }
-  }
+  });
 
   return (
     <div className="simulator">
@@ -61,9 +54,9 @@ function Simulator() {
             </p>
             <Button
               variant={running ? 'danger' : 'primary'}
-              busy={busy}
+              busy={toggle.busy}
               data-testid="simulator-toggle"
-              onClick={() => toggle(running)}
+              onClick={() => toggle.run(running)}
             >
               {running ? 'Durdur' : 'Başlat'}
             </Button>

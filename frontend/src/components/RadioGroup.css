@@ -1,5 +1,5 @@
-/* P-11.10 */
-.role-choice {
+/* P-11.10, P-11.12 – ortak oldu */
+.radio-group {
   display: grid;
   min-width: 0;
   margin: 0;
@@ -7,13 +7,13 @@
   border: 0;
 }
 
-.role-choice legend {
+.radio-group legend {
   padding: 0 0 4px;
   font-size: var(--text-md);
   font-weight: 600;
 }
 
-.role-choice label {
+.radio-group label {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -23,25 +23,36 @@
   cursor: pointer;
 }
 
-.role-choice input {
+.radio-group label:has(:disabled) {
+  color: var(--color-text-soft);
+  cursor: default;
+}
+
+.radio-group input {
   flex: none;
   width: 24px;
   height: 24px;
   margin: 0;
   accent-color: var(--color-primary);
+  cursor: inherit;
 }
 
-.role-choice label:has(:checked) span {
+.radio-group span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.radio-group label:has(:checked) span {
   font-weight: 700;
 }
 
-.role-choice label small {
+.radio-group small {
   display: block;
   color: var(--color-text-soft);
   font-size: var(--text-sm);
   font-weight: 400;
 }
 
-.role-choice .field-error {
+.radio-group .field-error {
   padding-top: 6px;
 }

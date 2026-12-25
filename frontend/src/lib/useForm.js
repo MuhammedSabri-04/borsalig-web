@@ -1,12 +1,15 @@
-// P-11.3 – Form: değerler, alan hataları ve gönderim, P-11.8 – adı farklı alanlar ve onay kutuları, P-11.9 – errorFields, reset
+// P-11.3 – Form: değerler, alan hataları ve gönderim, P-11.8 – adı farklı alanlar ve onay kutuları,
+// P-11.9 – errorFields, reset, P-11.12 – ekrandan kalkmış formun hatası
 import { useState } from 'react';
 import { ApiException } from '../api/client.js';
+import { useToast } from '../components/Toast.jsx';
 
 // validate(values)  hatalı alanların mesajları: { email: 'E-postanı yaz' }. Mesaj yoksa istek gider.
 // submit(values)    API isteği. Fırlattığı ApiException ilgili alanın ya da formun altında görünür.
 // errorFields       tek bir alanı ilgilendiren HTTP hataları: { 409: 'email' }, "zaten kayıtlı" e-postanın altında görünür
 // fieldNames        backend'de adı farklı olan alanlar: { startAt: 'startDate' }
 export function useForm({ initialValues, validate, submit, errorFields = {}, fieldNames = {} }) {
+  const showToast = useToast();
   const [values, setValues] = useState(initialValues);
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState(null);
@@ -53,6 +56,13 @@ export function useForm({ initialValues, validate, submit, errorFields = {}, fie
   function showError(error, form) {
     // API'den gelmeyen hata kod hatasıdır, kullanıcı mesajı gibi gösterilmez: konsola düşer.
     if (!(error instanceof ApiException)) throw error;
+
+    // İstek sürerken pencere kapandıysa ya da sayfadan çıkıldıysa hata formda okunamaz, kısa mesaj olur.
+    // (Chrome ikinci Esc'te pencereyi yine de kapatır.) 401'de giriş sayfası nedenini yazar.
+    if (!form.isConnected) {
+      if (error.status !== 401) showToast(error.message);
+      return;
+    }
 
     const errorField = errorFields[error.status];
     const fieldErrors = errorField

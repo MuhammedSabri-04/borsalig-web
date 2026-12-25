@@ -1,0 +1,17 @@
+/* P-11.12 */
+.unread-badge {
+  min-width: 1.5rem;
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  background: var(--color-accent);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Bildirimler sayfası açıkken zemin zaten kehribardır */
+[aria-current] > .unread-badge {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}

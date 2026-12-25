@@ -1,5 +1,5 @@
 // P-11.10 – Menü öğeleri ve hangi yetkiyle göründükleri. Soldaki menü ve ana sayfadaki "Yönetim" bölümü kullanır.
-// P-11.11 – piyasa yönetimi ve raporlar
+// P-11.11 – piyasa yönetimi ve raporlar, P-11.12 – takip, alarm ve bildirimler
 import { useAuth } from '../auth/AuthContext.jsx';
 import { MARKET_ADMIN_PERMISSIONS } from './marketAdminTabs.js';
 
@@ -15,6 +15,9 @@ const MENU = [
       { name: 'portfolio', to: '/portfoy', text: 'Portföy', icon: 'portfolio', permission: 'PORTFOLIO_READ' },
       { name: 'orders', to: '/emirler', text: 'Emirlerim', icon: 'orders', permission: 'PORTFOLIO_READ' },
       { name: 'leagues', to: '/ligler', text: 'Ligler', icon: 'leagues', permission: 'LEAGUE_READ' },
+      { name: 'watchlist', to: '/takip', text: 'Takip ettiklerim', icon: 'eye', permission: 'WATCHLIST_MANAGE' },
+      { name: 'alerts', to: '/alarmlar', text: 'Fiyat alarmları', icon: 'alarm', permission: 'ALERT_MANAGE' },
+      { name: 'notifications', to: '/bildirimler', text: 'Bildirimler', icon: 'bell' },
     ],
   },
   {

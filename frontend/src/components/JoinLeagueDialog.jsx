@@ -21,16 +21,11 @@ export default function JoinLeagueDialog({ onClose }) {
     submit: join,
   });
 
-  // Chrome ikinci Esc'te pencereyi istek sürerken de kapatır. Sonuç o zaman kısa mesajla söylenir, sayfa değişmez.
+  // Chrome ikinci Esc'te pencereyi istek sürerken de kapatır. O zaman sayfa değişmez, sonucu kısa mesaj söyler.
   async function join({ inviteCode }) {
-    try {
-      const { id } = await joinLeague(inviteCode);
-      showToast('Lige katıldın');
-      if (dialog.current) navigate(`/ligler/${id}`);
-    } catch (error) {
-      if (!dialog.current && error.status !== 401) showToast(error.message);
-      throw error;
-    }
+    const { id } = await joinLeague(inviteCode);
+    showToast('Lige katıldın');
+    if (dialog.current) navigate(`/ligler/${id}`);
   }
 
   return (

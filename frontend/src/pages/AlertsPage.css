@@ -1,0 +1,102 @@
+/* P-11.12 */
+.alerts-list {
+  outline: none;
+}
+
+.alerts-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding-bottom: 12px;
+  color: var(--color-text-soft);
+}
+
+.alerts-bar[aria-busy='true'] {
+  visibility: hidden;
+}
+
+.alerts-bar .button {
+  margin-left: auto;
+}
+
+.alerts {
+  /* Yer daralınca koşul bölünmez, tarih ile saat iki satıra iner */
+  grid-template-columns: auto minmax(max-content, 1fr) repeat(5, auto);
+  column-gap: 32px;
+}
+
+@media (width < 80em) {
+  .alerts {
+    column-gap: 20px;
+  }
+}
+
+.alerts td.cell-price {
+  font-weight: 600;
+}
+
+.alerts td.cell-created,
+.alerts td.cell-triggered {
+  color: var(--color-text-soft);
+}
+
+/* Çalmış alarm geride kalır, bekleyenler öne çıkar */
+.alerts tbody tr:has(.badge-gray) td,
+.alerts tbody tr:has(.badge-gray) a {
+  color: var(--color-text-soft);
+}
+
+/* Dar ekran: sembol ve hedef, koşul ve durum, altında zamanlar ve silme */
+@media (width < 64em) {
+  .alerts tbody tr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'symbol price'
+      'condition status'
+      'created action'
+      'triggered action';
+  }
+
+  .alerts .cell-symbol {
+    grid-area: symbol;
+  }
+
+  .alerts .cell-condition {
+    grid-area: condition;
+  }
+
+  .alerts .cell-price {
+    grid-area: price;
+    text-align: right;
+  }
+
+  .alerts .cell-status {
+    grid-area: status;
+    justify-self: end;
+  }
+
+  .alerts .cell-created {
+    grid-area: created;
+  }
+
+  .alerts .cell-triggered {
+    grid-area: triggered;
+  }
+
+  .alerts .cell-created,
+  .alerts .cell-triggered {
+    font-size: var(--text-sm);
+  }
+
+  .alerts .cell-action {
+    grid-area: action;
+    justify-self: end;
+  }
+}
+
+@media (width < 56.25em) {
+  .alerts-bar .button {
+    margin-left: 0;
+  }
+}

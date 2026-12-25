@@ -1,0 +1,110 @@
+/* P-11.12 – Metin rahat okunan satır uzunluğunda kalır */
+.notifications {
+  max-width: 46rem;
+}
+
+.notifications-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  min-height: 44px;
+  padding-bottom: 4px;
+  color: var(--color-text-soft);
+}
+
+.notifications-bar[aria-busy='true'] {
+  visibility: hidden;
+}
+
+.notification-list {
+  outline: none;
+  transition: opacity 0.15s 0.15s;
+}
+
+/* Başka sayfa seçildi, bildirimleri yolda */
+.notification-list[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+.notification-list h2 {
+  padding: 18px 0 6px;
+  border-bottom: 1px solid var(--color-input);
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}
+
+.notification-list li {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.notification {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.notification:hover {
+  background: var(--color-surface-soft);
+  color: var(--color-text);
+}
+
+.notification svg {
+  display: block;
+  color: var(--color-primary);
+}
+
+.notification-good svg {
+  color: var(--color-profit);
+}
+
+.notification-bad svg {
+  color: var(--color-loss);
+}
+
+.notification-text {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.notification-text strong {
+  font-weight: 400;
+}
+
+.notification-text span {
+  color: var(--color-text-soft);
+}
+
+.notification-new strong {
+  font-weight: 700;
+}
+
+.notification-new .notification-text span {
+  color: var(--color-text);
+}
+
+.notification-side {
+  display: grid;
+  align-content: start;
+  justify-items: end;
+  gap: 8px;
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+}
+
+.notification-side i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-primary);
+}

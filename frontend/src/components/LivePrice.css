@@ -1,4 +1,4 @@
-/* P-11.5 – Okun yeri hep ayrılır: ok gelince rakamlar kaymaz */
+/* P-11.5, P-11.12 – ok solda. Okun yeri hep ayrılır: ok gelince rakamlar kaymaz */
 .live-price {
   position: relative;
   padding-right: 22px;
@@ -13,10 +13,31 @@
   transform: translateY(-50%);
 }
 
+/* Takip listelerinde rakamlar sağ kenara dayanır, altlarındaki düğme ve üstlerindeki bağlantı da oradan biter */
+@media (width >= 17em) {
+  .watchlist .live-price,
+  .home-watched .live-price {
+    padding: 0 0 0 22px;
+  }
+
+  .watchlist .live-price svg,
+  .home-watched .live-price svg {
+    right: auto;
+    left: 0;
+  }
+}
+
 .live-price.up {
   color: var(--color-profit);
 }
 
 .live-price.down {
   color: var(--color-loss);
+}
+
+/* Yazısını çok büyüten kullanıcı: fiyat kendi satırındadır, sığmazsa bölünür */
+@media (width < 17em) {
+  .live-price {
+    white-space: normal;
+  }
 }
