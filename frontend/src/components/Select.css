@@ -10,6 +10,7 @@
   border: 1.5px solid var(--color-input);
   border-radius: var(--radius);
   background: var(--color-surface);
+  text-overflow: ellipsis;
   cursor: pointer;
   appearance: none;
 }

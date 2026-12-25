@@ -11,19 +11,21 @@ export function useApi(load, deps = [], { interval, keepPrevious = false } = {})
   const [state, setState] = useState({ key });
   const lastRequest = useRef(0);
 
-  // load her çizimde yeni bir fonksiyondur, okuma her zaman en sonuncusunu kullanır.
-  const latestLoad = useRef(load);
+  // Okuma her zaman son çizimin load ve key'iyle yapılır: uzun süren bir işlemden sonra çağrılan reload(),
+  // o arada deps değiştiyse eskisini değil şimdikini okur (emir yoldayken başka portföy seçmek gibi).
+  const latest = useRef({ load, key });
   useEffect(() => {
-    latestLoad.current = load;
+    latest.current = { load, key };
   });
 
   const read = useCallback(async () => {
     lastRequest.current += 1;
     const thisRequest = lastRequest.current;
+    const { load: readData, key: thisKey } = latest.current;
 
     let result;
     try {
-      result = { data: await latestLoad.current(), error: undefined };
+      result = { data: await readData(), error: undefined };
     } catch (error) {
       result = { error };
     }
@@ -31,8 +33,8 @@ export function useApi(load, deps = [], { interval, keepPrevious = false } = {})
     // Arkadan yeni bir istek çıktıysa bu cevap eskidir: yavaş gelen "A" araması "AB" sonucunun üstüne yazmasın.
     if (thisRequest !== lastRequest.current) return;
     // Hatada data yazılmaz, eldeki veri ekranda kalır. deps değiştiyse eski veri taşınmaz.
-    setState((current) => ({ ...(current.key === key && current), ...result, key }));
-  }, [key]);
+    setState((current) => ({ ...(current.key === thisKey && current), ...result, key: thisKey }));
+  }, []);
 
   useEffect(() => {
     let timer;
@@ -60,13 +62,13 @@ export function useApi(load, deps = [], { interval, keepPrevious = false } = {})
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [read, interval]);
+  }, [key, read, interval]);
 
   // "Tekrar dene" ve işlem sonrası yenileme. Ekranda veri yoksa hata yerine yeniden "yükleniyor" görünür.
   const reload = useCallback(() => {
-    setState((current) => (current.data === undefined ? { key } : current));
+    setState((current) => (current.data === undefined ? { key: current.key } : current));
     return read();
-  }, [key, read]);
+  }, [read]);
 
   const stale = state.key !== key;
   const data = stale && !keepPrevious ? undefined : state.data;

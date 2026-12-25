@@ -1,0 +1,127 @@
+/* P-11.6 – Emir formu ve sonucu */
+.order > h2 {
+  margin-bottom: 12px;
+}
+
+/* Form ile sonuç yer değiştirince odağı alırlar, tıklanacak bir şey değillerdir */
+.order,
+.order-outcome h3 {
+  outline: none;
+}
+
+.order-form {
+  display: grid;
+  gap: 18px;
+}
+
+.order-queue-note {
+  padding: 14px 16px;
+  background: var(--color-badge-yellow);
+  font-size: var(--text-md);
+}
+
+.order-available {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  min-height: 44px;
+  margin-bottom: -8px;
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+.order-available button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.order-total {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  background: var(--color-surface-soft);
+}
+
+.order-total p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.order-total .money {
+  font-size: var(--display-sm);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.order-total small {
+  color: var(--color-text-soft);
+  font-size: var(--text-md);
+}
+
+.order-form .button {
+  min-height: 52px;
+}
+
+/* Sonuç: renkler emir listesindeki rozetlerle aynıdır, gerçekleşen yeşil, bekleyen sarı */
+.order-outcome {
+  display: grid;
+  gap: 6px;
+  padding: 18px 16px;
+  background: var(--color-badge-green);
+}
+
+.order-outcome-pending {
+  background: var(--color-badge-yellow);
+}
+
+.order-outcome h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: var(--display-sm);
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.order-outcome svg {
+  flex: none;
+  color: var(--color-badge-green-text);
+}
+
+.order-facts {
+  margin-bottom: 18px;
+}
+
+.order-facts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.order-facts dt {
+  color: var(--color-text-soft);
+}
+
+.order-facts dd {
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.order-unavailable {
+  color: var(--color-text-soft);
+}

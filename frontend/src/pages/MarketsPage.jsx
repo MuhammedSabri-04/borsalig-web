@@ -83,7 +83,7 @@ export default function MarketsPage() {
       </PageHeader>
       <Tabs label="Piyasa" options={marketTabs} value={market} onChange={(code) => changeFilter('market', code)} />
       <div className="markets-bar">
-        <p>
+        <p className={market ? 'markets-bar-selected' : undefined}>
           {selectedMarket && (
             <>
               <strong>{selectedMarket.name}</strong> {formatMarketHours(selectedMarket)}

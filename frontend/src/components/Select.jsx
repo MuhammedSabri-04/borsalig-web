@@ -2,6 +2,7 @@
 import Icon from './Icon.jsx';
 import './Select.css';
 
+// label: ekranda yazmayan ad. Görünen etiket gerekiyorsa <Field options={…}> kullanılır.
 // options: [{ value: 3, text: 'Enerji' }]
 export default function Select({ label, options, ...select }) {
   return (

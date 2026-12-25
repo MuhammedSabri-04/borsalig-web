@@ -37,6 +37,12 @@ export default function AppLayout() {
     setMenuOpen(false);
   }, [key]);
 
+  // Adres #content olmaz: geçmişe fazladan bir kayıt eklenir, varlık detayı da listeye dönüşte süzgeçleri kaybederdi.
+  function skipToContent(event) {
+    event.preventDefault();
+    document.getElementById('content').focus();
+  }
+
   // Yetkisi olmayan öğe görünmez, öğesi kalmayan grubun başlığı da görünmez.
   const groups = MENU.map((group) => ({
     ...group,
@@ -45,7 +51,7 @@ export default function AppLayout() {
 
   return (
     <div className="layout">
-      <a className="skip-link" href="#content" data-testid="skip-link">
+      <a className="skip-link" href="#content" data-testid="skip-link" onClick={skipToContent}>
         İçeriğe geç
       </a>
       <header className="sidebar">

@@ -17,6 +17,12 @@ export function useForm({ initialValues, validate, submit, conflictField }) {
     setErrors((current) => ({ ...current, [name]: undefined }));
   }
 
+  // Bir seçim değişince önceki denemenin hataları anlamını yitirir (alıştan satışa geçmek gibi).
+  function clearErrors() {
+    setErrors({});
+    setFormError(null);
+  }
+
   // <Field label="E-posta" {...form.field('email')} />
   function field(name) {
     return {
@@ -70,5 +76,5 @@ export function useForm({ initialValues, validate, submit, conflictField }) {
     }
   }
 
-  return { values, setValue, field, formError, busy, onSubmit };
+  return { values, setValue, clearErrors, field, formError, busy, onSubmit };
 }

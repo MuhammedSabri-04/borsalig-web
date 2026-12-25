@@ -1,15 +1,16 @@
-// P-11.5 – Varlık detayı: fiyat, piyasa saatleri ve fiyat grafiği (FR-MKT-04, 05)
-import { useState } from 'react';
+// P-11.5 – Varlık detayı: fiyat, piyasa saatleri ve fiyat grafiği (FR-MKT-04, 05), P-11.6 – sağında emir formu
+import { useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { getInstrument, getPrices } from '../api/instruments.js';
 import { getMarkets } from '../api/markets.js';
-import { getPortfolio, getPortfolios } from '../api/portfolios.js';
 import Badge from '../components/Badge.jsx';
+import Button from '../components/Button.jsx';
 import Can from '../components/Can.jsx';
 import ErrorView from '../components/ErrorView.jsx';
 import Icon from '../components/Icon.jsx';
 import Loading from '../components/Loading.jsx';
 import Money from '../components/Money.jsx';
+import OrderPanel from '../components/OrderPanel.jsx';
 import PageHeader from '../components/PageHeader.jsx';
 import PriceChart from '../components/PriceChart.jsx';
 import RefreshError from '../components/RefreshError.jsx';
@@ -17,6 +18,7 @@ import Tabs from '../components/Tabs.jsx';
 import { formatMarketHours, formatPrice, formatQuantity } from '../lib/format.js';
 import { useApi } from '../lib/useApi.js';
 import { usePageTitle } from '../lib/usePageTitle.js';
+import { usePortfolioChoice } from '../lib/usePortfolioChoice.js';
 import './InstrumentPage.css';
 
 const PRICE_RANGES = [60, 240, 1000].map((limit) => ({
@@ -29,6 +31,8 @@ export default function InstrumentPage() {
   const { id } = useParams();
   const instrument = useApi(() => getInstrument(id), [id], { interval: 5_000 });
   const markets = useApi(getMarkets, [], { interval: 60_000 });
+  const portfolio = usePortfolioChoice();
+  const orderPanel = useRef(null);
 
   if (instrument.loading) return <Loading />;
   if (!instrument.data) {
@@ -40,26 +44,38 @@ export default function InstrumentPage() {
   const { data } = instrument;
   return (
     <>
-      <InstrumentHeader instrument={data} markets={markets.data} />
+      <InstrumentHeader
+        instrument={data}
+        markets={markets.data}
+        onOrder={() => orderPanel.current.focus()}
+      />
       {instrument.error && <RefreshError />}
-      <PriceHistory instrument={data} />
-      <dl className="instrument-facts">
+      <div className="instrument-body">
         <div>
-          <dt>Sektör</dt>
-          <dd data-testid="instrument-sector">{data.sectorName}</dd>
+          <PriceHistory instrument={data} />
+          <dl className="instrument-facts">
+            <div>
+              <dt>Sektör</dt>
+              <dd data-testid="instrument-sector">{data.sectorName}</dd>
+            </div>
+            <Can permission="PORTFOLIO_READ">
+              <Holding instrumentId={data.id} portfolio={portfolio} />
+            </Can>
+          </dl>
         </div>
-        <Can permission="PORTFOLIO_READ">
-          <PersonalHolding instrumentId={data.id} />
+        <Can permission="ORDER_CREATE">
+          <OrderPanel ref={orderPanel} instrument={data} markets={markets} portfolio={portfolio} />
         </Can>
-      </dl>
+      </div>
     </>
   );
 }
 
-function InstrumentHeader({ instrument, markets }) {
+function InstrumentHeader({ instrument, markets, onOrder }) {
   usePageTitle(instrument.symbol);
   // Listeden gelindiyse süzgeçleri taşır, başka yerden gelindiyse boştur.
   const from = useLocation().state?.from ?? '';
+  const market = markets?.find(({ code }) => code === instrument.marketCode);
 
   return (
     <header className="instrument-header">
@@ -74,11 +90,14 @@ function InstrumentHeader({ instrument, markets }) {
       </div>
       <div className="instrument-now">
         <Money text={formatPrice(instrument.currentPrice)} data-testid="instrument-price" />
-        {markets && (
-          <MarketStatus
-            code={instrument.marketCode}
-            market={markets.find(({ code }) => code === instrument.marketCode)}
-          />
+        {markets && <MarketStatus code={instrument.marketCode} market={market} />}
+        {/* Sadece dar ekranda görünür: orada form grafiğin altındadır. */}
+        {instrument.active && market && (
+          <Can permission="ORDER_CREATE">
+            <Button variant="secondary" data-testid="order-jump" onClick={onOrder}>
+              Emir ver
+            </Button>
+          </Can>
         )}
       </div>
     </header>
@@ -123,21 +142,15 @@ function PriceHistoryBody({ symbol, data, error, loading, reload }) {
   return <PriceChart symbol={symbol} prices={data} />;
 }
 
-function PersonalHolding({ instrumentId }) {
-  const { data, error } = useApi(async () => {
-    const portfolios = await getPortfolios();
-    const personal = portfolios.find(({ leagueId }) => leagueId === null); // ligi olmayan portföy kişiseldir
-    const { holdings } = await getPortfolio(personal.id);
-    return holdings.find((holding) => holding.instrumentId === instrumentId)?.quantity ?? 0;
-  }, [instrumentId]);
+// Emir formunda seçili portföydeki adet. Okunamadıysa eski sayı yerine bu yazılır.
+function Holding({ instrumentId, portfolio: { selected, detail, error } }) {
+  const holding = detail.data?.holdings.find((item) => item.instrumentId === instrumentId);
+  const quantity = detail.data && `${formatQuantity(holding?.quantity ?? 0)} adet`;
 
   return (
     <div>
-      <dt>Kişisel portföyünde</dt>
-      <dd data-testid="instrument-holding">
-        {data !== undefined && `${formatQuantity(data)} adet`}
-        {error && 'Okunamadı'}
-      </dd>
+      <dt>{selected?.leagueName ? `${selected.leagueName} portföyünde` : 'Kişisel portföyünde'}</dt>
+      <dd data-testid="instrument-holding">{error || detail.error ? 'Okunamadı' : quantity}</dd>
     </div>
   );
 }

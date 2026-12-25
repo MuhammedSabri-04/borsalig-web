@@ -137,6 +137,11 @@
     max-height: 100dvh;
   }
 
+  /* Üst çubuk hep görünür: sayfa bir yere kendiliğinden kayınca (odak, "Emir ver") orası çubuğun altında kalmasın */
+  :root {
+    scroll-padding-top: 5rem;
+  }
+
   .sidebar-top {
     padding: 10px 8px 10px 16px;
   }
@@ -160,6 +165,7 @@
   }
 
   .content {
+    max-width: none;
     padding: 20px 16px 40px;
   }
 }

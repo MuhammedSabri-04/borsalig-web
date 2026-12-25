@@ -1,0 +1,37 @@
+/* P-11.6 */
+.quantity {
+  --button-width: clamp(48px, 15vw, 60px);
+  display: grid;
+  grid-template-columns: var(--button-width) minmax(0, 1fr) var(--button-width);
+  gap: 10px;
+}
+
+/* En uzun adet (2.147.483.647) küçük telefonda da kesilmeden görünür */
+.quantity input {
+  height: 56px;
+  padding: 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.quantity button {
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--color-input);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.quantity button:hover {
+  border-color: var(--color-primary);
+}
+
+.quantity button[aria-disabled='true'] {
+  border-color: var(--color-line);
+  color: var(--color-text-soft);
+  cursor: default;
+}

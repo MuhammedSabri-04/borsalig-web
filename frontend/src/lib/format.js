@@ -1,7 +1,9 @@
-// P-11.2 – Sayı ve zaman yazımı: 1.234,56 ₺ · +%2,35 · 24.12.2026 14:05, P-11.5 – grafik ve piyasa saatleri
+// P-11.2 – Sayı ve zaman yazımı: 1.234,56 ₺ · +%2,35 · 24.12.2026 14:05, P-11.5 – grafik ve piyasa saatleri,
+// P-11.6 – yazılan adedi okuma ve komisyon oranı
 const amountDigits = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const priceDigits = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const integerDigits = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
+const rateDigits = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 
 const MINUS = '−'; // Klavyedeki tire değil, eksi işareti: "+" ile aynı genişlikte
 const LIRA = '\u00a0₺'; // Bölünmez boşluk: ₺ tek başına alt satıra düşmez
@@ -52,6 +54,17 @@ export function formatPercent(value) {
 // Adet: 1.250
 export function formatQuantity(value) {
   return integerDigits.format(value);
+}
+
+// Kutuya yazılan adet: "1250" ve "1.250" aynı sayıdır. Anlaşılmayan metin NaN olur, "1,5" sessizce 15'e dönmez.
+export function parseQuantity(text) {
+  const trimmed = text.trim();
+  return /^(\d+|\d{1,3}(\.\d{3})+)$/.test(trimmed) ? Number(trimmed.replaceAll('.', '')) : NaN;
+}
+
+// Komisyon oranı: 0.002 → "binde 2" · 0.0015 → "binde 1,5" · 0 → "yok"
+export function formatCommissionRate(rate) {
+  return rate === 0 ? 'yok' : `binde ${rateDigits.format(rate * 1000)}`;
 }
 
 // "2026-12-24T14:05:33" → "24.12.2026 14:05". Backend İstanbul saatini ofsetsiz gönderir (NFR-API-08).

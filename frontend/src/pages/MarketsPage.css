@@ -102,6 +102,16 @@
     width: 100%;
   }
 
+  /* Seçili piyasanın adı ve saatleri bir satır, varlık sayısı onun altı. İki satırın yeri baştan ayrılır:
+     bilgiler gelince liste aşağı kaymaz, geri dönünce de kaldığı yerde durur. */
+  .markets-bar p span {
+    flex-basis: 100%;
+  }
+
+  .markets-bar p.markets-bar-selected {
+    min-height: calc(2lh + 2px);
+  }
+
   .instruments {
     grid-template-columns: max-content minmax(0, 1fr) max-content;
     column-gap: 14px;

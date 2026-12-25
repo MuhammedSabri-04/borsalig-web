@@ -2,7 +2,7 @@
 .instrument-header {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 4px 32px;
   padding: 8px 24px 22px;
@@ -63,8 +63,38 @@
   color: var(--color-on-primary-soft);
 }
 
-.price-history {
+.instrument-now .button {
+  margin-top: 6px;
+}
+
+.instrument-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px 32px;
   margin-top: 28px;
+}
+
+.instrument-body > .order {
+  max-width: 30rem;
+}
+
+/* Yan yana sığınca solda grafik, sağda emir formu */
+@media (width >= 64em) {
+  .instrument-body:has(.order) {
+    grid-template-columns: minmax(0, 1fr) 19rem;
+    align-items: start;
+  }
+
+  /* İki sütunun başlığı aynı hizada durur: satırları sekmelerin yüksekliği kadardır */
+  .price-history-top h2,
+  .instrument-body .order > h2 {
+    margin: 0;
+    line-height: 47px;
+  }
+
+  .instrument-now .button {
+    display: none;
+  }
 }
 
 .price-history-top {
@@ -75,13 +105,11 @@
   margin-bottom: 12px;
 }
 
+/* Sekmeler sığarsa sağda, sığmazsa alt satırda grafiğin sol kenarından başlar */
 .price-history-top p {
+  margin-right: auto;
   color: var(--color-text-soft);
   font-size: var(--text-md);
-}
-
-.price-history-top .tabs {
-  margin-left: auto;
 }
 
 /* Aralık değişti, yeni kayıtlar yolda */
@@ -127,22 +155,27 @@
     border-radius: 0;
   }
 
-  /* Dar ekranda fiyat öne çıkar: sembol küçülür, fiyat solda kendi satırındadır, yanında piyasa saatleri */
+  /* Dar ekranda fiyat öne çıkar: sembol küçülür, fiyat kendi satırındadır, altında piyasa saatleri ve "Emir ver" */
   .instrument-name h1 {
     font-size: var(--display-md);
   }
 
   .instrument-now {
-    display: flex;
     flex-basis: 100%;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    justify-items: start;
+    gap: 6px 16px;
     margin-top: 8px;
+  }
+
+  .instrument-now .button {
+    margin: 0;
   }
 
   /* Milyonluk fiyat da ekrana sığsın: küçük telefonda yazı ekranla birlikte küçülür, yine sığmazsa bölünür */
   .instrument-now .money {
+    grid-column: 1 / -1;
     font-size: min(var(--display-lg), 13vw);
     white-space: normal;
     overflow-wrap: anywhere;
