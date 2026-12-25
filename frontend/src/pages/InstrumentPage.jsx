@@ -18,7 +18,7 @@ import Tabs from '../components/Tabs.jsx';
 import { formatMarketHours, formatPrice, formatQuantity } from '../lib/format.js';
 import { useApi } from '../lib/useApi.js';
 import { usePageTitle } from '../lib/usePageTitle.js';
-import { usePortfolioChoice } from '../lib/usePortfolioChoice.js';
+import { useOrderPortfolio } from '../lib/usePortfolioChoice.js';
 import './InstrumentPage.css';
 
 const PRICE_RANGES = [60, 240, 1000].map((limit) => ({
@@ -31,7 +31,7 @@ export default function InstrumentPage() {
   const { id } = useParams();
   const instrument = useApi(() => getInstrument(id), [id], { interval: 5_000 });
   const markets = useApi(getMarkets, [], { interval: 60_000 });
-  const portfolio = usePortfolioChoice();
+  const portfolio = useOrderPortfolio();
   const orderPanel = useRef(null);
 
   if (instrument.loading) return <Loading />;

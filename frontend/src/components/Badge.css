@@ -1,4 +1,4 @@
-/* P-11.5 */
+/* P-11.5, P-11.7 – renkler */
 .badge {
   display: inline-block;
   padding: 3px 10px;
@@ -7,4 +7,20 @@
   color: var(--color-badge-gray-text);
   font-size: var(--text-sm);
   font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge-green {
+  background: var(--color-badge-green);
+  color: var(--color-badge-green-text);
+}
+
+.badge-yellow {
+  background: var(--color-badge-yellow);
+  color: var(--color-badge-yellow-text);
+}
+
+.badge-red {
+  background: var(--color-badge-red);
+  color: var(--color-badge-red-text);
 }

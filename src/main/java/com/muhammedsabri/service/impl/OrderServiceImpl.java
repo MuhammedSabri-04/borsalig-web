@@ -1,4 +1,4 @@
-// P-7.3 – Emir servisi: alım, satım, ret ve blokaj, P-7.4 – liste ve iptal, P-7.5 – bekleyen emir, P-8.1 – lig kilidi, P-9.2 – bekleyen emrin bildirimi
+// P-7.3 – Emir servisi: alım, satım, ret ve blokaj, P-7.4 – liste ve iptal, P-7.5 – bekleyen emir, P-8.1 – lig kilidi, P-9.2 – bekleyen emrin bildirimi, P-11.7 – listede durum süzgeci
 package com.muhammedsabri.service.impl;
 
 import java.math.BigDecimal;
@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.muhammedsabri.dto.DtoOrder;
 import com.muhammedsabri.dto.DtoOrderIU;
+import com.muhammedsabri.dto.DtoOrderQueryIU;
 import com.muhammedsabri.dto.DtoPage;
 import com.muhammedsabri.dto.DtoPageIU;
 import com.muhammedsabri.exception.BaseException;
@@ -99,9 +100,9 @@ public class OrderServiceImpl implements IOrderService {
 
 	@Override
 	@Transactional(readOnly = true)
-	public DtoPage<DtoOrder> list(Long userId, Long portfolioId, DtoPageIU page) {
-		portfolioService.findOwned(portfolioId, userId);
-		Page<Order> orders = orderRepository.findByPortfolioId(portfolioId, page.toPageable(NEWEST_FIRST));
+	public DtoPage<DtoOrder> list(Long userId, DtoOrderQueryIU query, DtoPageIU page) {
+		portfolioService.findOwned(query.portfolioId(), userId);
+		Page<Order> orders = orderRepository.search(query.portfolioId(), query.status(), page.toPageable(NEWEST_FIRST));
 		// Fiyat ve komisyon işlem kaydındadır: sayfadaki emirlerin işlemleri emir başına değil, tek sorguda okunur.
 		Map<Long, Trade> trades = tradeRepository.findByOrderIdIn(orders.getContent().stream().map(Order::getId).toList())
 				.stream().collect(Collectors.toMap(trade -> trade.getOrder().getId(), Function.identity()));

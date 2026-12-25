@@ -1,4 +1,6 @@
 // P-11.6 – Emir formu: yön, portföy, adet, yaklaşık tutar (FR-TRD-01, 05, 07, 08, 10, 25, 26)
+import { useState } from 'react';
+import { Link } from 'react-router';
 import { ApiException } from '../api/client.js';
 import { createOrder } from '../api/orders.js';
 import {
@@ -24,10 +26,11 @@ const SIDES = [
   { value: 'SELL', text: label('side', 'SELL'), testid: 'order-side-sell' },
 ];
 
-// portfolio: usePortfolioChoice'un cevabı. onSent(emir): backend emri kabul etti (gerçekleşti ya da kuyruğa girdi).
+// portfolio: useOrderPortfolio'nun cevabı. onSent(emir): backend emri kabul etti (gerçekleşti ya da kuyruğa girdi).
 export default function OrderForm({ instrument, market, portfolio, onSent }) {
   const showToast = useToast();
   const { portfolios, selected, choose, detail } = portfolio;
+  const [recorded, setRecorded] = useState(false); // hataya rağmen emir listesine yazılmış olabilir mi
 
   // Okunamadıysa eski sayı gösterilmez, satışta sınır olarak da kullanılmaz: kararı backend verir.
   const current = detail.error ? undefined : detail.data;
@@ -45,6 +48,7 @@ export default function OrderForm({ instrument, market, portfolio, onSent }) {
       return { quantity: `En fazla ${formatQuantity(sellable)} adet satabilirsin` };
     },
     async submit({ side, quantity }) {
+      choose(selected.id); // emirden sonra açılan Portföy ve Emirlerim bu portföyü göstersin
       try {
         const order = await createOrder({
           portfolioId: selected.id,
@@ -55,6 +59,8 @@ export default function OrderForm({ instrument, market, portfolio, onSent }) {
         });
         onSent(order);
       } catch (error) {
+        // Reddedilen emir de nedeniyle listeye yazılır. Cevap gelmediyse emrin alınıp alınmadığı oradan anlaşılır.
+        setRecorded([422, 0].includes(error.status));
         // Yetki alındıysa form ekrandan kalkar, formun içine yazılan mesaj okunamazdı.
         if (error.status !== 403) throw error.status === 0 ? unknownResult(side) : error;
         showToast(error.message);
@@ -137,7 +143,13 @@ export default function OrderForm({ instrument, market, portfolio, onSent }) {
           {formatCommissionRate(market.commissionRate)}.
         </small>
       </div>
-      <FormError message={form.formError} testid="order-error" />
+      <FormError message={form.formError} testid="order-error">
+        {recorded && (
+          <Link to="/emirler" data-testid="go-orders">
+            Emirlerim'de gör
+          </Link>
+        )}
+      </FormError>
       <Button type="submit" busy={form.busy} data-testid="order-submit">
         {submitText(form.busy, market.open)}
       </Button>

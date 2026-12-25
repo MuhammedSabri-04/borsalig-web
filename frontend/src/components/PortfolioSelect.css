@@ -1,0 +1,11 @@
+/* P-11.7 */
+.portfolio-select {
+  width: 20rem;
+  max-width: 100%;
+}
+
+@media (width < 56.25em) {
+  .portfolio-select {
+    width: 100%;
+  }
+}

@@ -128,7 +128,7 @@ IOrderController + impl/OrderControllerImpl (@RequestMapping("/api/v1/orders")):
 
 ### P-7.4 – Emir listesi ve iptal
 ```text
-- DtoOrderQueryIU(Long portfolioId): @NotNull "Portföy boş olamaz". Sorgu parametresi kuralı P-6.1.
+- DtoOrderQueryIU(Long portfolioId): @NotNull "Portföy boş olamaz". Sorgu parametresi kuralı P-6.1. (Faz 9, P-11.7: isteğe bağlı OrderStatus status eklendi, sorgu search(portfolioId, status, Pageable) oldu.)
 - OrderRepository: Page<Order> findByPortfolioId(Long portfolioId, Pageable), instrument @EntityGraph ile. TradeRepository: List<Trade> findByOrderIdIn(Collection<Long>). Sayfadaki emirlerin işlemleri tek sorguda okunur.
 - IOrderService:
   - DtoPage<DtoOrder> list(Long userId, Long portfolioId, DtoPageIU page), @Transactional(readOnly = true): findOwned, sonra createdAt ve id ile yeniden eskiye. Dört durum da listededir (FR-TRD-18).

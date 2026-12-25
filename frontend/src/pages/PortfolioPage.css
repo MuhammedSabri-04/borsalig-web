@@ -1,0 +1,171 @@
+/* P-11.7 – Solda toplam varlık, sağda onu oluşturan parçalar. Dar ekranda mobil tasarımdaki gibi alt alta. */
+.portfolio-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+  margin-bottom: 20px;
+  transition: opacity 0.15s 0.15s;
+}
+
+/* Başka portföy seçildi, değerleri yolda */
+.portfolio-summary[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+.portfolio-total {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  padding: 22px 24px;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.portfolio-total .money {
+  font-size: var(--display-lg);
+  line-height: 0.95;
+}
+
+.portfolio-total p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+}
+
+.portfolio-total .portfolio-soft {
+  color: var(--color-on-primary-soft);
+}
+
+.portfolio-parts {
+  display: grid;
+  align-content: center;
+  padding: 12px 20px;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--color-surface-soft);
+}
+
+.portfolio-parts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+}
+
+.portfolio-parts dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Nakdin iki parçası, üstündeki "Nakit" satırına bağlı */
+.portfolio-parts .portfolio-cash-part {
+  padding-left: 16px;
+}
+
+.portfolio-parts div:last-child {
+  font-weight: 700;
+}
+
+.holdings {
+  grid-template-columns: repeat(6, auto);
+}
+
+/* Fiyat rakamlarla aynı hizada biter, ok için ayrılan yer dışarıda kalır */
+.holdings th.cell-price {
+  padding-right: 22px;
+}
+
+.holdings .cell-value {
+  font-weight: 600;
+}
+
+.holdings .cell-profit small {
+  color: inherit;
+}
+
+@media (width < 64em) {
+  .holdings tbody tr {
+    grid-template-columns: minmax(0, 1fr) fit-content(65%);
+    grid-template-areas:
+      'symbol value'
+      'quantity profit'
+      'cost price';
+  }
+
+  .holdings .cell-symbol {
+    grid-area: symbol;
+  }
+
+  .holdings .cell-quantity {
+    grid-area: quantity;
+  }
+
+  .holdings .cell-cost {
+    grid-area: cost;
+  }
+
+  .holdings .cell-price {
+    grid-area: price;
+  }
+
+  .holdings .cell-value {
+    grid-area: value;
+  }
+
+  .holdings .cell-profit {
+    grid-area: profit;
+  }
+
+  .holdings .cell-value,
+  .holdings .cell-price,
+  .holdings .cell-profit {
+    text-align: right;
+  }
+
+  .holdings .cell-cost,
+  .holdings .cell-price {
+    color: var(--color-text-soft);
+    font-size: var(--text-sm);
+  }
+
+  .holdings .cell-symbol small {
+    display: none;
+  }
+
+  /* Ok rakamın soluna geçer: fiyat, üstündeki değerlerle aynı hizada biter */
+  .holdings .live-price {
+    display: inline-flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+  }
+
+  .holdings .live-price svg {
+    position: static;
+    transform: none;
+  }
+}
+
+@media (width < 56.25em) {
+  .portfolio-summary {
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0 -16px;
+  }
+
+  .portfolio-total {
+    padding: 16px;
+    border-radius: 0;
+  }
+
+  /* Milyonluk değer küçük telefonda ekranla birlikte küçülür, yine sığmazsa bölünür */
+  .portfolio-total .money {
+    font-size: min(var(--display-lg), 13vw);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .portfolio-parts {
+    padding: 8px 16px;
+    border-radius: 0;
+  }
+}

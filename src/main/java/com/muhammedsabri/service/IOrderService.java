@@ -1,10 +1,11 @@
-// P-7.3 – Emir servisi sözleşmesi, P-7.4 – liste ve iptal, P-7.5 – bekleyen emrin işlenmesi, P-8.1 – toplu iptal
+// P-7.3 – Emir servisi sözleşmesi, P-7.4 – liste ve iptal, P-7.5 – bekleyen emrin işlenmesi, P-8.1 – toplu iptal, P-11.7 – listede durum süzgeci
 package com.muhammedsabri.service;
 
 import java.util.Collection;
 
 import com.muhammedsabri.dto.DtoOrder;
 import com.muhammedsabri.dto.DtoOrderIU;
+import com.muhammedsabri.dto.DtoOrderQueryIU;
 import com.muhammedsabri.dto.DtoPage;
 import com.muhammedsabri.dto.DtoPageIU;
 
@@ -14,8 +15,8 @@ public interface IOrderService {
 	// olarak saklanır ve OrderRejectedException fırlatılır (422).
 	DtoOrder createOrder(Long userId, DtoOrderIU request);
 
-	// Portföyün dört durumdaki bütün emirleri, yeniden eskiye.
-	DtoPage<DtoOrder> list(Long userId, Long portfolioId, DtoPageIU page);
+	// Portföyün emirleri, yeniden eskiye. Durum seçilmemişse dört durumdaki emirler de gelir.
+	DtoPage<DtoOrder> list(Long userId, DtoOrderQueryIU query, DtoPageIU page);
 
 	// Sadece PENDING emir iptal edilir, blokajı çözülür.
 	DtoOrder cancel(Long userId, Long orderId);

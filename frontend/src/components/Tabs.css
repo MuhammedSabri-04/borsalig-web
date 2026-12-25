@@ -45,6 +45,7 @@
 
 /* Çerçeveli: grafiğin aralığı gibi küçük seçimler */
 .tabs-box {
+  flex-wrap: wrap;
   border: 1.5px solid var(--color-input);
   border-radius: var(--radius);
 }
@@ -79,7 +80,7 @@
   }
 
   .tabs-box button {
-    flex: 1 1 0;
+    flex: 1 1 auto;
     padding: 4px;
   }
 }

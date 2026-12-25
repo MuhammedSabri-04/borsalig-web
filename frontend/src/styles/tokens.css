@@ -18,6 +18,7 @@
   --color-text-soft: #4e656c;
   --color-line: #cfdbde;
   --color-input: #7f969c;
+  --color-backdrop: rgb(7 52 63 / 0.55); /* onay penceresinin arkası */
 
   /* Kâr ve zarar */
   --color-profit: #0a6b3d;

@@ -1,4 +1,4 @@
-// P-7.6 – Emir kuralları: alım, satım, ret, blokaj, liste, iptal ve kuyruk, P-8.6 – lig bitince toplu iptal ve kilit, P-9.5 – bekleyen emrin bildirimi
+// P-7.6 – Emir kuralları: alım, satım, ret, blokaj, liste, iptal ve kuyruk, P-8.6 – lig bitince toplu iptal ve kilit, P-9.5 – bekleyen emrin bildirimi, P-11.7 – durum süzgeci
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -34,9 +35,12 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import com.muhammedsabri.dto.DtoOrder;
 import com.muhammedsabri.dto.DtoOrderIU;
+import com.muhammedsabri.dto.DtoOrderQueryIU;
+import com.muhammedsabri.dto.DtoPage;
 import com.muhammedsabri.dto.DtoPageIU;
 import com.muhammedsabri.exception.BaseException;
 import com.muhammedsabri.exception.ErrorMessage;
@@ -777,13 +781,32 @@ class OrderServiceImplTest {
 			orders.get(i).setId(i + 1L);
 		}
 		DtoPageIU page = new DtoPageIU(null, null);
-		when(orderRepository.findByPortfolioId(eq(PORTFOLIO), any())).thenReturn(new PageImpl<>(orders));
+		when(orderRepository.search(eq(PORTFOLIO), isNull(), any())).thenReturn(new PageImpl<>(orders));
 		// İşlemler emirlerle aynı sırada gelmek zorunda değildir.
 		when(tradeRepository.findByOrderIdIn(List.of(1L, 2L, 3L))).thenReturn(trades.reversed());
 
-		assertThat(service.list(USER, PORTFOLIO, page).content()).extracting(DtoOrder::id, DtoOrder::price)
+		assertThat(service.list(USER, new DtoOrderQueryIU(PORTFOLIO, null), page).content())
+				.extracting(DtoOrder::id, DtoOrder::price)
 				.containsExactly(tuple(1L, new BigDecimal("100.0000")), tuple(2L, new BigDecimal("120.0000")),
 						tuple(3L, null));
+	}
+
+	// Süzmeyi veritabanı yapar: serviste süzülseydi sadece açılan sayfa süzülür, toplam sayı yanlış olurdu.
+	@Test
+	@DisplayName("FR-TRD-18 seçilen durum sorguya gider, toplam sayı ve sayfa sayısı süzülmüş listenindir")
+	void listeDurumaGoreSuzulur() {
+		marketOpen(false);
+		buy(3);
+		orders.getFirst().setId(1L);
+		when(orderRepository.search(eq(PORTFOLIO), eq(OrderStatus.PENDING), any()))
+				.thenReturn(new PageImpl<>(orders, PageRequest.of(0, 1), 7));
+
+		DtoPage<DtoOrder> result = service.list(USER, new DtoOrderQueryIU(PORTFOLIO, OrderStatus.PENDING),
+				new DtoPageIU(0, 1));
+
+		assertThat(result.content()).extracting(DtoOrder::status).containsExactly(OrderStatus.PENDING);
+		assertThat(result.totalElements()).isEqualTo(7);
+		assertThat(result.totalPages()).isEqualTo(7);
 	}
 
 	// ---- Yardımcılar ----

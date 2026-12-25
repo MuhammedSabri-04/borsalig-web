@@ -1,9 +1,11 @@
-// P-7.7 – Emir verme, liste ve iptal (API üzerinden, gerçek PostgreSQL ile)
+// P-7.7 – Emir verme, liste ve iptal (API üzerinden, gerçek PostgreSQL ile), P-11.7 – listede durum süzgeci
 package com.muhammedsabri.integration.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.muhammedsabri.model.OrderSide;
@@ -309,6 +312,44 @@ class OrderControllerTest extends TradingIntegrationTest {
 		assertInvariants(ali.portfolioId());
 	}
 
+	// Verilme sırası: gerçekleşen alım, bekleyen satış, reddedilen alım, bekleyen alım, iptal edilen alım, bekleyen alım.
+	@Test
+	@DisplayName("FR-TRD-18 / NFR-API-04 status süzgeci sadece o durumdaki emirleri yeniden eskiye ve doğru toplam sayıyla döner")
+	void durumaGoreListe() throws Exception {
+		instrumentId = addInstrument(addMarket("10:00", "18:00", true), addSector());
+		buy(10);
+		clock.set(LOGIN.plusHours(8));
+		sell(6);
+		buy(1000);
+		buy(5);
+		cancel(ali, orderId(buy(4))).andExpect(status().isOk());
+		buy(3);
+
+		assertOrders("PENDING", 3, 5, 6);
+		assertOrders("FILLED", 10);
+		assertOrders("REJECTED", 1000);
+		assertOrders("CANCELLED", 4);
+		// Boş gönderilen parametre gönderilmemiş sayılır.
+		orders("&status=").andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(6));
+		orders("").andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(6));
+
+		// Sayfalar süzülmüş listenindir, ikinci sayfada sıradaki bekleyen emir vardır.
+		orders("&status=PENDING&size=2&page=1").andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.content[*].quantity", contains(6)))
+				.andExpect(jsonPath("$.data.totalElements").value(3))
+				.andExpect(jsonPath("$.data.totalPages").value(2));
+	}
+
+	@ParameterizedTest(name = "{0}")
+	@ValueSource(strings = { "ACIK", "pending", "0" })
+	@DisplayName("FR-TRD-18 / NFR-API-05 bilinmeyen status 400 alır, cevapta alan adı yazar")
+	void bilinmeyenDurum(String value) throws Exception {
+		orders("&status=" + value).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.exception.code").value("1002"))
+				.andExpect(jsonPath("$.exception.message", hasSize(1)))
+				.andExpect(jsonPath("$.exception.message[0].field").value("status"));
+	}
+
 	@Test
 	@DisplayName("FR-TRD-18 / NFR-API-04 portfolioId'siz ve hatalı sayfalı liste 400, olmayan portföy 404 alır")
 	void gecersizListeIstegi() throws Exception {
@@ -361,6 +402,14 @@ class OrderControllerTest extends TradingIntegrationTest {
 				.andExpect(jsonPath("$.exception.message").value("Emir bulunamadı"));
 		orders("").andExpect(jsonPath("$.data.content[*].status", contains("CANCELLED", "FILLED")));
 		assertInvariants(ali.portfolioId());
+	}
+
+	// Adetler her emirde farklıdır, hangi emirlerin hangi sırayla geldiği onlardan anlaşılır.
+	private void assertOrders(String orderStatus, Integer... quantities) throws Exception {
+		orders("&status=" + orderStatus).andExpect(status().isOk())
+				.andExpect(jsonPath("$.data.content[*].quantity", contains(quantities)))
+				.andExpect(jsonPath("$.data.content[*].status", everyItem(is(orderStatus))))
+				.andExpect(jsonPath("$.data.totalElements").value(quantities.length));
 	}
 
 	private ResultActions orders(String params) throws Exception {

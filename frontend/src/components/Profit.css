@@ -1,0 +1,8 @@
+/* P-11.7 */
+.profit {
+  color: var(--color-profit);
+}
+
+.loss {
+  color: var(--color-loss);
+}

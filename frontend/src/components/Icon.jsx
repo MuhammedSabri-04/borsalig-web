@@ -3,6 +3,8 @@ const SHAPES = {
   home: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   markets: <path d="M4 17l5-6 4 3 7-8M15 6h5v5" />,
+  portfolio: <path d="M4 8h16v11H4zM9 8V5h6v3M4 13h16" />,
+  orders: <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />,
   search: (
     <>
       <circle cx="11" cy="11" r="6.5" />

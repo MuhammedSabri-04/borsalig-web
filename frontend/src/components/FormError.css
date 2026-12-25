@@ -11,3 +11,12 @@
 .form-error svg {
   flex: none;
 }
+
+/* Bağlantının altındaki boşluk kutununkiyle birleşir: parmakla basılacak yükseklik kutuyu uzatmaz */
+.form-error a {
+  display: inline-block;
+  margin-bottom: -12px;
+  padding: 12px 0;
+  color: inherit;
+  font-weight: 700;
+}

@@ -122,6 +122,20 @@
   overflow-wrap: anywhere;
 }
 
+.order-next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.order-next > * {
+  flex: 1 1 auto;
+}
+
+.order-next > button {
+  flex-basis: 100%;
+}
+
 .order-unavailable {
   color: var(--color-text-soft);
 }

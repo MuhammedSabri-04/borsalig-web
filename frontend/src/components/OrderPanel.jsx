@@ -1,5 +1,6 @@
-// P-11.6 – Varlık detayındaki emir bölümü: form, emir gidince yerine sonucu
+// P-11.6 – Varlık detayındaki emir bölümü: form, emir gidince yerine sonucu, P-11.7 – sonuçtan portföye ve emirlere geçiş
 import { useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { formatDateTime, formatMoney, formatPrice, formatQuantity } from '../lib/format.js';
 import { portfolioName } from '../lib/usePortfolioChoice.js';
 import Button from './Button.jsx';
@@ -102,9 +103,17 @@ function OrderResult({ order, portfolio, onNew }) {
           {formatDateTime(filled ? order.executedAt : order.createdAt)}
         </Fact>
       </dl>
-      <Button variant="secondary" data-testid="order-new" onClick={onNew}>
-        Yeni emir ver
-      </Button>
+      <div className="order-next">
+        <Link className="button button-secondary" to="/emirler" data-testid="go-orders">
+          Emirlerim
+        </Link>
+        <Link className="button button-primary" to="/portfoy" data-testid="go-portfolio">
+          Portföye git
+        </Link>
+        <Button variant="secondary" data-testid="order-new" onClick={onNew}>
+          Yeni emir ver
+        </Button>
+      </div>
     </div>
   );
 }

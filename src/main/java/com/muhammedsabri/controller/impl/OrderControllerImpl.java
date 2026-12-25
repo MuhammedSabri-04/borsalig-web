@@ -46,7 +46,7 @@ public class OrderControllerImpl extends RestBaseController implements IOrderCon
 	@PreAuthorize("hasAuthority('PORTFOLIO_READ')")
 	public RootEntity<DtoPage<DtoOrder>> list(@Valid @ParameterObject DtoOrderQueryIU query,
 			@Valid @ParameterObject DtoPageIU page, @AuthenticationPrincipal User currentUser) {
-		return ok(orderService.list(currentUser.getId(), query.portfolioId(), page));
+		return ok(orderService.list(currentUser.getId(), query, page));
 	}
 
 	@Override

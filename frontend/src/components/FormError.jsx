@@ -2,13 +2,17 @@
 import Icon from './Icon.jsx';
 import './FormError.css';
 
-export default function FormError({ message, testid }) {
+// children: mesajın altında, hatanın ayrıntısına giden bağlantı
+export default function FormError({ message, testid, children }) {
   if (!message) return null;
 
   return (
-    <p className="form-error" role="alert" data-testid={testid}>
+    <div className="form-error" role="alert">
       <Icon name="warning" size={20} />
-      {message}
-    </p>
+      <div>
+        <p data-testid={testid}>{message}</p>
+        {children}
+      </div>
+    </div>
   );
 }

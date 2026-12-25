@@ -1,0 +1,131 @@
+/* P-11.7 */
+.orders-list {
+  outline: none;
+}
+
+.orders-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 24px;
+  padding: 12px 0;
+}
+
+.orders-bar p {
+  margin-left: auto;
+  min-height: 1lh; /* sayı gelince liste aşağı kaymasın */
+  color: var(--color-text-soft);
+}
+
+.orders {
+  grid-template-columns: repeat(4, auto) minmax(0, 1fr) repeat(2, auto);
+}
+
+.trades {
+  grid-template-columns: repeat(6, auto);
+}
+
+.orders .cell-detail {
+  overflow-wrap: anywhere; /* olağanüstü büyük tutar yandaki sütunun üstüne taşmasın */
+}
+
+.trades .cell-time {
+  text-align: right;
+}
+
+.orders td.cell-time,
+.trades td.cell-time {
+  color: var(--color-text-soft);
+}
+
+@media (width < 64em) {
+  .orders tbody tr,
+  .trades tbody tr {
+    grid-template-columns: max-content max-content minmax(0, 1fr) max-content;
+  }
+
+  .orders tbody tr {
+    grid-template-areas:
+      'symbol side quantity status'
+      'detail detail detail detail'
+      'time time time time';
+  }
+
+  .orders tbody tr:has(.button) {
+    row-gap: 6px;
+    grid-template-areas:
+      'symbol side quantity status'
+      'detail detail detail action'
+      'time time time action';
+  }
+
+  /* Zaman ve komisyon ikinci satırı paylaşır, biri solda biri sağda. Yerleri satırın tamamıdır:
+     tek sütuna konsalardı üstteki sütunları genişletirlerdi. */
+  .trades tbody tr {
+    grid-template-areas:
+      'symbol side quantity price'
+      'time time time time';
+  }
+
+  .orders .cell-symbol,
+  .trades .cell-symbol {
+    grid-area: symbol;
+  }
+
+  .orders .cell-side,
+  .trades .cell-side {
+    grid-area: side;
+  }
+
+  .orders .cell-quantity,
+  .trades .cell-quantity {
+    grid-area: quantity;
+  }
+
+  .orders .cell-status {
+    grid-area: status;
+    text-align: right;
+  }
+
+  .orders .cell-detail {
+    grid-area: detail;
+  }
+
+  .orders .cell-time,
+  .trades .cell-time {
+    grid-area: time;
+    justify-self: start;
+    font-size: var(--text-sm);
+  }
+
+  .orders .cell-action {
+    grid-area: action;
+  }
+
+  .orders .cell-action:empty {
+    display: none;
+  }
+
+  .trades .cell-price {
+    grid-area: price;
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .trades .cell-commission {
+    grid-area: time;
+    justify-self: end;
+    color: var(--color-text-soft);
+    font-size: var(--text-sm);
+  }
+}
+
+@media (width < 56.25em) {
+  .orders-bar .tabs {
+    flex-basis: 100%;
+  }
+
+  .orders-bar p {
+    margin-left: 0;
+  }
+}

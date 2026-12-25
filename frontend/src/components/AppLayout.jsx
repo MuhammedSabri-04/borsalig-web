@@ -15,6 +15,8 @@ const MENU = [
     items: [
       { name: 'home', to: '/', text: 'Ana sayfa', icon: 'home' },
       { name: 'markets', to: '/piyasalar', detail: '/varliklar', text: 'Piyasalar', icon: 'markets' },
+      { name: 'portfolio', to: '/portfoy', text: 'Portföy', icon: 'portfolio', permission: 'PORTFOLIO_READ' },
+      { name: 'orders', to: '/emirler', text: 'Emirlerim', icon: 'orders', permission: 'PORTFOLIO_READ' },
     ],
   },
 ];

@@ -1,4 +1,4 @@
-// P-4.3 – Order repository'si, P-7.4 – portföyün emirleri, P-7.5 – bekleyen emirler, P-8.1 – emrin ligi, P-10.2 – kullanıcının emri var mı
+// P-4.3 – Order repository'si, P-7.4 – portföyün emirleri, P-7.5 – bekleyen emirler, P-8.1 – emrin ligi, P-10.2 – kullanıcının emri var mı, P-11.7 – durum süzgeci
 package com.muhammedsabri.repository;
 
 import java.util.Collection;
@@ -16,8 +16,10 @@ import com.muhammedsabri.model.OrderStatus;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
+	// status null ise bütün durumlar gelir (FR-TRD-18).
 	@EntityGraph(attributePaths = "instrument")
-	Page<Order> findByPortfolioId(Long portfolioId, Pageable pageable);
+	@Query("select o from Order o where o.portfolio.id = :portfolioId and (:status is null or o.status = :status)")
+	Page<Order> search(Long portfolioId, OrderStatus status, Pageable pageable);
 
 	// Sadece id'ler: her emir kendi transaction'ında yeniden okunur (FR-TRD-20). Sıra verilme sırasıdır.
 	@Query("""
