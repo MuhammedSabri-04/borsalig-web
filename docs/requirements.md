@@ -79,7 +79,7 @@ Kayıt, giriş, çıkış, kimlik doğrulaması (JWT) ve kullanıcının kendi p
 
 | No | Gereksinim | Yetki | Kabul kriteri | İlgili |
 |---|---|---|---|---|
-| FR-AUTH-01 | Ziyaretçi e-posta, şifre ve görünen adla kayıt olur | Girişsiz | 200. Kullanıcı aktif olarak oluşur, rolü Yatırımcı'dır. Cevap giriş cevabıyla (FR-AUTH-05) aynıdır, kullanıcı ayrıca giriş yapmadan devam eder | B1 |
+| FR-AUTH-01 | Ziyaretçi e-posta, şifre ve görünen adla kayıt olur | Girişsiz | 200. Kullanıcı aktif olarak oluşur, rolü Yatırımcı'dır. Cevap giriş cevabıyla (FR-AUTH-05) aynıdır, istemci isterse ayrıca giriş istemeden devam eder. Web arayüzü kayıttan sonra giriş sayfasını açar (25 Ara) | B1 |
 | FR-AUTH-02 | Kayıtta rol seçilemez | Girişsiz | İstekte `role` alanı olsa bile (ör. `ADMIN`) oluşan kullanıcının rolü Yatırımcı'dır. Alan yok sayılır, hata verilmez | B4 |
 | FR-AUTH-03 | Aynı e-postayla ikinci kayıt reddedilir | Girişsiz | 409. E-posta büyük/küçük harfe duyarsız karşılaştırılır: `Ali@x.com` kayıtlıyken `ali@x.com` 409 | — |
 | FR-AUTH-04 | Kayıt alanları doğrulanır | Girişsiz | Geçersiz e-posta biçimi, 8 karakterden kısa ya da 72 bayttan uzun şifre (UTF-8; Türkçe harf 2 bayt, BCrypt'in sınırı), boş ya da 50 karakterden uzun görünen ad 400 alır; `ApiError` hangi alanın hatalı olduğunu listeler | B10 |

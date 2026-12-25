@@ -1,0 +1,139 @@
+/* P-11.5 */
+.markets-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 12px 0;
+}
+
+.markets-bar p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  min-height: 1lh; /* varlık sayısı gelince liste aşağı kaymasın */
+  color: var(--color-text-soft);
+}
+
+.markets-bar strong {
+  color: var(--color-text);
+}
+
+.market-open {
+  color: var(--color-profit);
+}
+
+/* Sütun genişliğini bütün satırların en uzunu belirler: satırlar üstteki sütunları kullanır (subgrid). */
+.instruments {
+  display: grid;
+  grid-template-columns: minmax(6rem, 1fr) minmax(0, 3fr) minmax(max-content, 1.5fr) minmax(max-content, 1.5fr) max-content;
+  column-gap: 24px;
+  transition: opacity 0.15s 0.15s;
+}
+
+.instruments-head,
+.instruments ul,
+.instruments li,
+.instruments a {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+/* Süzgeç değişti, yeni liste yolda */
+.instruments[aria-busy='true'] {
+  opacity: 0.5;
+}
+
+.instruments-head {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--color-input);
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* Fiyat rakamlarla aynı hizada biter, ok için ayrılan yer dışarıda kalır */
+.instruments-head span:last-child {
+  padding-right: 22px;
+}
+
+.instruments-head span:last-child,
+.instruments .live-price {
+  text-align: right;
+}
+
+.instruments li {
+  border-bottom: 1px solid var(--color-line);
+}
+
+.instruments a {
+  align-items: center;
+  min-height: 52px;
+  padding: 6px 12px;
+  color: var(--color-text);
+  text-decoration: none;
+  outline-offset: -2px;
+}
+
+.instruments a:hover {
+  background: var(--color-surface-soft);
+}
+
+.instruments-symbol {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.instruments-narrow {
+  display: none;
+}
+
+/* Dar ekranda mobil tasarımdaki satır: sembol, ad ve altında piyasa, fiyat */
+@media (width < 56.25em) {
+  .markets-bar {
+    padding: 10px 0;
+  }
+
+  .markets-bar .select {
+    width: 100%;
+  }
+
+  .instruments {
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    column-gap: 14px;
+    margin: 0 -16px;
+    border-top: 1px solid var(--color-line);
+  }
+
+  .instruments-head,
+  .instruments-wide {
+    display: none;
+  }
+
+  .instruments a {
+    min-height: 60px;
+    padding: 8px 16px;
+  }
+
+  .instruments-narrow {
+    display: block;
+    color: var(--color-text-soft);
+    font-size: var(--text-sm);
+  }
+}
+
+/* Telefonda yazısını çok büyüten kullanıcı (em yazıyla birlikte büyür): fiyat adın altına iner */
+@media (width < 17em) {
+  .instruments {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .instruments .live-price {
+    grid-column: 2;
+    text-align: left;
+  }
+}

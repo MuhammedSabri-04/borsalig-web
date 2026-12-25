@@ -2,6 +2,16 @@
 const SHAPES = {
   home: <path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  markets: <path d="M4 17l5-6 4 3 7-8M15 6h5v5" />,
+  search: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M16 16l5 5" />
+    </>
+  ),
+  back: <path d="M19 12H5M11 6l-6 6 6 6" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7" />,
+  chevronDown: <path d="M5 9l7 7 7-7" />,
   eye: (
     <>
       <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />

@@ -78,9 +78,8 @@
   color: var(--color-on-primary);
 }
 
-/* Açık olan sayfa, lig sıralamasındaki "Sen" satırı gibi sol kenardan çıkan kehribar çubuktur.
-   "active" sınıfını NavLink kendisi ekler. */
-.sidebar a.active {
+/* Açık olan sayfa, lig sıralamasındaki "Sen" satırı gibi sol kenardan çıkan kehribar çubuktur. */
+.sidebar a[aria-current] {
   background: var(--color-accent);
   color: var(--color-text);
   font-weight: 700;
@@ -120,6 +119,11 @@
   max-width: var(--content-width);
   padding: 28px 32px 48px;
   outline: none;
+  transition: opacity 0.15s 0.15s;
+}
+
+.content[aria-busy='true'] {
+  opacity: 0.5;
 }
 
 @media (width < 56.25em) {

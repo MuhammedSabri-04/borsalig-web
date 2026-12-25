@@ -1,0 +1,14 @@
+/* P-11.5 */
+.empty-state {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  padding: 40px 12px;
+}
+
+.empty-state h2 {
+  font-family: var(--font-display);
+  font-size: var(--display-sm);
+  font-weight: 800;
+  line-height: 1.1;
+}

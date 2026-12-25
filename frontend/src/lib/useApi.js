@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 // Kullanım:
 //   const { data, error, loading, reload } = useApi(() => getInstrument(id), [id], { interval: 5000 });
 // deps içindeki bir değer değişince veri baştan okunur.
-export function useApi(load, deps = [], { interval } = {}) {
+// keepPrevious: yeni cevap gelene kadar eski veri ekranda kalır ve stale true olur. Süzgeç değişince liste
+// bir an boşalıp dolmaz.
+export function useApi(load, deps = [], { interval, keepPrevious = false } = {}) {
   const key = JSON.stringify(deps);
   const [state, setState] = useState({ key });
   const lastRequest = useRef(0);
@@ -66,6 +68,8 @@ export function useApi(load, deps = [], { interval } = {}) {
     return read();
   }, [key, read]);
 
-  const { data, error } = state.key === key ? state : {};
-  return { data, error, loading: data === undefined && !error, reload };
+  const stale = state.key !== key;
+  const data = stale && !keepPrevious ? undefined : state.data;
+  const error = stale ? undefined : state.error;
+  return { data, error, loading: data === undefined && !error, stale: stale && data !== undefined, reload };
 }

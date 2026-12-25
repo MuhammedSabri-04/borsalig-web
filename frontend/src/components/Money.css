@@ -1,0 +1,13 @@
+/* P-11.5 */
+.money {
+  font-family: var(--font-display);
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.money span {
+  font-family: var(--font-body);
+  font-size: 0.6em;
+  font-weight: 700;
+}

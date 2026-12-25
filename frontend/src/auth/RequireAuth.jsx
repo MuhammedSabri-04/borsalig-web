@@ -5,11 +5,13 @@ import { Navigate, Outlet } from 'react-router';
 import ErrorView from '../components/ErrorView.jsx';
 import Loading from '../components/Loading.jsx';
 import { useToast } from '../components/Toast.jsx';
+import { usePageFocus } from '../lib/usePageFocus.js';
 import { useAuth } from './AuthContext.jsx';
 
 // Bütün sayfaların üstünde durur: kullanıcı okunana kadar hiçbir sayfa çizilmez.
 export function SessionGate() {
   const { status, error, loadUser } = useAuth();
+  usePageFocus();
 
   if (status === 'loading') return <Loading />;
   if (status === 'error') return <ErrorView error={error} onRetry={loadUser} />;

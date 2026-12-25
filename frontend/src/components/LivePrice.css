@@ -1,0 +1,22 @@
+/* P-11.5 – Okun yeri hep ayrılır: ok gelince rakamlar kaymaz */
+.live-price {
+  position: relative;
+  padding-right: 22px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.live-price svg {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+.live-price.up {
+  color: var(--color-profit);
+}
+
+.live-price.down {
+  color: var(--color-loss);
+}

@@ -1,6 +1,6 @@
 // P-11.3 – Girişten sonraki sayfaların kabuğu: solda menü, sağda açık olan sayfa
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { Link, Outlet, ScrollRestoration, useLocation, useNavigation } from 'react-router';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { label } from '../lib/labels.js';
 import Icon from './Icon.jsx';
@@ -8,18 +8,34 @@ import Logo from './Logo.jsx';
 import './AppLayout.css';
 
 // permission: öğeyi görmek için gereken yetki kodu. Yazılmamışsa giriş yapan herkes görür.
+// detail: öğenin alt sayfaları. Varlık detayındayken de menüde Piyasalar açık görünür.
 // Sadece sayfası hazır olan öğe eklenir, boş sayfaya giden bağlantı olmaz.
-const MENU = [{ items: [{ name: 'home', to: '/', text: 'Ana sayfa', icon: 'home' }] }];
+const MENU = [
+  {
+    items: [
+      { name: 'home', to: '/', text: 'Ana sayfa', icon: 'home' },
+      { name: 'markets', to: '/piyasalar', detail: '/varliklar', text: 'Piyasalar', icon: 'markets' },
+    ],
+  },
+];
+
+// Adres öğenin sayfası ya da onun alt sayfası mı
+function isCurrent({ to, detail }, pathname) {
+  if (to === '/') return pathname === '/';
+  return [to, detail].some((path) => path && `${pathname}/`.startsWith(`${path}/`));
+}
 
 export default function AppLayout() {
   const { user, can, logout } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
+  const { state: navigationState } = useNavigation();
   const [menuOpen, setMenuOpen] = useState(false); // sadece dar ekranda, menü düğmesiyle
 
-  // Dar ekranda bir sayfaya gidilince menü kapanır.
+  // Dar ekranda bir sayfaya gidilince menü kapanır. key her tıklamada değişir, adres değişmese de: menüden
+  // açık olan sayfaya basılınca da menü kapanır.
   useEffect(() => {
     setMenuOpen(false);
-  }, [pathname]);
+  }, [key]);
 
   // Yetkisi olmayan öğe görünmez, öğesi kalmayan grubun başlığı da görünmez.
   const groups = MENU.map((group) => ({
@@ -56,10 +72,14 @@ export default function AppLayout() {
                 <ul aria-label={group.title}>
                   {group.items.map((item) => (
                     <li key={item.name}>
-                      <NavLink to={item.to} end={item.to === '/'} data-testid={`nav-${item.name}`}>
+                      <Link
+                        to={item.to}
+                        aria-current={isCurrent(item, pathname) ? 'page' : undefined}
+                        data-testid={`nav-${item.name}`}
+                      >
                         <Icon name={item.icon} />
                         {item.text}
-                      </NavLink>
+                      </Link>
                     </li>
                   ))}
                 </ul>
@@ -77,7 +97,8 @@ export default function AppLayout() {
         </div>
       </header>
 
-      <main id="content" className="content" tabIndex={-1}>
+      {/* aria-busy: gidilen sayfanın kodu iniyor (lazy), o sırada açık olan sayfa soluklaşır */}
+      <main id="content" className="content" tabIndex={-1} aria-busy={navigationState === 'loading'}>
         <Outlet />
       </main>
       <ScrollRestoration />

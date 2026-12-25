@@ -1,4 +1,4 @@
-// P-11.2 – Sayı ve zaman yazımı: 1.234,56 ₺ · +%2,35 · 24.12.2026 14:05
+// P-11.2 – Sayı ve zaman yazımı: 1.234,56 ₺ · +%2,35 · 24.12.2026 14:05, P-11.5 – grafik ve piyasa saatleri
 const amountDigits = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const priceDigits = new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const integerDigits = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 0 });
@@ -32,6 +32,11 @@ export function formatPrice(value) {
   return priceDigits.format(value) + LIRA;
 }
 
+// Grafiğin fiyat ekseni: 72,50. Her çizgide ₺ tekrarlanmaz.
+export function formatAxisPrice(value) {
+  return priceDigits.format(value);
+}
+
 // Kâr/zarar: +1.234,56 ₺ · −689,80 ₺ · 0,00 ₺
 export function formatProfit(value) {
   const text = amountDigits.format(Math.abs(value));
@@ -54,4 +59,17 @@ export function formatQuantity(value) {
 export function formatDateTime(text) {
   const [date, time] = text.split('T');
   return `${date.split('-').reverse().join('.')} ${time.slice(0, 5)}`;
+}
+
+// Grafikte yıl yazılmaz: 24.12 14:05
+export function formatShortDateTime(text) {
+  const [day, month, , time] = formatDateTime(text).split(/[. ]/);
+  return `${day}.${month} ${time}`;
+}
+
+// Piyasa saatleri. Açılış ve kapanış aynıysa piyasa gün boyu açıktır (FR-SIM-01).
+// "Hafta içi 10:00–18:00" · "Hafta içi gün boyu" · hafta sonu da açıksa "Gün boyu" ya da "Her gün 10:00–18:00"
+export function formatMarketHours({ openTime, closeTime, weekendOpen }) {
+  if (openTime === closeTime) return weekendOpen ? 'Gün boyu' : 'Hafta içi gün boyu';
+  return `${weekendOpen ? 'Her gün' : 'Hafta içi'} ${openTime.slice(0, 5)}–${closeTime.slice(0, 5)}`;
 }

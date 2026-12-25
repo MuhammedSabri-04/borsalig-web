@@ -1,0 +1,13 @@
+/* P-11.5 */
+.refresh-error {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--color-badge-yellow);
+  color: var(--color-badge-yellow-text);
+  font-size: var(--text-md);
+}
+
+.refresh-error svg {
+  flex: none;
+}

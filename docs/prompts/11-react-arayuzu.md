@@ -16,6 +16,9 @@ tags: [borsalig, ydg, pdd, prompts, react, arayuz]
 > **K11:** Web ve mobil tek tasarım dilini paylaşır (renk, yazı tipi, etiket, para biçimi, durum rozeti), yerleşimleri ayrıdır. Tasarımın kaynağı kullanıcının mobil ekran tasarımıdır.
 > **Kapsam:** Takip listesi, fiyat alarmı ve bildirim sayfaları web'de de olur. Yönetim sayfalarından sonra yapılır (P-11.12).
 
+> [!note] Kullanıcının 25 Ara kararı
+> **Kayıt:** Web'de kayıttan sonra ana sayfa değil giriş sayfası açılır, kullanıcı oradan girer. API değişmez: kayıt cevabı token taşımaya devam eder (mobil kullanıyor), web onu saklamaz.
+
 > [!note] Bu dosyanın onayıyla `requirements.md`'de değişen (24 Ara, işlendi)
 > FR-TRD-18: `GET /orders` isteğe bağlı `status` parametresi alır (`PENDING`, `FILLED`, `REJECTED`, `CANCELLED`). Bilinmeyen değer 400, verilmezse bütün emirler döner. Tasarımdaki "Tümü / Bekleyen / Gerçekleşen / Red" süzgeci bunu istiyor. Liste sayfalı geldiği için süzme tarayıcıda yapılamaz, sadece açık sayfayı süzerdi.
 
@@ -119,12 +122,12 @@ src/api/client.js: request(method, path, {query, body, anonymous}) fonksiyonu; t
 - 403: mesaj gösterilir ve /users/me yeniden okunur, menü yeni yetkilere göre çizilir (FR-ROLE-04).
 src/api/ altında modül başına bir dosya: auth, users, markets, instruments, orders, portfolios, leagues, announcements. Diğerleri kendi prompt'unda eklenir.
 
-src/auth/AuthContext.jsx: user, permissions, can(kod), login, register, logout, refreshUser. Açılışta token varsa GET /users/me okunur; ağ hatasında token silinmez, "Tekrar dene" gösterilir. expiresAt tarayıcı saatiyle karşılaştırılmaz. Çıkışta POST /auth/logout çağrılır, sonuç ne olursa olsun token silinir. localStorage sekmeler arasında ortaktır: başka sekmede çıkış ya da başka hesapla giriş yapılırsa bu sekme de kullanıcıyı yeniden okur, ekranda eski ad kalmaz.
+src/auth/AuthContext.jsx: user, permissions, can(kod), login, logout, refreshUser. Kayıt oturum açmaz, sayfa src/api/auth.js'teki register'ı doğrudan çağırır. Açılışta token varsa GET /users/me okunur; ağ hatasında token silinmez, "Tekrar dene" gösterilir. expiresAt tarayıcı saatiyle karşılaştırılmaz. Çıkışta POST /auth/logout çağrılır, sonuç ne olursa olsun token silinir. localStorage sekmeler arasında ortaktır: başka sekmede çıkış ya da başka hesapla giriş yapılırsa bu sekme de kullanıcıyı yeniden okur, ekranda eski ad kalmaz.
 src/auth/RequireAuth.jsx: girişsizi /giris'e, yetkisi olmayanı / adresine "Bu sayfaya erişim yetkin yok" mesajıyla gönderir. Girişli kullanıcı /giris ve /kayit'a gelirse / adresine gider.
 Açılışta kullanıcı okunana kadar hiçbir sayfa çizilmez, giriş formu bir an görünüp kaybolmaz.
 src/components/: Icon (tasarımdaki simgeler), Button (gönderirken kapalı, üç çubuk hareketli), Loading (gri kutular), ErrorView (mesaj ve "Tekrar dene"), Toast (sayfanın altında tek satır kısa mesaj; birkaç saniye sonra kapanır, yeni mesaj eskisinin yerine geçer).
 
-src/lib/useApi.js: useApi(fonksiyon, bağımlılıklar, {interval}) → {data, error, loading, reload}. Bağımlılık değişince önceki isteğin cevabı yok sayılır. interval verilirse periyodik okur; sekme gizliyken durur, görünür olunca bir kez okur. Yenileme hatası eldeki veriyi silmez.
+src/lib/useApi.js: useApi(fonksiyon, bağımlılıklar, {interval}) → {data, error, loading, reload}. Bağımlılık değişince önceki isteğin cevabı yok sayılır. interval verilirse periyodik okur; sekme gizliyken durur, görünür olunca bir kez okur. Yenileme hatası eldeki veriyi silmez. keepPrevious verilirse bağımlılık değişince yeni cevap gelene kadar eski veri kalır ve stale true olur (P-11.5).
 src/lib/format.js: para 1.234,56 ₺ · fiyat en az 2, en fazla 4 hane · kâr/zarar işaretli (+1.234,56 ₺, −689,80 ₺) · yüzde +%2,35 · zaman 24.12.2026 14:05. Zaman metinden ayrıştırılır, tarayıcının saat dilimiyle çevrilmez (NFR-API-08).
 src/lib/labels.js: sabit değerlerin (rol, emir ve lig durumu, yön, alarm koşulu, bildirim türü) Türkçe etiketleri mobil 02'deki tablodan; bilinmeyen değer olduğu gibi yazılır.
 ```
@@ -143,10 +146,10 @@ Menüye sadece sayfası yazılmış öğeler eklenir, boş sayfaya giden bağlan
 Açık olan sayfanın öğesi, sıralamadaki "Sen" satırı gibi sol kenara yapışık kehribar çubuktur. Dar ekranda menü çubuğu kaydırınca üstte kalır. İlk Tab ile "İçeriğe geç" bağlantısı görünür.
 
 Giriş: solda petrol zemin üstünde "BorsaLig – Sanal parayla al sat, arkadaşlarını geç." ve 3. satırı kehribar "Sen" olan örnek sıralama, sağda form. Geniş ekranda sıralama baskındır ve form "Sen" satırının hizasından başlar; dar ekran mobil tasarımla aynıdır. 401 mesajı formun altında; şifre temizlenir ve odak şifre alanına gider, e-posta kalır.
-Kayıt: görünen ad, e-posta, şifre. "Hesabın 100.000 ₺ sanal parayla açılır. Gerçek para yatırılmaz." 400 alanın altında, 409 e-posta alanının altında. Başarıda ayrıca giriş yapmadan ana sayfa açılır.
+Kayıt: görünen ad, e-posta, şifre. "Hesabın 100.000 ₺ sanal parayla açılır. Gerçek para yatırılmaz." 400 alanın altında, 409 e-posta alanının altında. Başarıda giriş sayfası açılır: "Hesabın açıldı. Şifrenle giriş yap." yazar, e-posta dolu gelir, odak şifre alanındadır. Geri tuşu dolu kayıt formuna dönmez.
 Form kontrolü: e-posta biçimi, şifre en az 8 karakter, ad 1–50. Hatalıysa istek gitmez ve odak ilk hatalı alana gider. Gönderim sürerken buton odağını kaybetmez, yeni tıklama yok sayılır.
 Ana sayfa şimdilik sadece karşılama metni ve rol; bölümleri P-11.9'da gelir. Bilinmeyen adreste "Sayfa bulunamadı", beklenmeyen arayüz hatasında "Bir şeyler ters gitti" ve "Sayfayı yenile".
-testid: login-email, login-password, login-submit, login-error, go-register, register-name, register-email, register-password, register-submit, register-error, go-login, nav-<öğe>, nav-toggle, skip-link, logout, current-user, go-home, retry, reload. Alan hatası <alan>-error, şifre gözü <alan>-toggle.
+testid: login-email, login-password, login-submit, login-error, login-registered, go-register, register-name, register-email, register-password, register-submit, register-error, go-login, nav-<öğe>, nav-toggle, skip-link, logout, current-user, go-home, retry, reload. Alan hatası <alan>-error, şifre gözü <alan>-toggle.
 ```
 
 ### P-11.4 – Spring Boot'a gömme #birlikte
@@ -166,10 +169,21 @@ AGENTS.md: komutlara package -DskipTests (React'i de derler), e2e komutuna "önc
 
 ### P-11.5 – Piyasalar ve varlık detayı
 ```text
-/piyasalar: arama kutusu (yazma 300 ms durunca), piyasa sekmeleri (Tümü, sonra GET /markets'tan gelenler, altında Açık / Kapalı), sektör seçimi, tablo (sembol, ad, piyasa, sektör, fiyat), sayfalama. Süzgeçler ve sayfa adres çubuğunda durur (?market=BIST&q=thy&page=1), yenileyince kaybolmaz. Fiyat 5 sn'de bir yenilenir. Boş: "Aramana uyan varlık yok" ve "Süzgeçleri temizle".
-/varliklar/:id: başlıkta sembol, ad, büyük fiyat, piyasa açık/kapalı ve saatleri (00:00–00:00 ise "Gün boyu"). Solda fiyat grafiği (Recharts çizgi; son 60 / 240 / 1.000 kayıt), sektör, kişisel portföydeki adet (PORTFOLIO_READ). Sağda emir formu (P-11.6). Fiyat ve grafik 5 sn'de bir yenilenir. 404: "Varlık bulunamadı". Pasif varlıkta "Pasif" rozeti görünür, emir formu görünmez.
-Recharts kullanan sayfalar ayrı parça olarak yüklenir (react-router lazy), ilk açılış ağırlaşmaz.
-testid: instrument-search, market-tab-<kod>, instrument-row-<sembol>, instrument-price.
+/piyasalar: arama kutusu (yazma 300 ms durunca), piyasa sekmeleri (Tümü, sonra GET /markets'tan gelenler, altında Açık / Kapalı), sektör seçimi, tablo (sembol, ad, piyasa, sektör, fiyat), sayfalama.
+- Süzgeçler ve sayfa adres çubuğunda durur (?market=BIST&q=thy&page=2), yenileyince kaybolmaz. Sayfa 1'den başlar, 1 ise yazılmaz. Süzgeç değişince ilk sayfaya dönülür. Sekme, sektör ve sayfa değişimi tarayıcı geçmişine yazılır (geri tuşu önceki süzgece döner), arama yazılmaz. Adresteki geçersiz sayfa veya sektör yok sayılır.
+- Sekmelerin altında bulunan varlık sayısı; piyasa seçiliyse adı ve saatleri. Saat yazımı: "Hafta içi 10:00–18:00", "Hafta içi gün boyu", hafta sonu da açıksa "Gün boyu". Böylece cumartesi öğlen BIST'in neden kapalı olduğu anlaşılır.
+- Tablonun her satırı tek bağlantıdır, tamamına tıklanır. 900 px altında satır mobil tasarımdaki gibidir: sembol, ad ve altında piyasa kodu, fiyat.
+- Fiyat 5 sn'de bir yenilenir. Son değişimin yönü tasarımdaki gibi ok ve renkle görünür (mobil FR-MOB-15). Yenileme hata verirse eldeki fiyatlar kalır ve bu yazılır.
+- Süzgeç değişince yeni liste gelene kadar eskisi soluk kalır, sayfa boşalıp dolmaz.
+- Boş: "Aramana uyan varlık yok" ve "Süzgeçleri temizle". Adresteki sayfa son sayfadan büyükse "Bu sayfada varlık yok" ve "İlk sayfaya dön".
+/varliklar/:id: petrol başlık bandında "Piyasalar" (geldiği süzgeçlere geri döner), sembol, ad, büyük fiyat, piyasa açık/kapalı ve saatleri. Altında fiyat grafiği (Recharts çizgi; son 60 / 240 / 1.000 kayıt, üstüne gelince, dokununca veya ok tuşlarıyla kaydın fiyatı ve zamanı), sektör, kişisel portföydeki adet (PORTFOLIO_READ). Emir formu gelince sağa yerleşir (P-11.6).
+- Fiyat ve grafik 5 sn'de bir yenilenir. Kayıt yoksa "Henüz fiyat geçmişi yok". Fiyat hiç değişmediyse eksende sadece o fiyat yazar.
+- 404 veya adreste sayı olmayan id: "Varlık bulunamadı" ve "Piyasalara dön". Pasif varlıkta "Pasif" rozeti görünür, emir formu görünmez.
+Menüde Piyasalar öğesi, varlık detayında da açık görünür. Dar ekranda menüden açık olan sayfaya basılınca da menü kapanır.
+Sayfa geçişi (bütün sayfalar): yeni sayfa baştan açılır, geri tuşunda liste kaldığı yerde durur. Sayfa değişince klavye odağı yeni sayfanın içeriğine geçer (src/lib/usePageFocus.js), süzerken yerinde kalır.
+Recharts kullanan sayfalar ayrı parça olarak yüklenir (react-router lazy), ilk açılış ağırlaşmaz. Parça inerken açık olan sayfa soluklaşır.
+src/components/: SearchField, Tabs, Select, Pagination, EmptyState, Badge, Money (₺ küçük ve gövde yazı tipiyle), LivePrice (yön oku), RefreshError (yenileme hatası), PriceChart.
+testid: nav-markets, instrument-search, market-tab-<kod>, market-tab-all, sector-filter, instrument-count, instrument-row-<sembol>, instrument-price, clear-filters, first-page, page-prev, page-next, page-status, empty-state, refresh-error, back-to-markets, instrument-symbol, market-status, instrument-passive, price-range-<60|240|1000>, price-chart, instrument-sector, instrument-holding, instrument-not-found.
 ```
 
 ### P-11.6 – Emir verme
@@ -237,7 +251,7 @@ testid: watchlist-add, alert-create, alert-price, alert-submit, notification-bad
 ## Kabul kriterleri
 
 - **AC-11.1** `npm run dev` ile 5173 açılır, `/api` istekleri 8080'e ulaşır, tarayıcıda CORS hatası yoktur (NFR-SEC-06).
-- **AC-11.2** (FR-AUTH-01, 05, 06) Kayıt olan ana sayfayı görür. Yanlış şifrede formda "E-posta veya şifre hatalı", sayfa değişmez.
+- **AC-11.2** (FR-AUTH-01, 05, 06) Kayıt olan giriş sayfasına gelir, şifresiyle girince ana sayfayı görür. Yanlış şifrede formda "E-posta veya şifre hatalı", sayfa değişmez.
 - **AC-11.3** (FR-AUTH-08, 11, 12) Yenilenen sayfada oturum sürer. Geçersiz token'la giriş sayfası, pasif hesapta backend'in mesajı görünür.
 - **AC-11.4** `./mvnw package -DskipTests` sonrası `java -jar` ile tek başına 8080'de arayüz açılır; `/ligler/1` adresi yenilenince 404 vermez.
 - **AC-11.5** (NFR-API-02, NFR-SEC-03) Olmayan `/api/v1` adresi token'la 404 `ApiError`, tokensız 401 döner; `index.html` dönmez.
@@ -289,3 +303,5 @@ testid: watchlist-add, alert-create, alert-price, alert-submit, notification-bad
 | 24 Ara | P-11.2 | Claude Opus 5.6 (Claude Code, VS Code) | API istemcisi ve 8 modül dosyası, oturum (`AuthContext`), sayfa kapıları (`RequireAuth`), `useApi`, sayı ve zaman biçimi, etiketler, ilk ortak bileşenler. Denendi: sahte cevaplarla 35 istemci ve biçim, 16 `useApi` kontrolü; backend'in geçici bir kopyasına karşı Chrome'da 19 oturum kontrolü (yanlış şifre, yenileme, çıkış ve geri tuşu, geçersiz token, pasif hesap, sunucu yokken "Tekrar dene", iki sekme, 403 sonrası rolün ekranda değişmesi, yetkisiz sayfa) | 401 kuralı genişletildi: token elle silinmişken gelen 401 de oturumu bitiriyor | |
 | 24 Ara | P-11.3 | Claude Opus 5.6 (Claude Code, VS Code) | Kabuk ve sol menü, `Field`, `FormError`, `PageHeader`, `Can`, `useForm`, giriş, kayıt, karşılama, 404 ve çökme sayfası. Tasarım Taste Skill yönergeleriyle yapıldı, Impeccable ile denetlendi (ikisi de kurulmadan, geçici klasörden). Denendi: backend'in geçici bir kopyasına karşı Chrome'da sayfa ve oturum kontrolleri; 9 sayfa durumunda axe-core erişilebilirlik taraması (ihlal yok); 19 renk çiftinin kontrastı; 320–1920 px genişlik ve iki kat yazı boyu; Impeccable tarayıcısı (bulgu yok); kopya klasörde `npm run build` | Denetimde bulunup düzeltildi: yazı boyları `px`'ten `rem`'e, 900 px eşiği `em`'e çevrildi (yazı büyütülünce düzen sıkışıyordu); 44 px'ten kısa bağlantılar büyütüldü; boşluksuz uzun ad dar ekranı taşırıyordu; `disabled` buton klavye odağını düşürüyordu; eksik `data-testid`'ler eklendi | |
 | 25 Ara | P-11.4 | Claude Opus 5.6 (Claude Code, VS Code) | React jar'ın içinde: `frontend-maven-plugin` paketleme sırasında derliyor, `SpaConfig` sayfa adreslerini `index.html`'e yönlendiriyor, pipeline'ın Build komutu `npm ci` kullanıyor. Denendi: 337 unit ve 417 integration test; React bilerek bozulunca paketleme durdu ve jar çıkmadı; Build komutu temiz bir Linux container'ında çalıştı, `package-lock.json` uyuşmayınca hata verdi; jar Chrome'da ve kullanıcının bilgisayarında açıldı | Yerelde `npm ci` yerine `npm install`: `npm run dev` açıkken `npm ci` paket klasörünü yarım siliyordu. Kullanıcının paketlemesi `package-lock.json`'ı değiştirdi, `--no-save` eklendi | |
+| 25 Ara | P-11.2, P-11.3 | Claude Opus 5.6 (Claude Code, VS Code) | Kayıt akışı değişti: kayıttan sonra giriş sayfası açılıyor, e-posta dolu geliyor, "Hesabın açıldı. Şifrenle giriş yap." yazıyor. API değişmedi. Chrome'da 1366 ve 390 px'te 20 kontrol: yenileme, yanlış şifre, geri tuşu, kayıtlı e-posta, girişli kullanıcı | Kullanıcının kararı: kayıt oturum açmasın. Eski davranış FR-AUTH-01'e göre planlıydı, gereksinim de güncellendi | |
+| 25 Ara | P-11.5 | Claude Opus 5.6 (Claude Code, VS Code) | `/piyasalar` ve `/varliklar/:id`, 10 ortak bileşen, `usePageFocus`. Grafik kodu ayrı dosyada, liste açılırken inmiyor. Tasarım Taste Skill yönergeleriyle yapıldı, Impeccable ile denetlendi (kurulmadan, geçici klasörden). Backend'in geçici bir kopyasına karşı Chrome'da denendi, son tur arayüz jar'ın içindeyken yapıldı: 4 rolle her sayfadaki bütün düğme, bağlantı ve alanlar (160'tan fazla tıklama), 27 satırın her birinin kendi varlığını açması, süzgeç, geri tuşu, sayfalama, fiyatın kendiliğinden yenilenmesi, yenileme hatası, yeni sürüm çıkmışken eski sekme. 320–1920 px arası 12 genişlik, iki kat yazı boyu, dokunmatik grafik, 11 sayfa durumunda axe-core (ihlal yok), Impeccable tarayıcısı (bulgu yok) | Denetimde bulunup düzeltildi: geri tuşunda uzun liste kaldığı yere dönmüyordu; sayfa değişince klavye odağı boşta kalıyordu; fiyatı hiç değişmeyen ucuz varlıkta eksen eksiye iniyordu; 320 px'te son sekme ve milyonluk fiyat taşıyordu; "Varlık bulunamadı" sayfasında ana başlık yoktu | |

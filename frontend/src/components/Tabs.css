@@ -1,0 +1,85 @@
+/* P-11.5 */
+.tabs {
+  display: flex;
+}
+
+.tabs button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* Altı çizili: listelerin üstündeki süzgeç. Sığmazsa kendi içinde yana kayar. */
+.tabs-line {
+  overflow-x: auto;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.tabs-line button {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-width: 7.5rem;
+  min-height: 60px;
+  padding: 6px 12px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  outline-offset: -4px;
+}
+
+.tabs-line button:hover {
+  background: var(--color-surface-soft);
+}
+
+.tabs-line button[aria-pressed='true'] {
+  background: var(--color-surface-soft);
+  box-shadow: inset 0 -4px 0 var(--color-primary);
+  color: var(--color-primary);
+}
+
+.tabs-line button > span {
+  color: var(--color-text-soft);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+/* Çerçeveli: grafiğin aralığı gibi küçük seçimler */
+.tabs-box {
+  border: 1.5px solid var(--color-input);
+  border-radius: var(--radius);
+}
+
+.tabs-box button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding: 4px 14px;
+  font-size: var(--text-md);
+}
+
+.tabs-box button:hover {
+  background: var(--color-surface-soft);
+}
+
+.tabs-box button[aria-pressed='true'] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+}
+
+/* Dar ekranda ikisi de bütün genişliği kaplar, altı çizili olan ekranın kenarlarına kadar uzanır */
+@media (width < 56.25em) {
+  .tabs-line {
+    margin: 0 -16px;
+  }
+
+  .tabs-line button {
+    flex: 1 0 0;
+    min-width: max-content;
+    padding: 6px 4px;
+  }
+
+  .tabs-box button {
+    flex: 1 1 0;
+    padding: 4px;
+  }
+}

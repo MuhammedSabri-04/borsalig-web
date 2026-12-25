@@ -1,0 +1,10 @@
+/* P-11.5 */
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: var(--radius);
+  background: var(--color-badge-gray);
+  color: var(--color-badge-gray-text);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}

@@ -6,7 +6,7 @@ export default function AuthLayout({ title, children }) {
   usePageTitle(title);
 
   return (
-    <main className="auth">
+    <main className="auth" tabIndex={-1}>
       <section className="auth-panel">
         {/* Sadece süs: uygulamanın ne olduğunu anlatan örnek bir lig sıralaması */}
         <ol className="auth-ranking" aria-hidden="true">

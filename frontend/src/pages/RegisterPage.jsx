@@ -1,6 +1,6 @@
 // P-11.3 – Kayıt (FR-AUTH-01, 02, 04)
-import { Link } from 'react-router';
-import { useAuth } from '../auth/AuthContext.jsx';
+import { Link, useNavigate } from 'react-router';
+import { register } from '../api/auth.js';
 import AuthLayout from '../components/AuthLayout.jsx';
 import Button from '../components/Button.jsx';
 import Field from '../components/Field.jsx';
@@ -18,13 +18,17 @@ function validate({ displayName, email, password }) {
 }
 
 export default function RegisterPage() {
-  const { register } = useAuth();
+  const navigate = useNavigate();
 
-  // Kayıt cevabı token da taşır: ayrıca giriş yapmadan ana sayfa açılır (GuestOnly gönderir).
   const form = useForm({
     initialValues: { displayName: '', email: '', password: '' },
     validate,
-    submit: ({ displayName, email, password }) => register(displayName, email, password),
+    submit: async ({ displayName, email, password }) => {
+      // Cevaptaki token kullanılmaz: kayıt oturum açmaz, kullanıcı giriş sayfasından girer.
+      await register(displayName, email, password);
+      // replace: geri tuşu az önce doldurulan kayıt formuna dönmesin.
+      navigate('/giris', { replace: true, state: { registeredEmail: email } });
+    },
     conflictField: 'email',
   });
 

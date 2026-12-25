@@ -47,8 +47,6 @@ function createActions(setSession) {
     loadUser,
     refreshUser: () => loadUser({ keepScreen: true }),
     login: async (email, password) => startSession(await authApi.login(email, password)),
-    register: async (displayName, email, password) =>
-      startSession(await authApi.register(displayName, email, password)),
     logout: () => {
       // Sunucuda silinecek oturum yok (JWT), asıl çıkış token'ı silmektir. Bu yüzden cevap beklenmez.
       authApi.logout().catch(() => {});

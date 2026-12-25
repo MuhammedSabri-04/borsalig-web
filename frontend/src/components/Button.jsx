@@ -1,15 +1,25 @@
 // P-11.2 – Buton: primary (dolu), secondary (çerçeveli), danger (kırmızı çerçeveli)
 import './Button.css';
 
-// busy: istek sürüyor, yeni tıklama yok sayılır. disabled yerine aria-disabled yazılır: tarayıcı kapanan butondan
-// klavye odağını alır, kullanıcı formda yerini kaybederdi.
-export default function Button({ variant = 'primary', type = 'button', busy = false, onClick, children, ...rest }) {
+// busy: istek sürüyor, disabled: şu an yapılamaz (son sayfada "Sonraki"). İkisinde de tıklama yok sayılır.
+// Tarayıcının disabled'ı yerine aria-disabled yazılır: kapanan buton klavye odağını kaybeder, kullanıcı yerini kaybederdi.
+export default function Button({
+  variant = 'primary',
+  type = 'button',
+  busy = false,
+  disabled = false,
+  onClick,
+  children,
+  ...rest
+}) {
+  const off = busy || disabled;
+
   return (
     <button
       type={type}
       className={`button button-${variant}`}
-      aria-disabled={busy}
-      onClick={busy ? undefined : onClick}
+      aria-disabled={off}
+      onClick={off ? undefined : onClick}
       {...rest}
     >
       {busy && (

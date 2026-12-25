@@ -8,6 +8,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 32rem;
   min-height: 100dvh;
+  outline: none;
 }
 
 .auth-panel {
@@ -102,6 +103,20 @@
 .auth-form form {
   display: grid;
   gap: 14px;
+}
+
+/* Kayıttan sonra: hesap açıldı */
+.auth-done {
+  display: flex;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--color-badge-green);
+  color: var(--color-badge-green-text);
+  font-size: var(--text-md);
+}
+
+.auth-done svg {
+  flex: none;
 }
 
 .auth-form .button {
