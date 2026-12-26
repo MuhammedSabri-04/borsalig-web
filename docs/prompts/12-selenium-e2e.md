@@ -298,9 +298,9 @@ Yerelde Docker Desktop ve Chrome açık olmalı. `package`, `target/borsalig.jar
 | Komut | Sonuç |
 |---|---|
 | `./mvnw package "-DskipTests"` | 26 Ara: başarılı, `target/classes/static` altında 49 dosya |
-| `./mvnw test "-Dgroups=e2e"` | 26 Ara: arka arkaya üç koşuda 32/32, koşu 3 dk 41 sn – 3 dk 49 sn (AC-12.7) |
+| `./mvnw test "-Dgroups=e2e"` | 26 Ara: arka arkaya üç koşuda 32/32, koşu 3 dk 41 sn – 3 dk 49 sn (AC-12.7). Temiz kopyada, UTC saat ve İngilizce dille de 32/32 |
 | `./mvnw test "-Dgroups=e2e" "-De2e.show=true"` (izleme modu) | 26 Ara: ilk iki testle denendi, Chrome görünür açıldı ve testler geçti |
-| Pipeline, 4. aşama | |
+| Pipeline, 4. aşama (AC-12.10, push sonrası) | |
 
 ## Kullanım kaydı
 
@@ -311,4 +311,4 @@ Yerelde Docker Desktop ve Chrome açık olmalı. `package`, `target/borsalig.jar
 | 26 Ara | P-12.3 | Claude Opus 5.6 (Claude Code, VS Code) | `TradingE2ETest` (6 test): alım, satış, yetersiz bakiye, kapalı piyasada kuyruk, iptal, İzleyici. Denendi: bütün E2E testleri 22/22, koşu 2 dk 43 sn. AC-12.9: emir bölümü bilerek İzleyici'ye açılınca test kırıldı ve ekran görüntüsü oluştu, geri alınınca geçti. İlk koşuda 2 test kırıldı, ikisinin nedeni de testteydi: liste sayfasındaki fiyat okunuyordu (`openInstrument` artık varlığın sayfasını bekliyor), bildirim rozeti 30 sn'de bir okunuyor (test sayfayı yeniliyor) | Yok | `1949fb6` |
 | 26 Ara | P-12.5 | Claude Opus 5.6 (Claude Code, VS Code) | `MarketE2ETest` (4 test): arama ve süzgeç, canlı fiyat, takip listesi, alarm ve bildirimi. Denendi: 4 test ilk koşuda geçti; sayfaların kendini yenilemesi bilerek kapatılınca canlı fiyat ve alarm testleri kırıldı, geri alınınca bütün E2E testleri 26/26 | Yok. Prompt'taki iki cümle sayfaların gerçek davranışına göre düzeltildi ("Süzgeçleri temizle" sadece sonuç boşken çıkar, rozet 30 sn'de bir okunur) | `2b671ad` |
 | 26 Ara | P-12.6 | Claude Opus 5.6 (Claude Code, VS Code) | `AdminE2ETest` (6 test): kullanıcı ekleme, pasifleştirme, rol yetkisi, duyuru, yeni varlık, yetkisiz erişim. Denendi: 6 test ilk koşuda geçti; "Kullanıcılar" menüsü bilerek herkese açılınca kullanıcı ekleme ve yetkisiz erişim testleri kırıldı, geri alınınca 32 testin hepsi arka arkaya üç koşuda geçti | Yok | `0783dc0` |
-| 26 Ara | P-12.4 | Claude Opus 5.6 (Claude Code, VS Code) | Pipeline'ın 4. aşaması dört adımda, birlikte yazıldı: Java kurulumu, sayfaların Build'in jar'ından alınması, 32 test, rapor ve kırılan testin ekran görüntüsü. Temiz kopyalarda denendi: sayfalar çıkarılmadan test "React arayüzü yok" diye kırıldı; çıkarılınca UTC saat ve İngilizce dille 32/32; var olmayan etiketle koşu kırıldı; bilerek bozulan testin raporu ve ekran görüntüsü beklenen klasörlerde oluştu. GitHub'daki ilk koşu push'tan sonra (AC-12.10) | Yok | |
+| 26 Ara | P-12.4 | Claude Opus 5.6 (Claude Code, VS Code) | Pipeline'ın 4. aşaması dört adımda, birlikte yazıldı: Java kurulumu, sayfaların Build'in jar'ından alınması, 32 test, rapor ve kırılan testin ekran görüntüsü. Temiz kopyalarda denendi: sayfalar çıkarılmadan test "React arayüzü yok" diye kırıldı; çıkarılınca UTC saat ve İngilizce dille 32/32; var olmayan etiketle koşu kırıldı; bilerek bozulan testin raporu ve ekran görüntüsü beklenen klasörlerde oluştu. GitHub'daki ilk koşu push'tan sonra (AC-12.10) | Yok | `70ad4ee` |

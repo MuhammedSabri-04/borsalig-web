@@ -95,6 +95,7 @@ public class OrderControllerImpl extends RestBaseController implements IOrderCon
 ./mvnw test "-DexcludedGroups=integration,e2e"   # unit, Docker gerekmez
 ./mvnw test "-Dgroups=integration"               # integration, Docker açık olmalı
 ./mvnw test "-Dgroups=e2e"                       # Selenium, Docker + Chrome. Önce package: React test sırasında derlenmez
+./mvnw test "-Dgroups=e2e" "-De2e.show=true"     # izleme modu: Chrome görünür açılır, her adımda 1 sn bekler
 ./mvnw package -DskipTests                       # jar, React'i de derleyip içine koyar
 docker compose up -d                             # yerel PostgreSQL
 ./mvnw spring-boot:run "-Dspring-boot.run.profiles=local"

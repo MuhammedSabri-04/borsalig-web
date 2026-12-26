@@ -305,6 +305,7 @@ Prompt: `docs/prompts/09-izleme-alarm-bildirim.md` ve `docs/prompts/10-duyuru-yo
 - [x] Senaryo: hisse al → portföyde görünür → bakiye düşer
 - [x] Senaryo: fiyat değişir → sıralama güncellenir
 - [x] Senaryo: İzleyici "Al" butonunu göremez
+- [ ] Push, yeşil pipeline ve canlı deneme (AC-11.16, AC-12.10); ardından mobil oturuma verilecek prompt 🔗
 
 **Bitti sayılır:** pipeline'daki E2E aşaması gerçek testlerle yeşil.
 

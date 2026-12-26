@@ -6,10 +6,10 @@ tags: [borsalig, ydg, sunum]
 
 Her soruda önce söylenecek kısa cevap, gerekirse altında "Detay" var. Detay, hoca üstelerse diye.
 
-**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki), Faz 5 (piyasalar ve fiyat simülatörü), Faz 6 (emir ve portföy), Faz 7 (ligler) ve Faz 8 (izleme listesi, alarm, bildirim, yönetim). Son güncelleme: 24 Aralık 2026.
+**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki), Faz 5 (piyasalar ve fiyat simülatörü), Faz 6 (emir ve portföy), Faz 7 (ligler), Faz 8 (izleme listesi, alarm, bildirim, yönetim) ve Faz 9 (React arayüzü, Selenium). Son güncelleme: 26 Aralık 2026.
 
 > [!note] Faz 2'de kod yazılmadı
-> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Test saati Faz 5'te, kuyruk ve blokaj Faz 6'da, ligler Faz 7'de, alarmlar ve yönetim Faz 8'de kodlandı. Web arayüzü ve AI ajanı henüz kodlanmadı (Faz 9–10). Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
+> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Test saati Faz 5'te, kuyruk ve blokaj Faz 6'da, ligler Faz 7'de, alarmlar ve yönetim Faz 8'de kodlandı. Web arayüzü Faz 9'da kodlandı, AI ajanı henüz kodlanmadı (Faz 10). Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
 
 ## Önce bunları bil
 
@@ -17,7 +17,8 @@ Her soruda önce söylenecek kısa cevap, gerekirse altında "Detay" var. Detay,
 push → 1 Build → 2 Unit Test → 3 Integration Test → 4 E2E → 5 AI Agent → 6 Deploy → canlı doğrulama
 ```
 
-- 4 ve 5 şu an **yer tutucu**, hiçbir şey test etmiyor. E2E Faz 9'da, AI ajanı Faz 10'da yazılacak. Yazılınca bu dosya güncellenmeli.
+- 4'te 32 Selenium testi çalışıyor (Faz 9).
+- 5 şu an **yer tutucu**, hiçbir şey test etmiyor. AI ajanı Faz 10'da yazılacak. Yazılınca bu dosya güncellenmeli.
 - Canlı adres: https://borsalig.onrender.com/actuator/health
 - **Demodan en az 10 dakika önce canlı adresi aç.** Uygulama 15 dakika kullanılmazsa uyuyor, uyanması yaklaşık 2 dakika sürüyor.
 
@@ -29,6 +30,7 @@ push → 1 Build → 2 Unit Test → 3 Integration Test → 4 E2E → 5 AI Agent
 | Test kırılınca duran pipeline | [Kırılma provası](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/50650074952) |
 | Canlıda hangi sürüm var | https://borsalig.onrender.com/actuator/info |
 | Swagger: Authorize'dan önce 401, sonra 200 | https://borsalig.onrender.com/swagger-ui |
+| Selenium'un sayfalarda gezmesi | Yerelde izleme modu, komutu "Testi bize gösterir misiniz?" cevabında |
 
 ---
 
@@ -50,10 +52,10 @@ Detay: 17 testten 16'sı geçti, 1'i kırıldı. Bozuk commit'in Docker imajı h
 
 Detay: Maven normalde 0 test çalışsa da başarılı sayıyor. Etiketi yanlış yazsak pipeline boşuna yeşil yanardı. Bunu `-DfailIfNoTests=true` engelliyor.
 
-### Unit ve integration testleri nasıl ayrılıyor?
-"JUnit etiketleriyle. Integration testlerinde `@Tag("integration")` var, unit testler etiketsiz. Her aşama Maven'a hangi etiketi çalıştıracağını söylüyor."
+### Unit, integration ve E2E testleri nasıl ayrılıyor?
+"JUnit etiketleriyle. Integration testlerinde `@Tag("integration")`, E2E testlerinde `@Tag("e2e")` var, unit testler etiketsiz. Her aşama Maven'a hangi etiketi çalıştıracağını söylüyor."
 
-Detay: Klasörler (`unit/`, `integration/`) sadece düzen için, pipeline klasöre değil etikete bakıyor.
+Detay: Klasörler (`unit/`, `integration/`, `e2e/`) sadece düzen için, pipeline klasöre değil etikete bakıyor.
 
 ### Pipeline'da hata olunca ne yapıyorsunuz?
 "Kırmızı job'ı, içinde kırmızı adımı açıp logun sonunu okuyoruz. Hangi aşamada kırıldığı, sorunun yerini baştan daraltıyor."
@@ -76,7 +78,7 @@ Detay: En olası neden, paket ilk kez oluşurken yazma yetkisinin henüz yerine 
 ### Test edilen jar, canlıya çıkan jar'ın aynısı mı?
 "Canlıya çıkan jar, Build aşamasında bir kez üretilen jar. Deploy yeniden derlemiyor, saklanan dosyayı kullanıyor."
 
-Detay: Unit ve integration testleri jar dosyasını değil, aynı commit'in kodunu çalıştırır. Jar'ın kendisini AI ajanı aşaması deneyecek (Faz 10). Hoca üstelerse bu ayrımı açıkça söyle.
+Detay: Testler jar dosyasını değil, aynı commit'in Java kodunu çalıştırır. E2E testleri sadece React sayfalarını bu jar'dan alır. Jar'ın kendisini AI ajanı aşaması deneyecek (Faz 10). Hoca üstelerse bu ayrımı açıkça söyle.
 
 ### Aynı imaj hem yerelde hem canlıda nasıl çalışıyor?
 "İmaj değişmiyor, sadece dışarıdan verilen ortam değişkenleri değişiyor. Yerelde `DB_URL` Docker'daki veritabanını, canlıda Neon'u gösteriyor."
@@ -135,7 +137,7 @@ Detay: 15 saniyede bir, en fazla 15 dakika soruyor. İkisine birden bakıyor, ç
 "Olurdu, ama kalıcı diski olan bir sunucu gerekirdi. Render'ın ücretsiz planında kalıcı disk yok, veri silinirdi. Neon'da disk ve bakım onların işi."
 
 ### Testler canlı veritabanını bozmaz mı?
-"Canlıya hiç bağlanmıyorlar. Integration testleri her çalışmada geçici bir PostgreSQL container'ı açıyor (Testcontainers), bitince siliyor."
+"Canlıya hiç bağlanmıyorlar. Integration ve E2E testleri her çalışmada geçici bir PostgreSQL container'ı açıyor (Testcontainers), bitince siliyor."
 
 ### Testlerde neden H2 gibi bellek içi bir veritabanı değil de gerçek PostgreSQL var?
 "Canlıdakiyle aynı sürümü, PostgreSQL 16'yı kullanıyoruz. Farklı veritabanıyla test etsek 'testte geçti, canlıda patladı' durumu olabilirdi."
@@ -164,7 +166,7 @@ Detay: İkisi de aynı JSON formatında döner ve içinde bir kod var: 401'de `1
 ### Yeni bir endpoint yazıp güvenliğini unutursanız?
 "`/api` altındaki her adres varsayılan olarak token istiyor, açık olan sadece kayıt ve giriş. Yani unutsak bile giriş yapmamış biri ulaşamaz. Bunu koruyan bir integration testimiz var."
 
-Detay: Endpoint'in **yetki kodunu** unutursak giriş yapmış herkes ulaşabilir, onu varsayılan kural yakalamaz. Bu yüzden gereksinimlerde her modülün "yetkisiz rol 403 alır" maddesi var ve testi o modülle birlikte yazılıyor. `/api` dışındaki adresler açık, çünkü orada sadece web arayüzünün dosyaları ve Swagger olacak.
+Detay: Endpoint'in **yetki kodunu** unutursak giriş yapmış herkes ulaşabilir, onu varsayılan kural yakalamaz. Bu yüzden gereksinimlerde her modülün "yetkisiz rol 403 alır" maddesi var ve testi o modülle birlikte yazılıyor. `/api` dışındaki adresler açık, çünkü orada sadece web arayüzünün dosyaları, Swagger ve sürüm ile sağlık bilgisi var.
 
 ---
 
@@ -532,6 +534,105 @@ Detay: Toplam hacim, piyasaların yuvarlanmış hacimlerinin toplamı. Gün İst
 
 ---
 
+## React arayüzü (Faz 9)
+
+> [!note] Henüz canlıda değil
+> Faz 9 kodlandı ve testleri yerelde yeşil, ama push edilmedi (26 Ara). E2E aşaması GitHub'da henüz koşmadı. Push'tan sonra bu not güncellenmeli.
+
+### Web arayüzü ile backend nasıl konuşuyor?
+"React sayfaları tarayıcıda çalışıyor ve `/api/v1` adreslerine istek atıyor. Flutter uygulaması da aynı adresleri kullanıyor, web için ayrı API yazmadık."
+
+### React ile Spring Boot neden tek uygulama?
+"Maven jar'ı paketlerken React'i de derleyip içine koyuyor. Tek jar ve tek deploy var. Sayfa ile API aynı adresten geldiği için CORS ayarı da gerekmedi."
+
+Detay: Bunu `frontend-maven-plugin` yapıyor. React'i bilerek bozduk, paketleme durdu ve jar çıkmadı. Geliştirirken sayfalar 5173'te açılıyor, Vite `/api` isteklerini 8080'deki backend'e iletiyor.
+
+### Tarayıcıda `/kayit` yazıyor, API'de neden `/api/v1/auth/register`?
+"İkisi ayrı adres. `/kayit` kullanıcının gördüğü sayfa, onu React çiziyor. Form gönderilince sayfa arkada `/api/v1/auth/register` adresine istek atıyor. Swagger'da sadece API adresleri görünüyor."
+
+### `/kayit` diye bir dosya yok, sayfa yenilenince neden 404 olmuyor?
+"Spring, dosyası olmayan sayfa adreslerinde `index.html`'i dönüyor. Hangi sayfanın açılacağına tarayıcıda React karar veriyor."
+
+Detay: Bunu `SpaConfig` yapıyor. Olmayan API adresinde sayfa dönmüyor: token'la 404, tokensız 401. Eksik bir `.js` dosyası da 404 alıyor.
+
+### İzleyici'den emir formunu gizlemek güvenlik sağlar mı?
+"Hayır, o sadece görünüş. Yetkiyi her istekte backend kontrol ediyor. İzleyici isteği Swagger'dan atsa da 403 alıyor."
+
+### Token tarayıcıda nerede duruyor, riski ne?
+"`localStorage`'da, böylece sayfa yenilenince oturum sürüyor. Riski XSS: sayfaya kötü niyetli kod girerse token'ı okuyabilir. React kullanıcının yazdığını kod değil düz yazı olarak basıyor, bu korumayı hiçbir yerde kapatmadık."
+
+Detay: Korumayı kapatan özellik `dangerouslySetInnerHTML`, kodda hiç yok. Çalınan token da en geç 24 saatte geçersiz oluyor.
+
+### Formda kontrol var, backend neden tekrar kontrol ediyor?
+"Sayfadaki kontrol, kullanıcı hatasını hemen görsün diye. İsteği Swagger'dan veya mobilden atan biri o kontrole uğramaz, bu yüzden asıl kontrol backend'de."
+
+### Fiyat sayfa yenilenmeden nasıl değişiyor?
+"Sayfa fiyatı 5 saniyede bir yeniden okuyor. WebSocket'i bilerek kapsam dışı bıraktık, birkaç saniyelik gecikme bu uygulama için sorun değil."
+
+Detay: Sekme gizliyken okumuyor. Cevap gelmeden yeni istek atmadığı için yavaş sunucuda istekler birikmiyor. Bildirim rozeti 30 saniyede bir okunuyor, Bildirimler sayfası açılınca hemen.
+
+### Arama ve süzgeçler neden adres çubuğunda?
+"Sayfa yenilenince ve geri tuşuna basınca kaybolmasın diye. Adresi kopyalayan aynı listeyi açar."
+
+### Emir listesini durumuna göre neden tarayıcı değil backend süzüyor?
+"Emirler sayfa sayfa geliyor. Tarayıcı süzseydi sadece o anki sayfanın içinde arardı, toplam sayı da yanlış olurdu."
+
+Detay: `GET /orders` isteğe bağlı `status` parametresi kazandı. Verilmezse cevap eskisiyle aynı, mobil uygulama etkilenmiyor.
+
+### Pipeline'da neden `npm install` değil `npm ci`?
+"`npm ci` paketleri sıfırdan ve `package-lock.json`'da yazan sürümlerle kuruyor. Dosyalar uyuşmazsa hata verip duruyor, sessizce başka sürüm kurmuyor."
+
+---
+
+## Selenium E2E testleri (Faz 9)
+
+### Unit ve integration testleri varken E2E neden gerekli?
+"Onlar sayfaları denemiyor. E2E gerçek bir Chrome'da kullanıcı gibi tıklıyor, sayfa ile API ve veritabanının birlikte çalıştığını gösteriyor."
+
+Detay: 32 test var: giriş ve hesap 7, ligler 9, alım-satım 6, piyasalar ile takip ve alarm 4, yönetim 6. En yavaş testler bunlar, yerelde yaklaşık 4 dakika sürüyor. Bu yüzden ayrıntılı kurallar unit ve integration testlerinde, burada ana akışlar var.
+
+### Testler hangi veriyle çalışıyor?
+"Testcontainers boş bir PostgreSQL 16 açıyor. Her test kendi kullanıcısını oluşturuyor, saati ve fiyatı kendisi belirliyor. Simülatör kapalı."
+
+Detay: Saat her testte 21 Aralık 2026 Pazartesi 10:00'dan başlıyor. Piyasa hafta içi açık olduğu için test hafta sonu koşsa da sonuç değişmiyor. 24 saat sonra oturumun kapandığını da saati ileri alarak deniyoruz.
+
+### Beklenen sayıları nereden aldınız?
+"Elle hesapladık, uygulamanın çıktısından kopyalamadık. 100.000 ₺'si olan kullanıcı 100 ₺'den 10 adet alınca 1.000 ₺ hisseye, 2 ₺ komisyona gidiyor. Test ekranda 98.998 ₺ arıyor."
+
+### Neden `Thread.sleep` kullanmadınız?
+"Sabit süre ya gereksiz uzun ya da yetersiz oluyor. `WebDriverWait` eleman görünene kadar, en fazla 10 saniye bekliyor ve göründüğü an devam ediyor."
+
+### Sayfadaki elemanları nasıl buluyorsunuz?
+"Her butonda ve kutuda test için konmuş bir `data-testid` var. Butonun yazısı veya rengi değişince test kırılmıyor."
+
+### Alarmı neden 109,99 ve 110 ile deniyorsunuz?
+"Bu sınır değer testi. Hatalar en çok sınırda çıkıyor, örneğin `>=` yerine `>` yazmak. Hedef 110 iken 109,99'da çalmamalı, tam 110'da çalmalı."
+
+### Bu testler gerçekten hata yakalıyor mu?
+"Evet, uygulamayı bilerek bozup denedik. İzleyici'ye emir formunu açtık, sayfaların kendini yenilemesini kapattık, Kullanıcılar menüsünü herkese gösterdik. Üçünde de ilgili testler kırıldı."
+
+### Testler bazen geçip bazen kalıyor mu?
+"32 testi arka arkaya üç kez koştuk, hepsi geçti. Saat dilimini ve dili GitHub'ın makinesi gibi yapınca da sonuç değişmedi."
+
+### Test ettiğiniz sayfalar canlıya çıkanların aynısı mı?
+"Evet. E2E aşaması React'i yeniden derlemiyor, Build'in ürettiği jar'ı indirip sayfaları içinden alıyor. Deploy da aynı jar'ı kullanıyor."
+
+Detay: Her aşama ayrı ve temiz bir makinede çalışıyor. Build jar'ı GitHub'a yüklüyor (`upload-artifact`), sonraki aşamalar oradan indiriyor (`download-artifact`).
+
+### E2E testi kırılınca nedenini nasıl buluyorsunuz?
+"Raporda beklenen ve gelen değer yan yana yazıyor. O anki ekran görüntüsü ile tarayıcının hata kayıtları da pipeline sayfasından indiriliyor."
+
+### Testi bize gösterir misiniz?
+"Evet, izleme modunda Chrome görünür açılıyor ve her adımda bir saniye bekliyor."
+
+```powershell
+.\mvnw.cmd test "-Dgroups=e2e" "-De2e.show=true" "-Dtest=TradingE2ETest"
+```
+
+Detay: Docker Desktop açık olmalı ve öncesinde bir kez `.\mvnw.cmd package "-DskipTests"` çalışmış olmalı. Demodan önce bir kez dene.
+
+---
+
 ## Cevaplamadan önce kendini dene
 
 Cevapları kapatıp şunları sesli anlat:
@@ -560,3 +661,9 @@ Cevapları kapatıp şunları sesli anlat:
 22. Fiyat değiştiğinde alarmın bildirime dönüşmesine kadar sırayla neler oluyor?
 23. Kullanıcı silme ile alarm arasındaki deadlock nasıl oluşuyordu, nasıl çözüldü?
 24. Sistemin yöneticisiz kalmasını hangi üç kural engelliyor?
+25. Kayıt formu gönderilince tarayıcıdan veritabanına kadar sırayla neler oluyor?
+26. `/ligler/1` sayfası yenilenince ne dönüyor, olmayan bir API adresinde ne dönüyor?
+27. Buton gizlemek neden güvenlik değil, asıl kontrol nerede?
+28. Unit, integration ve E2E testlerinin farkını "yetersiz bakiye" örneğiyle anlat.
+29. E2E aşaması React sayfalarını nereden alıyor, neden yeniden derlemiyor?
+30. Selenium testinin hafta sonu da aynı sonucu vermesini ne sağlıyor?
