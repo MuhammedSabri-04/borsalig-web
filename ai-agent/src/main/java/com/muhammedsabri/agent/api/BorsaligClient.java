@@ -1,4 +1,4 @@
-// P-13.1 – BorsaLig API istemcisi, P-13.2 – hakemin gözlemcisi
+// P-13.1 – BorsaLig API istemcisi, P-13.2 – hakemin gözlemcisi, P-13.3 – aynı anda istek
 package com.muhammedsabri.agent.api;
 
 import java.io.IOException;
@@ -17,6 +17,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -33,8 +38,9 @@ public class BorsaligClient {
 	private static final int RESPONSE_LIMIT = 500;
 
 	// "password", "oldPassword", "token" … alanlarının değeri. JSON'ı ayrıştırmadan arar, bozuk gövdede de çalışır.
+	// "++" ve "*+" geri dönmeden ilerler: onlarsız binlerce karakterlik bir değerde yığın taşıyor ve ajan çöküyordu.
 	private static final Pattern SECRET_FIELD = Pattern
-			.compile("(\"[^\"]*(?:password|token)\"\\s*:\\s*)\"(?:[^\"\\\\]|\\\\.)*\"", Pattern.CASE_INSENSITIVE);
+			.compile("(\"[^\"]*(?:password|token)\"\\s*:\\s*)\"(?:[^\"\\\\]++|\\\\.)*+\"", Pattern.CASE_INSENSITIVE);
 
 	// Yönlendirme izlenmez: uygulama başka bir adrese yönlendirse bile istek localhost'tan çıkmaz.
 	private static final HttpClient HTTP = HttpClient.newBuilder()
@@ -105,6 +111,30 @@ public class BorsaligClient {
 			}
 		}
 		return record(request, response, (System.nanoTime() - start) / 1_000_000);
+	}
+
+	// İstekleri aynı anda gönderir (INV-02: aynı hisse iki kez satılmasın). Sonuçlar verilen sıradadır.
+	public List<Step> sendTogether(List<Request> requests) {
+		// Girişler önceden yapılır, yoksa istekler girişi bekler ve sırayla giderdi.
+		requests.forEach(request -> tokenOf(request.user()));
+		CyclicBarrier start = new CyclicBarrier(requests.size());
+		try (ExecutorService threads = Executors.newFixedThreadPool(requests.size())) {
+			List<Future<Step>> results = requests.stream().map(request -> threads.submit(() -> {
+				start.await();
+				return send(request);
+			})).toList();
+			List<Step> sent = new ArrayList<>();
+			for (Future<Step> result : results) {
+				sent.add(result.get());
+			}
+			return sent;
+		} catch (ExecutionException e) {
+			throw e.getCause() instanceof AgentException cause ? cause
+					: new AgentException("Aynı anda istek atılamadı", e.getCause());
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw new AgentException("Ajan durduruldu", e);
+		}
 	}
 
 	// Bu istemciyle atılan istekler, sırayla. Giriş istekleri yazılmaz: istemci gerektikçe kendisi giriş yapar.

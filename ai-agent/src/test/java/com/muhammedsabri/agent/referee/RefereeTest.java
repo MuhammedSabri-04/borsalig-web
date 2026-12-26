@@ -273,8 +273,8 @@ class RefereeTest {
 	@Test
 	@DisplayName("NFR-CI-06 LLM'in şüphesi (YELLOW) kesin hata sayılmaz")
 	void yellowIsNotRed() {
-		assertTrue(new Finding(Finding.Type.RED, "INV-01", "", "", "").isRed());
-		assertEquals(false, new Finding(Finding.Type.YELLOW, "INV-01", "", "", "").isRed());
+		assertTrue(new Finding(Finding.Type.RED, "INV-01", "", "", "", null).isRed());
+		assertEquals(false, new Finding(Finding.Type.YELLOW, "INV-01", "", "", "", null).isRed());
 	}
 
 	private static Fixture leagueTrade(String executedAt) {

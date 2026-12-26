@@ -7,6 +7,8 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
 
 import com.sun.net.httpserver.HttpExchange;
@@ -23,7 +25,7 @@ public class FakeServer implements AutoCloseable {
 
 	private final HttpServer server;
 	private final List<Call> calls = new CopyOnWriteArrayList<>();
-	private int logins;
+	private final AtomicInteger logins = new AtomicInteger();
 
 	public FakeServer(Function<Call, Reply> handler) throws IOException {
 		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -31,7 +33,7 @@ public class FakeServer implements AutoCloseable {
 			Call call = read(exchange);
 			calls.add(call);
 			Reply reply = call.path().equals("/api/v1/auth/login")
-					? ok("{\"token\":\"token-" + ++logins + "\"}")
+					? ok("{\"token\":\"token-" + logins.incrementAndGet() + "\"}")
 					: handler.apply(call);
 			if (reply.status() == 302) {
 				exchange.getResponseHeaders().add("Location", reply.body());
@@ -41,6 +43,8 @@ public class FakeServer implements AutoCloseable {
 			exchange.getResponseBody().write(bytes);
 			exchange.close();
 		});
+		// Her istek ayrı iş parçacığında: aynı anda gelen iki istek gerçekten birlikte işlensin.
+		server.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
 		server.start();
 	}
 

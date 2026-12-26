@@ -5,8 +5,6 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.muhammedsabri.agent.referee.Finding.Type;
-
 class Findings {
 
 	private final String after;
@@ -18,7 +16,7 @@ class Findings {
 
 	void require(boolean holds, String rule, String expected, String actual) {
 		if (!holds) {
-			list.add(new Finding(Type.RED, rule, expected, actual, after));
+			list.add(Finding.red(rule, expected, actual, after));
 		}
 	}
 

@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CyclicBarrier;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -51,6 +53,48 @@ class BorsaligClientTest {
 			assertEquals(302, client.send("ali", "GET", "/api/v1/orders", null).status());
 			assertThrows(IllegalArgumentException.class, () -> client.send("ali", "GET", "@kotu.com/", null));
 			assertEquals(List.of(), other.calls());
+		}
+	}
+
+	@Test
+	@DisplayName("INV-02 / FR-TRD-19 aynı anda gönderilen iki istek sunucuda birlikte işlenir, cevaplar verilen sıradadır")
+	void sendsTogether() throws Exception {
+		// Biri gelmeden diğeri cevap alamaz: istekler sırayla gitseydi ikisi de 500 alırdı.
+		CyclicBarrier both = new CyclicBarrier(2);
+		try (FakeServer server = new FakeServer(call -> {
+			try {
+				both.await(3, TimeUnit.SECONDS);
+				return FakeServer.ok("\"" + call.path() + "\"");
+			} catch (Exception e) {
+				return FakeServer.error(500, "9999");
+			}
+		})) {
+			List<Step> steps = clientOf(server).sendTogether(
+					List.of(new Request("ali", "GET", "/bir", null), new Request("ali", "GET", "/iki", null)));
+			assertEquals(List.of("/bir", "/iki"), steps.stream().map(step -> step.data().asText()).toList());
+		}
+	}
+
+	@Test
+	@DisplayName("NFR-CI-06 aynı anda giden isteklerde uygulama cevap vermezse ajan açık bir hatayla durur")
+	void reportsLostApplicationWhenTogether() throws Exception {
+		BorsaligClient client;
+		try (FakeServer server = new FakeServer(call -> FakeServer.ok("null"))) {
+			client = new BorsaligClient(server.url());
+		}
+		Request request = new Request(BorsaligClient.ANONYMOUS, "GET", "/bir", null);
+		AgentException e = assertThrows(AgentException.class, () -> client.sendTogether(List.of(request, request)));
+		assertTrue(e.getMessage().startsWith("Uygulamadan cevap alınamadı"), e.getMessage());
+	}
+
+	@Test
+	@DisplayName("NFR-SEC-02 çok uzun ve kaçış karakterli şifre de maskelenir, ajan çökmez")
+	void masksVeryLongPassword() throws Exception {
+		try (FakeServer server = new FakeServer(call -> FakeServer.ok("null"))) {
+			String password = "a\\\"".repeat(20_000);
+			Step step = new BorsaligClient(server.url()).send(BorsaligClient.ANONYMOUS, "POST", "/api/v1/auth/login",
+					"{\"password\":\"" + password + "\",\"email\":\"x@y.test\"}");
+			assertEquals("{\"password\":\"***\",\"email\":\"x@y.test\"}", step.body());
 		}
 	}
 

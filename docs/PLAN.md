@@ -361,7 +361,7 @@ Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satm
 - [x] Prompt dosyası onaylandı, NFR-CI-09 ve NFR-CI-10 `requirements.md`'ye eklendi 🔗
 - [x] Ajan projesi ve API istemcisi (P-13.1)
 - [x] Java hakemi: INV-01…06, INV-07 ve 08 senaryolarda (P-13.2)
-- [ ] On sabit senaryo (P-13.3)
+- [x] On sabit senaryo (P-13.3)
 - [ ] LLM bağlantısı: Gemini → Groq → LLM'siz (P-13.4)
 - [ ] Ajan döngüsü ve 12 araç (P-13.5)
 - [ ] Eksik test analizi, log yorumu, rapor (P-13.6)

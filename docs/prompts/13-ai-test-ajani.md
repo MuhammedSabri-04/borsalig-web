@@ -127,8 +127,21 @@ başlar. Beklenen değerler aşağıdadır, koddan kopyalanmaz. Tutmazsa RED.
    tip, negatif, 0, 2^63, çok uzun metin, NUL karakteri; id yerine 0, -1, 2^63 ve "abc". Sadece var olmayan id'ler
    kullanılır, hazır kullanıcı ve roller değişmez. Hiçbir cevap 5xx değil.
 
+Ortak kurallar:
+- 1–7'de durumu değiştiren her istekten sonra hakem de çalışır. Beklenen değer tutmazsa senaryo orada durur: sonraki
+  adımlar bozuk duruma dayanır ve asıl hatayı gizleyen bulgular üretir.
+- 8–10'daki denemeler birbirinden bağımsızdır: ilk hatada durulmaz, hepsi raporlanır. Bir denetim ortalama 0,36 sn
+  sürdüğü için hakem bu denemelerin sonunda bir kez çalışır.
+- 9'da adres ve gövdedeki id'ler var olmayan id'lerdir. Başkasının gerçek id'si kullanılsaydı sahiplik kontrolü de 403
+  döner, bozuk yetki kontrolü görünmezdi. Tablo sadece /api/v1 içindir, /api/test canlıda yoktur.
+- 10'da yönetim endpoint'leri var olmayan id'lerle denenir. Yatırımcının kendi endpoint'lerinde senaryonun yeni
+  yatırımcısının portföyü ve gerçek bir varlık kullanılır, yoksa bozuk değer iş kurallarına ulaşmadan 404 alırdı. Sorgu
+  parametreleri de (Swagger'dan okunur) aynı değerlerle bozulur. 5xx, istek adresi başına bir kez raporlanır.
+- Swagger okunamazsa ya da içinde hiç endpoint yoksa ajan 2 koduyla durur.
+
 RED bulguda senaryonun adımları bir kez daha çalıştırılır, bulguya "tekrarlandı" veya "tekrarlanamadı" yazılır. İkisi de
-çıkış kodu 1 verir.
+çıkış kodu 1 verir. AgentMain başlangıç denetiminden sonra 10 senaryoyu çalıştırır, her senaryonun sonucunu ve süresini
+yazar.
 
 Doğrulama: yerelde ci profiliyle açılan jar'a karşı 10 senaryo yeşil. Sonra üç bozma tek tek denenir ve geri alınır:
 komisyon hesabı, sahiplik kontrolü, sıralama yönü. Her birinde ilgili senaryo kırılmalı.
@@ -374,9 +387,9 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 | Komut | Sonuç |
 |---|---|
-| `./mvnw -f ai-agent/pom.xml test` | 26 Ara: P-13.1 41/41, P-13.2 96/96, testler yaklaşık 7 sn |
+| `./mvnw -f ai-agent/pom.xml test` | 26 Ara: P-13.1 41/41, P-13.2 96/96, P-13.3 122/122, `package` ile birlikte yaklaşık 10 sn |
 | `./mvnw -f ai-agent/pom.xml package` | 26 Ara: başarılı, `ai-agent.jar` 7,6 MB |
-| `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | 26 Ara (P-13.1): temiz başlangıç hazırlandı, çıkış 0; yanlış şifrede ve localhost dışı adreste çıkış 2 (AC-13.1). P-13.2: başlangıç denetiminde bulgu yok, çıkış 0 |
+| `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | 26 Ara (P-13.1): temiz başlangıç hazırlandı, çıkış 0; yanlış şifrede ve localhost dışı adreste çıkış 2 (AC-13.1). P-13.2: başlangıç denetiminde bulgu yok, çıkış 0. P-13.3: 10 senaryo yeşil, çıkış 0, 21–24 sn; bozuk kopyaların hepsinde çıkış 1 |
 | `./mvnw test "-DexcludedGroups=integration,e2e"` | |
 | `./mvnw test "-Dgroups=integration"` | |
 | `./mvnw -Pmutasyon test-compile org.pitest:pitest-maven:mutationCoverage` | |
@@ -387,4 +400,5 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
 | 26 Ara | P-13.1 | Claude Opus 5.6 (Claude Code) | `ai-agent/` projesi: `AgentMain` (çıkış kodları), `AgentOptions`, `BorsaligClient`, `Step`, `World` (temiz başlangıç), `Replay` (yeni id'lerle tekrar). 41 test. Denendi: yedi kural geçici kopyalarda tek tek bozuldu, hepsi yakalandı; altısı ilk koşuda, id türü ise test güçlendirildikten sonra (emir ve portföy tesadüfen aynı numarayı alıyordu). Gerçek jar ve PostgreSQL 16 ile 12 adımlık emir ve lig akışı: nakit 98.998,00, tekrarı yeni numaralarla aynı kodları verdi, kayıtlarda test şifresi ve JWT yok | Prompt'a iki kural eklendi: yalnızca 1005 kodlu 401'de yeniden giriş, giriş istekleri adım sayılmaz | 4f00c47 |
-| 26 Ara | P-13.2 | Claude Opus 5.6 (Claude Code) | `referee/` paketi: `Referee`, `Finding`, durumu okuyan `SnapshotReader`, kurallar `PortfolioRules` (INV-01…03), `LeagueRules` (INV-04, 05), `TradingRules` (INV-06). 55 yeni test. Testlerin gücü PIT ile ölçüldü (geçici kopya, `referee` paketi): 193 bozmadan ilk koşuda 167'si, eksik testler eklenince 186'sı yakalandı; kalan 7'nin ikisi için test sonradan yazıldı, beşi yalnızca mesaj metni. Gerçek uygulamada 42 adımlık akış: sağlam jar'da bulgu yok; satış komisyonu, sıralama yönü ve kapanış saati bozulmuş kopyada INV-01, INV-05 ve INV-06 bulundu. Denetim başına ortalama 0,36 sn (3 yatırımcı, 6 portföy) | Prompt'a yanlış alarm kuralları eklendi | |
+| 26 Ara | P-13.2 | Claude Opus 5.6 (Claude Code) | `referee/` paketi: `Referee`, `Finding`, durumu okuyan `SnapshotReader`, kurallar `PortfolioRules` (INV-01…03), `LeagueRules` (INV-04, 05), `TradingRules` (INV-06). 55 yeni test. Testlerin gücü PIT ile ölçüldü (geçici kopya, `referee` paketi): 193 bozmadan ilk koşuda 167'si, eksik testler eklenince 186'sı yakalandı; kalan 7'nin ikisi için test sonradan yazıldı, beşi yalnızca mesaj metni. Gerçek uygulamada 42 adımlık akış: sağlam jar'da bulgu yok; satış komisyonu, sıralama yönü ve kapanış saati bozulmuş kopyada INV-01, INV-05 ve INV-06 bulundu. Denetim başına ortalama 0,36 sn (3 yatırımcı, 6 portföy) | Prompt'a yanlış alarm kuralları eklendi | 84f12f8 |
+| 26 Ara | P-13.3 | Claude Opus 5.6 (Claude Code) | `scenario/` paketi: 10 senaryo, istek ve denetim için `Stage`, hatayı bir kez daha deneyen `ScenarioRunner`, 66 satırlık `EndpointTable`, `Swagger`. İstemciye aynı anda istek (`sendTogether`) eklendi. 26 yeni test. Gerçek uygulamada 10/10 yeşil, aynı veritabanında iki kez: 1.150 istek, 21 ve 24 sn, uygulama logunda ERROR yok. Bozuk kopyalar: komisyon oranı → 1, 3, 4, 6, 7; portföy sahipliği → 8; sıralama yönü → 6, 7. Kalanlar için yedi ayrı bozma (bakiye kontrolü, çakışma cevabı, kuyruk işleme, başlamış lige katılma, lig bitince iptal, rapor yetkisi, NUL kuralı) → 2, 3, 4, 5, 7, 9, 10. Bütün hatalar ikinci denemede tekrarlandı | Prompt'a "Ortak kurallar" eklendi. Senaryo 10 ajanın kendi hatasını buldu: 5.000 karakterlik şifrede maskeleme ifadesi yığını taşırıyordu, önce testi yazıldı sonra düzeltildi | |

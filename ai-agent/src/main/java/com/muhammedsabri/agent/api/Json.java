@@ -21,7 +21,7 @@ public final class Json {
 	}
 
 	// JSON olmayan metinde (HTML hata sayfası, bilerek bozulmuş gövde) hata vermez, boş düğüm döner.
-	static JsonNode parse(String text) {
+	public static JsonNode parse(String text) {
 		try {
 			JsonNode node = text == null ? null : MAPPER.readTree(text);
 			return node == null ? MissingNode.getInstance() : node;
@@ -30,7 +30,7 @@ public final class Json {
 		}
 	}
 
-	static String write(Object value) {
+	public static String write(Object value) {
 		try {
 			return MAPPER.writeValueAsString(value);
 		} catch (JsonProcessingException e) {

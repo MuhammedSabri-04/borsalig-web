@@ -1,7 +1,9 @@
 // P-13.2 – Java hakemi: INV-01 … INV-06 ve NFR-API-09
 package com.muhammedsabri.agent.referee;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import com.muhammedsabri.agent.AgentException;
 import com.muhammedsabri.agent.api.Step;
@@ -64,9 +66,17 @@ public class Referee {
 	}
 
 	private static void checkServerErrors(List<Step> steps, Findings findings) {
+		Set<String> reported = new HashSet<>();
 		for (Step step : steps) {
-			findings.require(step.status() < 500, "NFR-API-09", step.request() + " 5xx dönmez",
-					step.status() + " " + step.response());
+			// Aynı istek onlarca bozuk gövdeyle denenir (senaryo 10): rapora istek başına ilk örnek girer.
+			if (step.status() >= 500 && reported.add(step.request().toString())) {
+				findings.require(false, "NFR-API-09", step.request() + " 5xx dönmez",
+						"gövde " + shorten(step.body()) + " → " + step.status() + " " + step.response());
+			}
 		}
+	}
+
+	private static String shorten(String body) {
+		return body == null || body.length() <= 200 ? body : body.substring(0, 200) + "…";
 	}
 }

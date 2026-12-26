@@ -1,8 +1,9 @@
-// P-13.1 – Her denemenin temiz başlangıcı
+// P-13.1 – Her denemenin temiz başlangıcı, P-13.3 – varlık numaraları
 package com.muhammedsabri.agent.api;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -31,6 +32,7 @@ public class World {
 
 	private final BorsaligClient client;
 	private final List<Investor> investors = new ArrayList<>();
+	private final Map<String, Long> instrumentIds = new HashMap<>();
 	private int setupSteps;
 
 	private World(String target) {
@@ -62,6 +64,14 @@ public class World {
 		return List.copyOf(investors);
 	}
 
+	public long instrumentId(String symbol) {
+		Long id = instrumentIds.get(symbol);
+		if (id == null) {
+			throw new IllegalArgumentException("Bilinmeyen sembol: " + symbol);
+		}
+		return id;
+	}
+
 	// Denemenin kendi adımları, hazırlık istekleri hariç.
 	public List<Step> steps() {
 		List<Step> all = client.steps();
@@ -71,6 +81,7 @@ public class World {
 	private void resetPrices() {
 		for (JsonNode instrument : require(VIEWER, "GET", "/api/v1/instruments?size=100", null).data().path("content")) {
 			String symbol = instrument.path("symbol").asText();
+			instrumentIds.put(symbol, instrument.path("id").asLong());
 			BigDecimal seed = SEED_PRICES.get(symbol);
 			if (seed == null) {
 				throw new AgentException("World.SEED_PRICES'ta " + symbol + " yok, başlangıç fiyatını ekle");

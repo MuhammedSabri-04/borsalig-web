@@ -9,6 +9,7 @@ import java.io.PrintStream;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +18,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import com.muhammedsabri.agent.api.FakeBorsalig;
+import com.muhammedsabri.agent.scenario.BuyAndSellScenario;
 
 class AgentMainTest {
 
@@ -77,9 +79,23 @@ class AgentMainTest {
 	}
 
 	@Test
+	@DisplayName("NFR-CI-06 sabit senaryoda hata bulununca ajan 1 koduyla çıkar, senaryo ve bulgu yazılır")
+	void returnsScenarioVerdict() throws Exception {
+		try (FakeServer server = new FakeServer(new FakeBorsalig())) {
+			int code = new AgentMain(Map.of("TEST_USER_PASSWORD", "sifre"), new PrintStream(output, true, StandardCharsets.UTF_8),
+					List.of(new BuyAndSellScenario())).run(new String[] { "--target=" + server.url() });
+			// Sahte uygulama emri kabul eder ama nakdi değiştirmez.
+			assertEquals(1, code, printed());
+			assertTrue(printed().contains("✗ Alım ve satım"), printed());
+			assertTrue(printed().contains("  [RED] FR-TRD-02 – beklenen: 10 THYAO @100 alımdan sonra cashBalance = 98998.00, "
+					+ "görülen: 100000.00"), printed());
+		}
+	}
+
+	@Test
 	@DisplayName("NFR-CI-06 ajanın kendi çökmesi de 2'dir, 1 (uygulamada hata) sanılmaz")
 	void crashIsNotViolation() {
-		assertEquals(2, new AgentMain(Map.of(), new PrintStream(output)).run(null));
+		assertEquals(2, new AgentMain(Map.of(), new PrintStream(output), List.of()).run(null));
 		assertTrue(printed().contains("Ajan çöktü"), printed());
 	}
 
@@ -92,7 +108,7 @@ class AgentMainTest {
 	}
 
 	private int run(Map<String, String> env, String... args) {
-		return new AgentMain(env, new PrintStream(output, true, StandardCharsets.UTF_8)).run(args);
+		return new AgentMain(env, new PrintStream(output, true, StandardCharsets.UTF_8), List.of()).run(args);
 	}
 
 	private String printed() {
