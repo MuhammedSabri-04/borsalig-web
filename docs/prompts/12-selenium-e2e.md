@@ -226,12 +226,14 @@ hoca-sorulari.md güncellenir.
 src/test/java/com/muhammedsabri/e2e/MarketE2ETest:
 
 1. FR-MKT-03: Piyasalar'da "thy" aranınca THYAO görünür, GARAN görünmez. Sayfa yenilenince arama kutusu ve sonuç aynı
-   kalır. Süzgeçler temizlenince GARAN geri gelir.
+   kalır. Arama dururken NASDAQ seçilince "Aramana uyan varlık yok" yazar, "Süzgeçleri temizle" ile GARAN geri gelir.
 2. FR-MKT-04: THYAO'nun sayfası açıkken fiyat 312,50 yapılır, sayfa yenilenmeden yeni fiyat yazar.
 3. FR-WCH-01 / FR-WCH-05 / FR-WCH-06: varlık sayfasından yeni bir takip listesi kurulup THYAO eklenir. Takip
-   ettiklerim'de listede görünür. Çıkarılınca görünmez.
-4. FR-ALR-01 / FR-ALR-02 / FR-ALR-03 / FR-NTF-03 / FR-NTF-04: THYAO 100 iken "110 ve üstü" alarmı kurulur. Fiyat 110
-   olunca sayfa yenilenmeden bildirim rozeti 1 olur, alarm "Tetiklendi" görünür. Hepsi okundu yapılınca rozet kalkar.
+   ettiklerim'de listede görünür, sayfa yenilenince de durur. Çıkarılınca "Boş liste" yazar.
+4. FR-ALR-01 / FR-ALR-02 / FR-ALR-03 / FR-NTF-03 / FR-NTF-04: THYAO 100 iken hedefi 110 olan "üstüne çıkınca" alarmı
+   kurulur. Fiyat 109,99 olunca alarm hâlâ "Aktif". Fiyat 110 olunca Fiyat alarmları sayfası yenilenmeden "Tetiklendi"
+   yazar. Bildirimler açılınca rozet 1 ve THYAO'nun bildirimi görünür (rozet kendiliğinden 30 sn'de bir okunur, sayfa
+   açılınca hemen). Tümünü okundu yap → rozet kalkar.
 
 Yalnızca bu dosyayı üret.
 ```
@@ -271,7 +273,7 @@ Yalnızca bu dosyayı üret.
 - **AC-12.12** (FR-LGE-04…07, 09, 21, 22) Geçersiz, tekrarlanan ve geç katılma reddedilir; düzenleme, silme, üye çıkarma ve ayrılma sonrası sayfa yeni durumu gösterir.
 - **AC-12.13** (FR-LGE-15, 16) Biten ligde kazanan Ali, 50.980,00 ₺. Fiyat sonradan 50'ye düşse de sıralama değişmez.
 - **AC-12.14** (FR-TRD-01, 05, 06, 10, 20, 22) Red, satış, kuyruk ve iptal sonrası nakit elle hesapla aynıdır: 100.000,00 · 100.095,80 · 99.018,04 · 100.000,00.
-- **AC-12.15** (FR-MKT-03, 04, FR-WCH-05, FR-ALR-02, FR-NTF-03) Arama yenilemede korunur, fiyat ve bildirim rozeti sayfa yenilenmeden değişir.
+- **AC-12.15** (FR-MKT-03, 04, FR-WCH-05, FR-ALR-02, FR-NTF-03) Arama yenilemede korunur. Fiyat ve alarmın durumu sayfa yenilenmeden değişir, alarmın bildirimi rozette görünür ve okununca kalkar.
 - **AC-12.16** (FR-USR-03, 05, 08, FR-ROLE-04, FR-ANN-02, FR-MKT-10) Yöneticinin yaptığı değişikliği diğer kullanıcı kendi ekranında görür.
 
 ## Kapsam dışı
@@ -304,4 +306,5 @@ Yerelde Docker Desktop ve Chrome açık olmalı. `package`, `target/borsalig.jar
 |---|---|---|---|---|---|
 | 26 Ara | P-12.1 | Claude Opus 5.6 (Claude Code, VS Code) | `E2ETest` (Chrome, beklemeler, test verisi, izleme modu, kırılan testin ekran görüntüsü) ve `AuthE2ETest` (2 test). Denendi: iki koşuda da yeşil; izleme modunda yeşil; arayüz yokken "React arayüzü yok, önce ./mvnw package…" mesajıyla kırılıyor; bilerek kırılan testte `target/e2e` altında `.png` ve konsol kaydını içeren `.txt` oluştu | Yok | `2e4d1a6` |
 | 26 Ara | P-12.1, P-12.2 | Claude Opus 5.6 (Claude Code, VS Code) | Senaryolar 7'den 32'ye çıkarıldı. `AuthE2ETest` 7 teste büyüdü (kayıt hataları, kayıtlı e-posta, süresi dolan oturum, ad ve şifre değiştirme), `LeagueE2ETest` 9 testle eklendi. Denendi: arka arkaya iki koşuda 16/16, koşu yaklaşık 2 dakika. İlk koşuda 1 test kırıldı, neden testteydi: lig portföyünün seçeneği "(Başlamadı)" ile yazılıyor ve seçenekler kutudan sonra yükleniyor; `select` yardımcısı eklendi | Yok | `891ccfa` |
-| 26 Ara | P-12.3 | Claude Opus 5.6 (Claude Code, VS Code) | `TradingE2ETest` (6 test): alım, satış, yetersiz bakiye, kapalı piyasada kuyruk, iptal, İzleyici. Denendi: bütün E2E testleri 22/22, koşu 2 dk 43 sn. AC-12.9: emir bölümü bilerek İzleyici'ye açılınca test kırıldı ve ekran görüntüsü oluştu, geri alınınca geçti. İlk koşuda 2 test kırıldı, ikisinin nedeni de testteydi: liste sayfasındaki fiyat okunuyordu (`openInstrument` artık varlığın sayfasını bekliyor), bildirim rozeti 30 sn'de bir okunuyor (test sayfayı yeniliyor) | Yok | |
+| 26 Ara | P-12.3 | Claude Opus 5.6 (Claude Code, VS Code) | `TradingE2ETest` (6 test): alım, satış, yetersiz bakiye, kapalı piyasada kuyruk, iptal, İzleyici. Denendi: bütün E2E testleri 22/22, koşu 2 dk 43 sn. AC-12.9: emir bölümü bilerek İzleyici'ye açılınca test kırıldı ve ekran görüntüsü oluştu, geri alınınca geçti. İlk koşuda 2 test kırıldı, ikisinin nedeni de testteydi: liste sayfasındaki fiyat okunuyordu (`openInstrument` artık varlığın sayfasını bekliyor), bildirim rozeti 30 sn'de bir okunuyor (test sayfayı yeniliyor) | Yok | `1949fb6` |
+| 26 Ara | P-12.5 | Claude Opus 5.6 (Claude Code, VS Code) | `MarketE2ETest` (4 test): arama ve süzgeç, canlı fiyat, takip listesi, alarm ve bildirimi. Denendi: 4 test ilk koşuda geçti; sayfaların kendini yenilemesi bilerek kapatılınca canlı fiyat ve alarm testleri kırıldı, geri alınınca bütün E2E testleri 26/26 | Yok. Prompt'taki iki cümle sayfaların gerçek davranışına göre düzeltildi ("Süzgeçleri temizle" sadece sonuç boşken çıkar, rozet 30 sn'de bir okunur) | |
