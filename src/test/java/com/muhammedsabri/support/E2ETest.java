@@ -32,6 +32,7 @@ import org.openqa.selenium.interactions.Actions;
 import org.openqa.selenium.logging.LogEntry;
 import org.openqa.selenium.logging.LogType;
 import org.openqa.selenium.support.ui.ExpectedConditions;
+import org.openqa.selenium.support.ui.Select;
 import org.openqa.selenium.support.ui.WebDriverWait;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -57,7 +58,7 @@ public abstract class E2ETest {
 	protected static final String PASSWORD = "dogru-sifre";
 
 	// Pazartesi, BIST yeni açıldı. Sonuç testin çalıştığı güne bağlı olmaz (NFR-TST-02).
-	private static final LocalDateTime START = LocalDateTime.of(2026, 12, 21, 10, 0);
+	protected static final LocalDateTime START = LocalDateTime.of(2026, 12, 21, 10, 0);
 
 	// -De2e.show=true: Chrome görünür açılır ve adımlar yavaşlar. Sadece izlemek için.
 	private static final boolean SHOW = Boolean.getBoolean("e2e.show");
@@ -159,6 +160,13 @@ public abstract class E2ETest {
 		find(testId).sendKeys(Keys.chord(Keys.CONTROL, "a"), text);
 	}
 
+	// Kutu, seçenekleri yüklenmeden görünür: önce aranan seçeneğin gelmesi beklenir.
+	protected void select(String testId, String option) {
+		slowMotion();
+		wait.until(ExpectedConditions.textToBePresentInElementLocated(byTestId(testId), option));
+		new Select(find(testId)).selectByVisibleText(option);
+	}
+
 	// Tarih tuşla yazılmaz: 22122026, Türkçe Chrome'da 22 Aralık, İngilizce Chrome'da 21 Şubat olur.
 	protected void setDate(String testId, LocalDate date) {
 		slowMotion();
@@ -191,12 +199,25 @@ public abstract class E2ETest {
 		return By.cssSelector("[data-testid='" + testId + "']");
 	}
 
+	// Kayıt sayfasındayken çağrılır.
+	protected void register(String displayName, String email, String password) {
+		type("register-name", displayName);
+		type("register-email", email);
+		type("register-password", password);
+		click("register-submit");
+	}
+
 	// Giriş sayfasındayken çağrılır.
 	protected void login(String email) {
-		type("login-email", email);
-		type("login-password", PASSWORD);
-		click("login-submit");
+		login(email, PASSWORD);
 		find("current-user");
+	}
+
+	// Sonucu beklemez: giriş reddedilecekse de kullanılır.
+	protected void login(String email, String password) {
+		type("login-email", email);
+		type("login-password", password);
+		click("login-submit");
 	}
 
 	protected void logout() {

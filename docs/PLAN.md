@@ -300,10 +300,10 @@ Prompt: `docs/prompts/09-izleme-alarm-bildirim.md` ve `docs/prompts/10-duyuru-yo
 - [x] Rol bazlı menü ve butonlar (İzleyici "Al" butonunu görmez). Asıl kontrol yine backend'de.
 - [x] Etkileşimli her elemana `data-testid`
 - [x] E2E altyapısı: headless Chrome. Veri sonradan yüklendiği için her adımda `WebDriverWait` kullanılır. Test verisi API/SQL ile hazırlanır, fiyat test endpoint'iyle sabitlenir.
-- [ ] Senaryo: kayıt → giriş → lig oluştur → davet kodu
-- [ ] Senaryo: ikinci kullanıcı koduyla lige katılır
+- [x] Senaryo: kayıt → giriş → lig oluştur → davet kodu
+- [x] Senaryo: ikinci kullanıcı koduyla lige katılır
 - [ ] Senaryo: hisse al → portföyde görünür → bakiye düşer
-- [ ] Senaryo: fiyat değişir → sıralama güncellenir
+- [x] Senaryo: fiyat değişir → sıralama güncellenir
 - [ ] Senaryo: İzleyici "Al" butonunu göremez
 
 **Bitti sayılır:** pipeline'daki E2E aşaması gerçek testlerle yeşil.
