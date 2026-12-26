@@ -79,17 +79,48 @@ jobs:
           include_passed: true
           detailed_summary: true
 
-  # YER TUTUCU: Faz 9'da Selenium testleri gelecek. Şu an hiçbir şey test etmez.
   e2e-test:
-    name: 4 - E2E Test (yer tutucu)
+    name: 4 - E2E Test
     needs: integration-test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest        # Docker gibi Chrome da kurulu gelir
     timeout-minutes: 15
     steps:
-      - name: Henüz yazılmadı
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      # React burada yeniden derlenmez, sayfalar Build'in jar'ından alınır: canlıya gidecek sayfalar test edilir.
+      - name: Build aşamasının jar'ını indir
+        uses: actions/download-artifact@v8
+        with:
+          name: borsalig-jar
+          path: target
+      - name: Arayüzü jar'dan çıkar
+        working-directory: target
         run: |
-          echo "::warning title=E2E Test yer tutucu::Selenium testleri Faz 9'da eklenecek, bu aşama şu an hiçbir şey test etmiyor."
-          echo "⚠️ E2E testleri henüz yok (Faz 9)." >> "$GITHUB_STEP_SUMMARY"
+          jar -xf borsalig.jar BOOT-INF/classes/static
+          mkdir -p classes
+          mv BOOT-INF/classes/static classes/static
+          ls classes/static
+      - name: E2E testleri (Selenium + Testcontainers)
+        run: ./mvnw -B test -Dgroups=e2e -DfailIfNoTests=true
+      - name: E2E test raporu
+        if: ${{ !cancelled() }}
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: 'target/surefire-reports/TEST-*.xml'
+          check_name: E2E Test Raporu
+          include_passed: true
+          detailed_summary: true
+      - name: Kırılan testlerin ekran görüntülerini sakla
+        if: ${{ failure() }}           # sadece aşama kırılırsa
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-ekran-goruntuleri
+          path: target/e2e
+          if-no-files-found: ignore    # testler başlamadan kırıldıysa görüntü olmaz
 
   # YER TUTUCU: Faz 10'da AI test ajanı gelecek. Şu an hiçbir şey test etmez.
   ai-agent-test:
