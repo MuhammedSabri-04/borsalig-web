@@ -8,7 +8,7 @@ tags: [borsalig, ydg, plan]
 > Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
 > Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
 
-**Şu an:** Faz 9 (Faz 8 bitti 24 Ara)
+**Şu an:** Faz 10 (Faz 9 bitti 26 Ara)
 
 **İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
 
@@ -305,7 +305,7 @@ Prompt: `docs/prompts/09-izleme-alarm-bildirim.md` ve `docs/prompts/10-duyuru-yo
 - [x] Senaryo: hisse al → portföyde görünür → bakiye düşer
 - [x] Senaryo: fiyat değişir → sıralama güncellenir
 - [x] Senaryo: İzleyici "Al" butonunu göremez
-- [ ] Push, yeşil pipeline ve canlı deneme (AC-11.16, AC-12.10); ardından mobil oturuma verilecek prompt 🔗
+- [x] Push, yeşil pipeline ve canlı deneme (AC-11.16, AC-12.10); ardından mobil oturuma verilecek prompt 🔗
 
 **Bitti sayılır:** pipeline'daki E2E aşaması gerçek testlerle yeşil.
 

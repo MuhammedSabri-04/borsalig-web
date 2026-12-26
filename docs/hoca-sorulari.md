@@ -26,7 +26,8 @@ push → 1 Build → 2 Unit Test → 3 Integration Test → 4 E2E → 5 AI Agent
 
 | Ne | Nerede |
 |---|---|
-| Baştan sona yeşil pipeline | [Faz 1'in son çalışması](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/50650497920) |
+| Baştan sona yeşil pipeline | [Faz 9'un son çalışması](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/51946456772), yaklaşık 11 dakika. AI Agent aşaması yer tutucu |
+| Web arayüzü | https://borsalig.onrender.com |
 | Test kırılınca duran pipeline | [Kırılma provası](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/50650074952) |
 | Canlıda hangi sürüm var | https://borsalig.onrender.com/actuator/info |
 | Swagger: Authorize'dan önce 401, sonra 200 | https://borsalig.onrender.com/swagger-ui |
@@ -536,8 +537,8 @@ Detay: Toplam hacim, piyasaların yuvarlanmış hacimlerinin toplamı. Gün İst
 
 ## React arayüzü (Faz 9)
 
-> [!note] Henüz canlıda değil
-> Faz 9 kodlandı ve testleri yerelde yeşil, ama push edilmedi (26 Ara). E2E aşaması GitHub'da henüz koşmadı. Push'tan sonra bu not güncellenmeli.
+> [!note] Canlıda
+> Faz 9 canlıda (commit `1deab9f`, 26 Ara). E2E aşaması GitHub'da 32/32 yeşil. Canlıda giriş ve kayıt sayfalarının açıldığı, telefon genişliğinde taşmadığı ve sayfa yenilemenin çalıştığı denendi. Canlı arayüzü 26 Ara'da kendin de denedin, çalıştı.
 
 ### Web arayüzü ile backend nasıl konuşuyor?
 "React sayfaları tarayıcıda çalışıyor ve `/api/v1` adreslerine istek atıyor. Flutter uygulaması da aynı adresleri kullanıyor, web için ayrı API yazmadık."
@@ -589,7 +590,7 @@ Detay: `GET /orders` isteğe bağlı `status` parametresi kazandı. Verilmezse c
 ### Unit ve integration testleri varken E2E neden gerekli?
 "Onlar sayfaları denemiyor. E2E gerçek bir Chrome'da kullanıcı gibi tıklıyor, sayfa ile API ve veritabanının birlikte çalıştığını gösteriyor."
 
-Detay: 32 test var: giriş ve hesap 7, ligler 9, alım-satım 6, piyasalar ile takip ve alarm 4, yönetim 6. En yavaş testler bunlar, yerelde yaklaşık 4 dakika sürüyor. Bu yüzden ayrıntılı kurallar unit ve integration testlerinde, burada ana akışlar var.
+Detay: 32 test var: giriş ve hesap 7, ligler 9, alım-satım 6, piyasalar ile takip ve alarm 4, yönetim 6. En yavaş testler bunlar, pipeline'da yaklaşık 3 dakika sürüyor. Bu yüzden ayrıntılı kurallar unit ve integration testlerinde, burada ana akışlar var.
 
 ### Testler hangi veriyle çalışıyor?
 "Testcontainers boş bir PostgreSQL 16 açıyor. Her test kendi kullanıcısını oluşturuyor, saati ve fiyatı kendisi belirliyor. Simülatör kapalı."

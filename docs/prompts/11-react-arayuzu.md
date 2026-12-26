@@ -389,7 +389,7 @@ testid: nav-watchlist, nav-alerts, nav-notifications, notification-badge, nav-be
 | `./mvnw package -DskipTests`, sonra `java -jar target/borsalig.jar` | 25 Ara (P-11.4): jar açıldı. Kullanıcı kendi bilgisayarında denedi: `/kayit` ve F5, formdan yeni hesap, olmayan API adresinde JSON hata, Swagger |
 | `./mvnw test "-DexcludedGroups=integration,e2e"` | 25 Ara (P-11.7): 338 test geçti. 26 Ara (faz sonu): 338 |
 | `./mvnw test "-Dgroups=integration"` | 25 Ara (P-11.7): 421 test geçti. 26 Ara (faz sonu): 421 |
-| Pipeline ve canlı (AC-11.16) | |
+| Pipeline ve canlı (AC-11.16) | ✅ 26 Ara: [pipeline](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/51946456772) yeşil: 338 unit, 421 integration, 32 E2E. Canlıdaki commit `1deab9f`. Canlıda `/giris`, `/kayit` ve `/ligler/1` açılıyor; giriş ve kayıt 390 ve 1366 px'te taşmıyor, konsolda hata yok; tokensız olmayan API adresi 401 döndü. Kullanıcı canlı arayüzü kendisi de denedi |
 
 ## Kullanım kaydı
 
