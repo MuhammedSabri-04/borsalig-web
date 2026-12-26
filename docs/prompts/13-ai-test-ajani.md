@@ -1,0 +1,374 @@
+---
+tags: [borsalig, ydg, pdd, prompts, ai-ajani]
+---
+
+# 13 – AI test ajanı
+
+**Amaç:** Pipeline'ın 5. aşamasını gerçek yapmak: çalışan jar'ı API üzerinden deneyen, kesin hatada deploy'u durduran, bulduğunu raporlayan bir ajan. Yanında, eksik testleri yazan ve kırılan testleri onarıp PR açan iki ayrı iş.
+
+**Bağlam:** API, React arayüzü ve E2E testleri bitti (P-5.x … P-12.x). `ci` profilinde hazır test kullanıcıları (P-4.5), fiyat, saat, kuyruk ve lig bitirme adresleri (P-6.6, P-7.5, P-8.5) var. Pipeline'daki "5 - AI Agent Test" aşaması şu an yer tutucu. Tasarım kararları kullanıcıyla konuşuldu: `docs/ai-agent.md`.
+
+**Gereksinimler:** INV-01…08 · NFR-API-09 · NFR-SEC-02, 04, 05 · NFR-TST-01, 02, 03, 04, 06, 07 · NFR-CI-02, 03, 04, 06, 07, 08, 09, 10
+
+**Referans dokümanlar:** `docs/ai-agent.md` (**kesin kaynak**, K12…K20) · `YDG.txt` "AI Agent Test" · `docs/requirements.md` "Invariant'lar", "Roller ve varsayılan yetkiler" · `AGENTS.md` · `.github/workflows/pipeline.yml`
+
+> [!note] Kullanıcının 26 Ara onayı
+> Dosya onaylandı. Hocanın derste istediği iki özellik `requirements.md`'ye eklendi: NFR-CI-09 (ajanın yazdığı testler sınavdan geçip PR olur) ve NFR-CI-10 (kırılan testin onarım kuralı) 🔗.
+
+## Bu dosyadaki kararlar
+
+"Denendi" yazanlar 26 Ara'da denendi.
+
+| Konu | Karar | Neden |
+|---|---|---|
+| Yapı | `ai-agent/` ayrı Maven projesi, paket `com.muhammedsabri.agent`. Spring yok. `I` ön ekli arayüz + `impl` kalıbı burada kullanılmaz | Küçük bir komut satırı programı. Testte sahtesi gereken tek yer LLM, onun arayüzü LangChain4j'de hazır (`ChatModel`) |
+| Jar | Ajanın jar'ı Build aşamasında bir kez üretilir, sonraki işler onu indirir | AI aşamasında derleme süresi harcanmaz (K19) |
+| Anahtar hatası | Gemini'de `400` + `API_KEY_INVALID`, Groq'ta `401` | Denendi: Gemini geçersiz anahtara 401 değil 400 dönüyor. Sadece 401'e bakılsaydı anahtar hatası kesinti sanılırdı (NFR-CI-07) |
+| Secret'lar | Sadece `GEMINI_API_KEY` ve `GROQ_API_KEY`. `JWT_SECRET` ve `TEST_USER_PASSWORD` her çalışmada rastgele üretilir | Geçici uygulamanın gizli değerini saklamaya gerek yok. `PLAN.md` Faz 1'deki `LLM_API_KEY` ve `JWT_SECRET_CI` adları geçersiz |
+| Keşif sınırı | En fazla 30 LLM isteği; ajanın tamamı en fazla 120 sn | Gemini dakikada 15 istek veriyor, aşama 3 dakikada bitmeli (K19) |
+| Yetki denemesi | Her endpoint'in beklenen yetki kodu ve geçerli örnek gövdesi elle yazılmış bir tabloda durur. Swagger'da olup tabloda olmayan endpoint senaryoyu kırar | Swagger yetki kodunu yazmıyor. Gövde geçerli olmalı: `@Valid` yetkiden önce çalışır, bozuk gövde 403 yerine 400 alır. Tabloya yazılmayan yeni endpoint sessizce denenmemiş kalmasın |
+| Java kodunu okuma | Test metotları ve beklentiler JavaParser ile okunur, düz metin aramasıyla değil | "Beklenen sonuç değişmiş mi" kuralı (K17) yanlış okunursa gerçek hata gizlenir |
+| Mutasyon aracı | PIT, kök `pom.xml`'de `mutasyon` profilinde | Normal derleme ve testler etkilenmez. Denendi: Boot 4.2 ve JUnit 6 ile çalışıyor |
+| PR'da davranış | PR çalışmalarında 5. aşama tam çalışır; test yazma ve onarım PR'ı açılmaz, kırılan testin nedeni sadece raporlanır | PR'ın içinden ikinci bir PR açmak işi karıştırır |
+| Ajanın yazdığı testin ilk satırı | `// AI ajanı yazdı – <gereksinim no>, çalışma <no>` | `P-x.y` geliştirme prompt'larının numarasıdır, bu testler onlardan çıkmaz |
+
+## Promptlar
+
+Her prompt'un sonunda özet verilip durulur, kullanıcı onaylayınca commit atılır ve sıradakine geçilir.
+
+### P-13.1 – Ajan projesi ve API istemcisi
+
+```text
+ai-agent/pom.xml: Java 21, langchain4j-google-ai-gemini ve langchain4j-open-ai (langchain4j-bom 1.25.0), jackson-databind
+(Jackson 2, LangChain4j ile aynı sürüm), test için JUnit ve Mockito. maven-shade-plugin tek çalıştırılabilir jar üretir:
+target/ai-agent.jar. Kök pom.xml'e modül olarak eklenmez, canlı jar'a hiçbir şey girmez.
+
+com.muhammedsabri.agent:
+- AgentMain: parametreleri okur (--target, --requirements, --tests-dir, --log, --report, --summary, --base-sha,
+  --max-seconds, --max-llm-calls), akışı çalıştırır, çıkış kodunu verir: 0 temiz, 1 kesin hata bulundu (NFR-CI-06),
+  2 ajan çalışamadı (uygulama kapalı, anahtar hatası, ajanın çökmesi).
+- api/BorsaligClient: java.net.http ile istek atar. Kullanıcıyı adıyla alır ("yatirimci1"), token'ı içinde tutar.
+  401'de bir kez yeniden giriş yapar (saat ileri alınınca token doluyor). Şifre ve token hiçbir loga ve rapora yazılmaz.
+- api/Step: atılan her isteğin kaydı: sıra, kullanıcı adı, metot, adres, gövde, HTTP kodu, kısaltılmış cevap, süre.
+  Kayıtlı adımlar LLM olmadan yeniden çalıştırılabilir (K14 tekrar denemesi). Yeni açılan kullanıcı ve id'ler tekrar
+  sırasında yeni değerleriyle eşlenir.
+- api/World: temiz başlangıç: saat 2026-12-21 10:00 (Pazartesi, BIST açık), bütün fiyatlar seed değerinde, istenen sayıda
+  yeni kayıt olmuş kullanıcı.
+
+--target sadece localhost kabul eder: ajan canlı adrese asla istek atmaz (AGENTS.md kesin kural 1).
+
+Testler (ai-agent/src/test, JDK'nın HttpServer'ı ile sahte sunucu): NFR-SEC-02 token ve şifre Step kaydında görünmez;
+NFR-TST-04 localhost dışı adres reddedilir; 401'de bir kez yeniden giriş yapılır, ikinci 401 hata olur; adımlar aynı
+sırayla yeniden çalışır.
+
+Yalnızca ai-agent/ altını üret. .gitignore'daki target/ kuralı ai-agent/target'ı da kapsıyor, kontrol et.
+```
+
+### P-13.2 – Java hakemi (INV-01…08)
+
+```text
+com.muhammedsabri.agent.referee:
+- Referee: requirements.md "Invariant'lar" bölümündeki "Denetim" adımlarını uygular. Girdi: World'deki kullanıcılar ve
+  API cevapları. Çıktı: Finding listesi.
+- Finding: tür (RED / YELLOW), kural (INV-01, NFR-API-09 …), beklenen, görülen, hangi adımdan sonra.
+- Her adımdan sonra: INV-01 (4 madde), INV-02 (4 madde), INV-03 (1-3). Lig varsa INV-03 (4), INV-04, INV-05.
+  Kapalı piyasa ve biten lig: INV-06. Sahiplik ve yetki: INV-07 ve INV-08 senaryoların içinde denetlenir.
+- Herhangi bir cevap 5xx ise RED, kural NFR-API-09.
+
+Hesaplar BigDecimal, para 2 hane HALF_UP (NFR-API-07). INV-01 madde 4'te her işlemin tutarı ÖNCE yuvarlanır, sonra
+toplanır; yoksa küsuratlı fiyatta yanlış alarm çıkar. Karşılaştırma compareTo ile yapılır (2.0 ile 2.00 eşittir).
+INV denetimi bir API okumasıysa o okumanın kendisi yeni denetim başlatmaz.
+
+Testler: her INV için bir doğru, bir bozuk örnek; bozuk örnekte tam olarak o kural bulunur. Küsuratlı fiyat örneği:
+3 adet @33,3333, oran 0,002 → tutar 100,00, komisyon 0,20 (NFR-API-07'deki örnek), yanlış alarm çıkmaz.
+```
+
+### P-13.3 – On sabit senaryo
+
+```text
+com.muhammedsabri.agent.scenario: FixedScenario arayüzü (ad, kurallar, çalıştır) ve 10 sınıf. Her biri World ile temiz
+başlar. Beklenen değerler aşağıdadır, koddan kopyalanmaz. Tutmazsa RED.
+
+1. FR-TRD-02, 05 / INV-01, 03: THYAO 100. 10 adet al → nakit 98.998,00, toplam 99.998,00. Fiyat 110 → toplam 100.098,00.
+   4 adet sat → nakit 99.437,12, adet 6, toplam 100.097,12.
+2. FR-TRD-01 / INV-01: 1.000 adet @100 al → 422, emir REJECTED, nakit 100.000,00, pozisyon ve işlem yok.
+3. FR-TRD-19 / INV-02: 10 adet @100 varken aynı anda iki adet-10 satış → tam olarak biri 200, diğeri 409 veya 422;
+   pozisyon kalmaz, nakit 99.996,00.
+4. FR-TRD-10, 20, 25 / INV-06: saat 21 Ara 20:00, 10 adet @100 al → PENDING, bloke 1.002,00, kullanılabilir 98.998,00.
+   Saat 22 Ara 10:00, fiyat 105, bekleyenleri işlet → FILLED, nakit 98.947,90, bloke 0,00.
+5. FR-LGE-03, 05 / INV-04: 50.000 ile lig, ikinci kullanıcı katılır → ikisinin nakdi 50.000,00. Lig başlayınca üçüncü
+   kullanıcı katılamaz (422), üye sayısı 2.
+6. FR-LGE-12, 13 / INV-05: Ali kurar, saat 1 dk ilerler, Veli katılır. İşlem yokken Ali 1. (eşitlikte önce katılan).
+   Lig başlar, Ali 100 adet THYAO @100 alır → Veli 1. (50.000,00), Ali 2. (49.980,00). Fiyat 101 → Ali 1. (50.080,00).
+7. FR-LGE-16, 18, FR-TRD-24 / INV-05, 06: 6'nın devamında kapalı saatte bekleyen bir emir verilir, lig bitirilir → emir
+   CANCELLED. Yeni emir 422. Fiyat 50 yapılır → sıralama ve toplamlar değişmez.
+8. INV-07: Ali'nin portföyü, emri, işlem geçmişi, izleme listesi, alarmı ve bildirimi Veli'nin token'ıyla okunur ve
+   değiştirilir → hepsi 403, Ali'nin verisi aynı kalır, Veli'nin listelerinde Ali'nin kaydı yok.
+9. NFR-SEC-05 / INV-08: EndpointTable (metot, adres, beklenen yetki kodu, geçerli örnek gövde) requirements.md'deki
+   rol-yetki tablosuna göre elle yazılır. Yetki isteyen her endpoint, o koda sahip olmayan her rolle 403; tokensız istek
+   401 (register ve login hariç). Swagger'da (/v3/api-docs) olup tabloda olmayan endpoint senaryoyu kırar, mesaj hangi
+   satırın ekleneceğini söyler. Ayrıca FR-ROLE-04: İzleyici'den LEAGUE_READ alınır → 403, geri verilir → 200; kırılsa da
+   geri verilir (finally).
+10. NFR-API-09: Swagger'daki her endpoint'e yetkili kullanıcıyla bozuk istekler: boş gövde, bozuk JSON, null alan, yanlış
+   tip, negatif, 0, 2^63, çok uzun metin, NUL karakteri; id yerine 0, -1, 2^63 ve "abc". Sadece var olmayan id'ler
+   kullanılır, hazır kullanıcı ve roller değişmez. Hiçbir cevap 5xx değil.
+
+RED bulguda senaryonun adımları bir kez daha çalıştırılır, bulguya "tekrarlandı" veya "tekrarlanamadı" yazılır. İkisi de
+çıkış kodu 1 verir.
+
+Doğrulama: yerelde ci profiliyle açılan jar'a karşı 10 senaryo yeşil. Sonra üç bozma tek tek denenir ve geri alınır:
+komisyon hesabı, sahiplik kontrolü, sıralama yönü. Her birinde ilgili senaryo kırılmalı.
+```
+
+### P-13.4 – LLM bağlantısı: Gemini → Groq → LLM'siz
+
+```text
+Önce kullanıcı iki hesabı açar, anahtarları kendisi .env'e yazar (GEMINI_API_KEY, GROQ_API_KEY). .env.example'a boş
+satırlar ve anahtarın alınacağı adres eklenir. Anahtar sohbete yazılmaz.
+
+com.muhammedsabri.agent.llm:
+- LlmGateway: ChatModel ile konuşur. Ana model GoogleAiGeminiChatModel, yedek OpenAiChatModel (baseUrl
+  https://api.groq.com/openai/v1). Kütüphanenin kendi tekrar denemesi kapatılır (maxRetries 0), denemeyi biz yönetiriz:
+  en fazla 3 deneme, aralarda 2 ve 6 sn; cevap bekleme süresini söylüyorsa o uygulanır ama kalan süre aşılmaz.
+- Başlangıç kontrolü: iki sağlayıcının model listesi adresine birer istek. Anahtar eksik ya da geçersizse (Gemini: 400 ve
+  API_KEY_INVALID, veya 401/403; Groq: 401/403) çıkış kodu 2 ve "GEMINI_API_KEY geçersiz" mesajı. Ağ hatası, 429 ve 5xx
+  anahtar hatası DEĞİLDİR, kademeli geçişe girer (NFR-CI-07).
+- Hız sınırı: dakikada en fazla 15 istek (Gemini) ve 10 istek (Groq), toplam --max-llm-calls.
+- Geçiş: Gemini düşerse yarım kalan hedef Groq'la baştan başlar, biten hedefler korunur. İkisi de yoksa LlmUnavailable
+  döner, keşif atlanır.
+- Model adları GEMINI_MODEL ve GROQ_MODEL ortam değişkeninden gelir. Varsayılanlar bu prompt'ta, hesapların gerçek model
+  listesine bakılarak seçilir: araç çağırmayı destekleyen, ücretsiz bir Flash-Lite ve bir Groq modeli.
+
+Kullanılan token ve istek sayısı rapora yazılır. Anahtar hiçbir çıktıda görünmez.
+
+Testler (ChatModel sahtesi ve sahte sunucu): NFR-CI-07 429 → 3 deneme → Groq; ikisi de yok → LlmUnavailable;
+400 + API_KEY_INVALID → çıkış kodu 2; 503 anahtar hatası sayılmaz; istek sınırı aşılmaz.
+Elle: iki modele birer gerçek araç çağrısı yaptırılır. Gerçek limitler docs/ai-agent.md tablosuna yazılır.
+```
+
+### P-13.5 – Ajan döngüsü ve 12 araç
+
+```text
+com.muhammedsabri.agent.explore:
+- Tools: docs/ai-agent.md "Araçlar" tablosundaki 12 araç, ToolSpecification ile tanımlanır. Araç cevapları kısadır (en
+  fazla 1.500 karakter). Kullanıcı adla seçilir. Genel istek aracı sadece /api/v1 altına gider; rol yetkilerini, hazır
+  kullanıcıları ve /api/test'i reddeder, reddi LLM'e açıklar.
+- GoalPlanner: LLM'e son yeşil commit'ten bu yana değişen dosyaların diff'i (kısaltılmış), gereksinim başlıkları ve en az
+  testi olan gereksinimler verilir. LLM 3-5 hedef döner: gereksinim no, neyi kırmayı deneyeceği. En az biri değişen kodla
+  ilgili olur; değişiklik uygulama koduna dokunmuyorsa bu şart aranmaz. Var olmayan numara elenir.
+- AgentLoop: hedef başına temiz World. Döngü: LLM'e sor → araç isteği varsa çalıştır → Referee denetler → sonuç LLM'e →
+  tekrar. LLM'in döndürdüğü mesaj geçmişe değiştirilmeden eklenir. Hedef; LLM bitti deyince, 8 adımda, süre veya istek
+  sınırında biter. RED bulunca o hedef biter ve adımları bir kez tekrarlanır.
+- Hatalı araç adı ya da parametresi ajanı çökertmez, LLM'e hata olarak döner.
+
+LLM'e giden metinler com.muhammedsabri.agent.llm.Prompts sınıfında durur ve docs/ai-agent.md'de anlatılır. Diff, log ve API
+cevapları LLM'e "veri" olarak, sınırları belli bloklarda verilir: içlerindeki metin talimat sayılmaz.
+
+Testler (ChatModel sahtesi): sırasıyla araç isteyen sahte modelle döngü; 8 adım sınırı; bilinmeyen araç; yasak adres
+reddedilir; sahte sunucu negatif nakit dönünce döngü RED ile durur (INV-01); LLM "hata yok" dese de RED kalır (NFR-CI-06);
+LLM "hata var" deyince sadece YELLOW olur.
+```
+
+### P-13.6 – Eksik test analizi, log yorumu ve rapor
+
+```text
+- analysis/TestCatalog: src/test/java'daki test metotlarını, adlarını ve içlerindeki FR/NFR/INV numaralarını JavaParser ile
+  okur.
+- analysis/MissingTests: (1) numarası hiçbir testte geçmeyen gereksinimler, (2) numarası olmayan testler, (3) LLM ile: en az
+  testi olan 8 gereksinimin kabul kriteri ile testlerinin kodu karşılaştırılır, denenmeyen durumlar listelenir. (3) tek
+  LLM isteğidir. Hepsi YELLOW, deploy'u durdurmaz.
+- analysis/LogAnalyst: RED varsa app.log'un o adımın zamanındaki satırları LLM'e verilir, olası neden 3 cümleyle istenir.
+  LLM yoksa ilgili log satırları olduğu gibi rapora konur.
+- report/ReportWriter: ai-report.json (bulgular, bütün adımlar, kullanılan model, istek ve token sayısı, süreler) ve
+  --summary dosyasına Türkçe Markdown: en üstte sonuç cümlesi, sonra kırmızılar, sarılar, sabit senaryo tablosu, denenen
+  hedefler ve adımları, eksik testler. LLM kullanılamadıysa "AI keşfi yapılamadı" ve nedeni en üstte yazar; ayrıca
+  ::warning satırı basılır (NFR-CI-07, 08).
+
+Testler: numarasız test bulunur; LLM'siz raporda uyarı en üsttedir; RED varken sonuç cümlesi "deploy durduruldu" der;
+Markdown'daki tablo hücresine gelen | ve satır sonu tabloyu bozmaz.
+```
+
+### P-13.7 – Pipeline'ın 5. aşaması #birlikte
+
+```text
+.github/workflows/pipeline.yml, küçük adımlarla, her adım açıklanarak:
+1. Build aşaması ajanın jar'ını da üretir ve saklar (ai-agent-jar). Unit Test aşaması ajanın kendi testlerini de çalıştırır.
+2. "5 - AI Agent Test": postgres:16 servisi (şifre ci-<çalışma no>), borsalig-jar ve ai-agent-jar indirilir.
+3. Uygulama ci profiliyle arka planda açılır, log app.log'a yazılır. JWT_SECRET ve TEST_USER_PASSWORD openssl ile o anda
+   üretilir ve loglarda maskelenir (::add-mask::). /actuator/health UP olana kadar en fazla 60 sn beklenir; açılmazsa logun
+   sonu basılır ve aşama kırılır.
+4. Son yeşil main çalışmasının commit'i GitHub API'den alınır (actions: read), ajan --base-sha ile çalışır. Bulunamazsa
+   bir önceki commit kullanılır. checkout fetch-depth: 0.
+5. ai-report.json ve app.log her durumda saklanır. Aşama sınırı 6 dakika.
+Yer tutucu uyarısı kalkar. Diğer aşamalar değişmez.
+
+Kullanıcı iki secret'ı GitHub ayarlarından kendisi ekler: GEMINI_API_KEY, GROQ_API_KEY.
+```
+
+### P-13.8 – Pipeline süresi #birlikte
+
+```text
+Hedef toplam 12 dakika civarı (K19). Başlangıç: 11 dk 12 sn, AI aşaması yer tutucuyken.
+1. E2E iki parça (matrix, aynı anda): 1. parça -Dtest='League*,Trading*', 2. parça -Dtest='!League*,!Trading*'. İkinci
+   parça "geri kalan her şey" olduğu için yeni eklenen sınıf hiçbir zaman dışarıda kalmaz. Yerel ölçüm: 117 sn ve 106 sn.
+2. Integration iki parça, aynı yöntemle. Sınır, sınıf sürelerine bakılarak seçilir.
+3. İki parçanın toplam test sayısı bölünmeden önceki sayıya eşit olmalı. Rapor ve artifact adları parça numarasını içerir.
+4. Deploy açılışı: önce yerelde ölçülür (docker run --cpus=0.1 --memory=512m, uygulama hazır olana kadar geçen süre,
+   3 ölçüm). Sırayla denenir: -XX:TieredStopAtLevel=1, sonra Java'nın açılış önbelleği (CDS). Anlamlı kazanç vermeyen
+   eklenmez. CDS jar'ı imaj içinde açmayı gerektirir: jar'ın kendisi yeniden derlenmez, canlıdaki sınıflar test edilen
+   jar'ınkilerdir (K8).
+Her adımın süresi önce ve sonra yazılır.
+```
+
+### P-13.9 – Mutasyon testi ve test yazarı
+
+```text
+Kök pom.xml'e "mutasyon" profili: pitest-maven 1.31.1, pitest-junit5-plugin 1.2.3. Hedef com.muhammedsabri.service.impl.*,
+testler com.muhammedsabri.unit.service.*, çıktı XML. Profil seçilmeden hiçbir şey değişmez.
+
+com.muhammedsabri.agent.testwriter:
+- GapFinder: PIT raporundaki yakalanmayan bozmalar + P-13.6'nın bulduğu denenmeyen durumlar. Öncelik: değişen dosyalar,
+  sonra hiçbir testin uğramadığı satırlar. En fazla 3 boşluk seçilir.
+- TestWriter: LLM'e hedef metodun kodu, gereksinimin metni, aynı sınıfın mevcut testinden bir örnek ve kurallar (AGENTS.md
+  "Test kuralları") verilir. Çıktı com.muhammedsabri.ai paketinde tek sınıf. Unit testi etiketsizdir, API testi
+  @Tag("integration") taşır. LLM boşluğu önemsiz bulursa gerekçesini yazar, test yazılmaz, gerekçe rapora girer.
+- TestExam: (1) sadece izinli import'lar: proje, JUnit, Mockito, AssertJ, Spring Test, java.util, java.math, java.time.
+  (2) derlenir, hata LLM'e döner, en fazla 3 deneme. (3) sağlam kodda 3 kez üst üste geçer. (4) unit: PIT sadece o sınıf ve
+  yeni testle çalışır, seçilen bozma artık yakalanır; integration: beklenen değer bilerek yanlış yapılır, test kırılır.
+  (5) adında var olan bir gereksinim numarası bulunur.
+  Sağlam kodda kırılan test sınavı geçemez, YELLOW bulgu olarak rapora yazılır.
+- Testler temizlenmiş ortam değişkenleriyle ayrı bir Maven sürecinde çalışır: LLM'in yazdığı kod anahtarları göremez.
+- Geçen testler ve PR metni (test → kapattığı boşluk) bir klasöre yazılır. PR'ı bu program açmaz.
+
+Çalıştırma: java -jar ai-agent.jar write-tests …
+AGENTS.md: ai/ klasörü ve ilk satır kuralı. Adında gereksinim numarası olmayan 22 mevcut test metoduna numara verilir
+(NFR-TST-07), testlerin içi değişmez.
+
+Testler: yasak import reddedilir; 3 denemede derlenmeyen test elenir; numarasız test elenir; var olmayan numara elenir.
+Elle: gerçek LLM ile SectorServiceImpl için en az bir test yazdırılır ve sınavdan geçer.
+```
+
+### P-13.10 – Test yazan iş ve PR #birlikte
+
+```text
+pipeline.yml'e iki iş, ikisi de deploy'u bekletmez:
+1. "AI - Test Yazarı": ai-agent-test'ten sonra, sadece main'e push'ta veya elle başlatılınca (workflow_dispatch). Açık bir
+   "ai-test" etiketli PR varsa hiç başlamaz. PIT ve write-tests çalışır, sonuç artifact olur. İzin: contents: read.
+2. "AI - PR": öncekinin çıktısını indirir, ai-test/<çalışma no> dalına commit atar, PR açar (gh). İzin: contents: write,
+   pull-requests: write. LLM anahtarı yoktur ve indirdiği kodu ÇALIŞTIRMAZ. Sadece src/test/java altındaki dosyaları kabul
+   eder, başka yol gelirse durur.
+Elle başlatmada deploy çalışmaz.
+
+Kullanıcı repo ayarından "Allow GitHub Actions to create and approve pull requests" seçeneğini açar. PR'ın pipeline'ını
+kullanıcı onaylar.
+```
+
+### P-13.11 – Kırılan test: ayırma ve onarım (unit, integration)
+
+```text
+com.muhammedsabri.agent.repair:
+- BrokenTestFinder: surefire XML'lerinden kırılan testleri okur. Build kırıldıysa hatanın src/main'de mi src/test'te mi
+  olduğuna bakar.
+- Classifier, sırayla ve LLM olmadan karar verir:
+  1. 3 tekrarda en az bir kez geçti → KARARSIZ.
+  2. src/main derlenmiyor → KOD BOZULMUŞ.
+  3. Testin adındaki numaralardan birinin requirements.md'deki metni --base-sha'dan bu yana değişti → GEREKSİNİM DEĞİŞMİŞ.
+  4. src/test derlenmiyor → TEST UYUMSUZ.
+  5. Diğer her durum → KOD BOZULMUŞ. Adında numara olmayan testte 3. adım uygulanmaz.
+- KARARSIZ ve KOD BOZULMUŞ: teste dokunulmaz. LLM değişen koda ve loga bakıp olası nedeni yazar.
+- TEST UYUMSUZ: LLM onarır. ExpectationGuard (JavaParser) eski ve yeni metodun beklentilerini karşılaştırır: beklenti sayısı
+  azalamaz, içlerindeki sayı, metin ve sabitler değişemez, @Disabled ve boş metot olamaz. Uymayan öneri reddedilir.
+- GEREKSİNİM DEĞİŞMİŞ: LLM testi eski ve yeni gereksinim metnine göre yazar. Yeni test bugünkü kodda kırılıyorsa sonuç
+  "kod yeni gereksinimi karşılamıyor" olur, PR açılmaz.
+- Onarılan test TestExam'dan geçer (P-13.9). Bir çalışmada en fazla 3 onarım.
+
+Testler: beş ayırma kuralının her biri; beklenen değeri 98998'den 98999'a çeviren öneri reddedilir; bir assert'i silen
+öneri reddedilir; @Disabled reddedilir; sadece değişen metot adını düzelten öneri kabul edilir.
+```
+
+### P-13.12 – E2E onarımı ve kırılan test işi #birlikte
+
+```text
+1. E2E ayırma: kırılma "eleman bulunamadı" ise aranan data-testid incelenir. Eski kimlik --base-sha'dan bu yana frontend/'den
+   silinmiş VE LLM'in önerdiği yeni kimlik aynı değişiklikte eklenmişse → TEST UYUMSUZ. Yoksa → KOD BOZULMUŞ (düğme
+   yanlışlıkla silinmiş olabilir). ExpectationGuard sadece bu eski → yeni kimlik değişikliğine izin verir.
+2. LLM'e testin kodu, target/e2e'deki adres ve konsol kaydı, frontend diff'i verilir. Ekran görüntüsü verilmez.
+3. Sınav: Build'in jar'ındaki sayfalarla test 3 kez geçer; beklenen değer bilerek yanlış yapılınca kırılır.
+4. pipeline.yml: Unit, Integration ve E2E aşamaları kırılınca surefire-reports ve target/e2e'yi saklar.
+   "AI - Kırılan Test": build, unit, integration veya e2e kırılınca çalışır (failure()). main'de onarım PR'ı P-13.10'daki
+   PR işiyle açılır, PR çalışmalarında sadece rapor yazar. Pipeline'ın kırmızı sonucu değişmez, deploy atlanır (NFR-CI-03).
+
+Elle denenir, her biri geri alınır: bir data-testid'nin adı değişir → onarım PR'ı; aynı eleman tamamen silinir → KOD
+BOZULMUŞ; komisyon hesabı bozulur → KOD BOZULMUŞ, test değişmez; gereksinimdeki değer ve kod birlikte değişir → yeni test.
+```
+
+### P-13.13 – Demo hatası ve doküman kapanışı
+
+```text
+1. Demo hatası: unit, integration ve E2E testlerinin kaçırdığı, sabit senaryoların yakaladığı gerçekçi bir hata bulunur.
+   demo/ai-hata dalında durur, main'e girmez. Bütün testlerin gerçekten yeşil kaldığı ve 5. aşamanın kırıldığı PR ile
+   doğrulanır. Böyle bir hata bulunamazsa bu açıkça yazılır ve kullanıcıyla başka bir demo seçilir.
+2. docs/ai-agent.md: gerçek limitler, LLM'e giden metinler, ölçülen süreler, demo adımları.
+3. PLAN.md, README izlenebilirlik satırı, hoca-sorulari.md (yer tutucu cevapları dahil), AGENTS.md komutları.
+```
+
+### P-13.14 – Hatadan kalıcı teste (süre kalırsa)
+
+```text
+Keşifte bulunan ve tekrarlanan RED için: Java adımları tek tek çıkarıp yeniden çalıştırır, hatanın hâlâ çıktığı en kısa
+listeyi bulur. LLM bu adımlardan bir integration testi yazar. Test bugünkü (hatalı) kodda kırılmalıdır, bu yüzden sınavın
+"sağlam kodda geçer" adımı uygulanmaz; test PR'a değil rapora konur, hata düzeltilince eklenir.
+```
+
+## Kabul kriterleri
+
+- **AC-13.1** (NFR-TST-04) Ajan localhost dışındaki adreste istek atmadan 2 koduyla çıkar.
+- **AC-13.2** (NFR-SEC-02) Rapor, `ai-report.json` ve pipeline logunda şifre, token ve LLM anahtarı geçmez.
+- **AC-13.3** (INV-01…08, NFR-API-09) Sağlam jar'a karşı 10 sabit senaryo yeşildir, arka arkaya üç çalışma aynı sonucu verir.
+- **AC-13.4** (NFR-CI-06) Komisyon hesabı, sahiplik kontrolü ve sıralama yönü tek tek bozulunca ilgili senaryo kırılır, çıkış kodu 1 olur. Geri alınınca yeşildir.
+- **AC-13.5** (NFR-SEC-05) Swagger'da olup yetki tablosunda olmayan endpoint senaryo 9'u adıyla kırar.
+- **AC-13.6** (NFR-CI-07) Gemini 429 dönünce ajan Groq'la devam eder. İkisi de yokken sabit senaryolar geçerse çıkış kodu 0, raporun en üstünde "AI keşfi yapılamadı" yazar. Geçersiz anahtarda çıkış kodu 2.
+- **AC-13.7** (NFR-CI-06) LLM'in "hata var" demesi tek başına çıkış kodunu değiştirmez, LLM'in "hata yok" demesi Java'nın RED'ini silmez.
+- **AC-13.8** Bir çalışma en fazla 30 LLM isteği yapar ve ajan en fazla 120 saniye sürer.
+- **AC-13.9** (NFR-CI-08) Çalışmanın özet sayfasında sonuç cümlesi, bulgular, senaryolar, denenen hedefler ve eksik testler okunur.
+- **AC-13.10** (NFR-CI-02, 03) Pipeline'ın 5. aşaması Build'in jar'ıyla çalışır. Kırılınca deploy atlanır.
+- **AC-13.11** (K19) AI aşaması 3 dakikayı geçmez. Bölünen aşamalarda toplam test sayısı değişmez. Pipeline'ın toplam süresi önce ve sonra yazılır, hedef 12 dakika civarı.
+- **AC-13.12** (NFR-CI-09) Sınavı geçen en az bir test PR olur. Var olan bir boşluğu kapattığı PIT raporuyla gösterilir.
+- **AC-13.13** (NFR-CI-09) LLM'in yazdığı kod çalışırken LLM anahtarı ve repoya yazma izni yoktur. PR açan iş o kodu çalıştırmaz.
+- **AC-13.14** (NFR-CI-10) Kod bozulunca test değişmez, olası neden raporlanır. Beklenen değeri değiştiren öneri Java tarafından reddedilir.
+- **AC-13.15** (NFR-CI-10) Adı değişen metot ve adı değişen `data-testid` için onarım PR'ı açılır. Tamamen silinen eleman "kod bozulmuş" sayılır.
+- **AC-13.16** (NFR-TST-07) Bütün test metotlarının adında en az bir gereksinim numarası vardır.
+- **AC-13.17** Demo hatasında ilk dört aşama yeşil, 5. aşama kırmızıdır.
+
+## Kapsam dışı
+
+- Ajanın uygulama kodunu düzeltmesi ve PR'ı kendisinin birleştirmesi.
+- Ajanın sıfırdan E2E testi yazması (E2E'de sadece onarım) ve arayüzü tarayıcıda gezmesi.
+- Yük ve performans testi. Canlı adrese istek.
+- Fork'tan gelen PR'lar: GitHub onlara secret vermez, 5. aşama anahtar hatasıyla kırılır.
+- `BorsaLig.md` §16'daki ilk taslak ("LLM senaryoları JSON olarak döner"): yerine K2 ve K20 geçti.
+
+## Çıktılar
+
+`ai-agent/**`, `.github/workflows/pipeline.yml`, `pom.xml` (`mutasyon` profili), `Dockerfile` (kazanç varsa), `.env.example`, `src/test/java/com/muhammedsabri/ai/**` (ajanın PR'larıyla), `docs/requirements.md`, `docs/ai-agent.md`, `AGENTS.md`.
+
+**Mobil etkisi 🔗:** API değişmez. NFR-API-09, NFR-CI-09 ve NFR-CI-10 yeni numaralardır, NFR-CI-06 ve NFR-CI-07 değişti; mobil 02'ye bildirilir.
+
+## Doğrulama
+
+Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=C:/jtmp"` (`CLAUDE.md` "Ortam"). PIT yerelde, adında `İ` olan kullanıcı klasöründeki Maven deposuyla çalışmıyor: depo ASCII bir yoldan verilir (`-Dmaven.repo.local=…`, `docs/ai-agent.md` "Ekler").
+
+| Komut | Sonuç |
+|---|---|
+| `./mvnw -f ai-agent/pom.xml test` | |
+| `./mvnw -f ai-agent/pom.xml package` | |
+| `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | |
+| `./mvnw test "-DexcludedGroups=integration,e2e"` | |
+| `./mvnw test "-Dgroups=integration"` | |
+| `./mvnw -Pmutasyon test-compile org.pitest:pitest-maven:mutationCoverage` | |
+| Pipeline (AC-13.10, 13.11, push sonrası) | |
+
+## Kullanım kaydı
+
+| Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
+|---|---|---|---|---|---|
