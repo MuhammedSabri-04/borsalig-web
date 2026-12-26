@@ -24,6 +24,7 @@ tags: [borsalig, ydg, pdd, prompts, selenium, e2e]
 | `wait.until(ExpectedConditions.visibilityOfElementLocated(...))`, 10 saniye | Aynı |
 | `assertEquals`, `assertTrue` (JUnit) | Aynı |
 | `addTodo(...)` gibi yardımcı metotlar | `register(...)`, `login(...)`, `createLeague(...)` |
+| `input.clear()` + `sendKeys(...)` | Ctrl+A + `sendKeys(...)`. Denendi: `clear()` sonrasında React kutuya eski yazıyı geri koyuyor |
 | `new Select(...).selectByVisibleText(...)` | Aynı, emrin portföyünü seçerken |
 | `driver.get("https://the-internet...")`, `deneme.html` | Testin başlattığı uygulama: `http://localhost:<port>` |
 | `By.id("todoInput")` | `[data-testid='order-quantity']`. Sayfadaki `id`'leri React üretir, değişebilir |
@@ -208,3 +209,4 @@ Yerelde Docker Desktop ve Chrome açık olmalı. `package`, `target/borsalig.jar
 
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
+| 26 Ara | P-12.1 | Claude Opus 5.6 (Claude Code, VS Code) | `E2ETest` (Chrome, beklemeler, test verisi, izleme modu, kırılan testin ekran görüntüsü) ve `AuthE2ETest` (2 test). Denendi: iki koşuda da yeşil; izleme modunda yeşil; arayüz yokken "React arayüzü yok, önce ./mvnw package…" mesajıyla kırılıyor; bilerek kırılan testte `target/e2e` altında `.png` ve konsol kaydını içeren `.txt` oluştu | Yok | |

@@ -299,7 +299,7 @@ Prompt: `docs/prompts/09-izleme-alarm-bildirim.md` ve `docs/prompts/10-duyuru-yo
 - [x] Duyurular, profil, takip listesi, fiyat alarmı ve bildirim sayfaları (24 Ara kararı; takip, alarm ve bildirim yönetim sayfalarından sonra, API'leri hazır)
 - [x] Rol bazlı menü ve butonlar (İzleyici "Al" butonunu görmez). Asıl kontrol yine backend'de.
 - [x] Etkileşimli her elemana `data-testid`
-- [ ] E2E altyapısı: headless Chrome. Veri sonradan yüklendiği için her adımda `WebDriverWait` kullanılır. Test verisi API/SQL ile hazırlanır, fiyat test endpoint'iyle sabitlenir.
+- [x] E2E altyapısı: headless Chrome. Veri sonradan yüklendiği için her adımda `WebDriverWait` kullanılır. Test verisi API/SQL ile hazırlanır, fiyat test endpoint'iyle sabitlenir.
 - [ ] Senaryo: kayıt → giriş → lig oluştur → davet kodu
 - [ ] Senaryo: ikinci kullanıcı koduyla lige katılır
 - [ ] Senaryo: hisse al → portföyde görünür → bakiye düşer
