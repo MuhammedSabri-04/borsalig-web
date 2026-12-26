@@ -6,7 +6,7 @@ tags: [borsalig, ydg, ai-ajani]
 
 Pipeline'ın "AI Agent Test" aşamasının tasarımı. Ajanı yazdıran prompt'lar `docs/prompts/13-ai-test-ajani.md`'dedir.
 
-**Durum:** Tasarım kararları tamam, prompt dosyası onaylandı (26 Ara). P-13.1, P-13.2 ve P-13.3 bitti, sıradaki P-13.4.
+**Durum:** Tasarım kararları tamam, prompt dosyası onaylandı (26 Ara). P-13.1 – P-13.4 bitti, sıradaki P-13.5.
 
 ## Hocanın istekleri
 
@@ -35,15 +35,16 @@ Pipeline'ın "AI Agent Test" aşamasının tasarımı. Ajanı yazdıran prompt'l
 
 İkisi de ücretsiz katmanda kullanılır. Gemini'ye ulaşılamazsa veya kotası dolarsa ajan Groq'a geçer.
 
-| Seçenek | Ücretsiz limit (26 Ara) | Sonuç |
+| Seçenek | Ücretsiz limit | Sonuç |
 |---|---|---|
-| Gemini Flash-Lite | Yaklaşık 500 istek/gün, 15 istek/dk. Google yayımlamıyor, [üçüncü taraf ölçümü](https://imisofts.com/blog/gemini-api-free-tier-limits/) | **Ana model** |
-| Groq | [100 istek/gün, 10 istek/dk, 200 bin token/gün](https://console.groq.com/docs/rate-limits) | **Yedek** |
+| Gemini (`gemini-3.5-flash-lite`) | 500 istek/gün, 15 istek/dk, 250 bin token/dk (27 Ara, hesabın AI Studio sayfasından). Çalışma başına en fazla 30 istekle günde en az 16 çalışma eder | **Ana model** |
+| Groq (`openai/gpt-oss-120b`) | 100 istek/gün ve 8.000 token/dk (27 Ara, hesabın cevap başlıklarından). 10 istek/dk ve 200 bin token/gün ([belge](https://console.groq.com/docs/rate-limits)) | **Yedek** |
 | OpenRouter | [50 istek/gün](https://openrouter.ai/docs/api-reference/limits) | Az |
 | GitHub Models | [30 Temmuz 2026'da kapandı](https://docs.github.com/en/github-models) | Elendi |
 | Yerel model (Ollama) | Limitsiz | Elendi: bilgisayarda ve GitHub'ın makinesinde ekran kartı yok, küçük modeller yavaş ve araç çağırmada zayıf |
 
-- **Doğrulanacak:** Hesaplar açılınca gerçek limitler AI Studio ve Groq konsolundan okunup bu tabloya yazılır. Kesin model adları da o zaman seçilir.
+- **Model seçimi (27 Ara):** Altı adaya aynı küçük araç çağrısı birer kez yaptırıldı. `gemini-2.5-flash-lite` yeni hesaplara kapalı (404). `gpt-oss-20b` kullanıcı adını uydurdu, `qwen3.8-27b` kuralı ihlal etmeyen bir değer denedi. Tek denemelik bir seçim, ortam değişkeniyle (`GEMINI_MODEL`, `GROQ_MODEL`) değiştirilebilir.
+- **Groq'ta dar boğaz token:** Dakikada 8.000 token, uzun bir konuşmada 1–2 istek demektir. Yedek modelde keşif yavaşlar, konuşmalar kısa tutulmalıdır (P-13.5).
 - **Gizlilik:** Gemini'nin ücretsiz katmanında gönderilen içerik [ürün geliştirmede kullanılıyor](https://aistudio.google.com/docs/pricing). Ajan sadece bu repodaki (herkese açık) metinleri ve CI'daki test verisini gönderir. Canlı veri ve şifre gönderilmez.
 - **Anahtarlar:** Koda yazılmaz. Yerelde ortam değişkeni, pipeline'da GitHub Secrets.
 

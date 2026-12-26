@@ -157,20 +157,31 @@ com.muhammedsabri.agent.llm:
 - LlmGateway: ChatModel ile konuşur. Ana model GoogleAiGeminiChatModel, yedek OpenAiChatModel (baseUrl
   https://api.groq.com/openai/v1). Kütüphanenin kendi tekrar denemesi kapatılır (maxRetries 0), denemeyi biz yönetiriz:
   en fazla 3 deneme, aralarda 2 ve 6 sn; cevap bekleme süresini söylüyorsa o uygulanır ama kalan süre aşılmaz.
+  Süre başlıkta değil gövdede aranır, kütüphane başlıkları vermiyor (Gemini "retryDelay": "34s", Groq "try again in
+  4.2s"). Bekleme kalan süreye sığmıyorsa denenmez, sonraki sağlayıcıya geçilir. 404 (model kapanmış) ve 413 (istek çok
+  büyük) tekrar denenmez: aynı cevap gelir.
+- Gemini 3 modelleri araç çağrısıyla bir "düşünce imzası" döner, sonraki istekte aynen geri gönderilir (returnThinking ve
+  sendThinking açık).
 - Başlangıç kontrolü: iki sağlayıcının model listesi adresine birer istek. Anahtar eksik ya da geçersizse (Gemini: 400 ve
   API_KEY_INVALID, veya 401/403; Groq: 401/403) çıkış kodu 2 ve "GEMINI_API_KEY geçersiz" mesajı. Ağ hatası, 429 ve 5xx
   anahtar hatası DEĞİLDİR, kademeli geçişe girer (NFR-CI-07).
-- Hız sınırı: dakikada en fazla 15 istek (Gemini) ve 10 istek (Groq), toplam --max-llm-calls.
-- Geçiş: Gemini düşerse yarım kalan hedef Groq'la baştan başlar, biten hedefler korunur. İkisi de yoksa LlmUnavailable
-  döner, keşif atlanır.
-- Model adları GEMINI_MODEL ve GROQ_MODEL ortam değişkeninden gelir. Varsayılanlar bu prompt'ta, hesapların gerçek model
-  listesine bakılarak seçilir: araç çağırmayı destekleyen, ücretsiz bir Flash-Lite ve bir Groq modeli.
+- Hız sınırı: dakikada en fazla 15 istek ve 250.000 token (Gemini, hesabın AI Studio sayfasından), 10 istek ve 8.000
+  token (Groq, hesabın cevap başlıklarından).
+  Sınır dolacaksa istek atılmadan beklenir. Toplam --max-llm-calls, başarısız denemeler de sayılır.
+- Geçiş: Gemini düşerse ProviderSwitched fırlatılır: yarım kalan hedef Groq'la baştan başlar, biten hedefler korunur
+  (bir modelin konuşması diğerine devredilmez). İkisi de yoksa LlmUnavailable, keşif atlanır. İstek veya süre sınırı
+  dolarsa LlmLimitReached: bu bir kesinti değildir, keşif normal biter.
+- Model adları GEMINI_MODEL ve GROQ_MODEL ortam değişkeninden gelir. Varsayılanlar 27 Ara'da hesapların model listesinden,
+  aynı araç çağrısı denenerek seçildi: gemini-3.5-flash-lite (kapanış tarihi yok; 2.5-flash-lite yeni hesaplara kapalı)
+  ve openai/gpt-oss-120b (gpt-oss-20b kullanıcı adını uydurdu, qwen3.8-27b kuralı ihlal etmeyen bir değer denedi).
+- AgentMain, uygulamanın açık olduğunu gördükten sonra ve senaryolardan önce iki anahtarı kontrol eder.
 
-Kullanılan token ve istek sayısı rapora yazılır. Anahtar hiçbir çıktıda görünmez.
+Kullanılan token ve istek sayısı rapora yazılır. Anahtar hiçbir çıktıda görünmez: hata metinlerinde maskelenir, içinde
+boşluk veya satır sonu olan anahtar istek atılmadan reddedilir (yoksa Java'nın hata mesajı anahtarı aynen yazardı).
 
 Testler (ChatModel sahtesi ve sahte sunucu): NFR-CI-07 429 → 3 deneme → Groq; ikisi de yok → LlmUnavailable;
-400 + API_KEY_INVALID → çıkış kodu 2; 503 anahtar hatası sayılmaz; istek sınırı aşılmaz.
-Elle: iki modele birer gerçek araç çağrısı yaptırılır. Gerçek limitler docs/ai-agent.md tablosuna yazılır.
+400 + API_KEY_INVALID → çıkış kodu 2; 503 anahtar hatası sayılmaz; istek ve token sınırı aşılmaz.
+Elle: iki modele birer gerçek araç çağrısı yaptırılır, aracın cevabı geri gönderilip ikinci tur da denenir. Gerçek limitler docs/ai-agent.md tablosuna yazılır.
 ```
 
 ### P-13.5 – Ajan döngüsü ve 12 araç
@@ -387,9 +398,9 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 | Komut | Sonuç |
 |---|---|
-| `./mvnw -f ai-agent/pom.xml test` | 26 Ara: P-13.1 41/41, P-13.2 96/96, P-13.3 122/122, `package` ile birlikte yaklaşık 10 sn |
+| `./mvnw -f ai-agent/pom.xml test` | 26 Ara: P-13.1 41/41, P-13.2 96/96, P-13.3 122/122, `package` ile birlikte yaklaşık 10 sn. 27 Ara: P-13.4 157/157 |
 | `./mvnw -f ai-agent/pom.xml package` | 26 Ara: başarılı, `ai-agent.jar` 7,6 MB |
-| `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | 26 Ara (P-13.1): temiz başlangıç hazırlandı, çıkış 0; yanlış şifrede ve localhost dışı adreste çıkış 2 (AC-13.1). P-13.2: başlangıç denetiminde bulgu yok, çıkış 0. P-13.3: 10 senaryo yeşil, çıkış 0, 21–24 sn; bozuk kopyaların hepsinde çıkış 1 |
+| `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | 26 Ara (P-13.1): temiz başlangıç hazırlandı, çıkış 0; yanlış şifrede ve localhost dışı adreste çıkış 2 (AC-13.1). P-13.2: başlangıç denetiminde bulgu yok, çıkış 0. P-13.3: 10 senaryo yeşil, çıkış 0, 21–24 sn; bozuk kopyaların hepsinde çıkış 1. P-13.4 (27 Ara): iki anahtar geçerli, 10 senaryo yeşil, 19 sn, çıkış 0; geçersiz LLM anahtarında çıkış 2 |
 | `./mvnw test "-DexcludedGroups=integration,e2e"` | |
 | `./mvnw test "-Dgroups=integration"` | |
 | `./mvnw -Pmutasyon test-compile org.pitest:pitest-maven:mutationCoverage` | |
@@ -401,4 +412,5 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 |---|---|---|---|---|---|
 | 26 Ara | P-13.1 | Claude Opus 5.6 (Claude Code) | `ai-agent/` projesi: `AgentMain` (çıkış kodları), `AgentOptions`, `BorsaligClient`, `Step`, `World` (temiz başlangıç), `Replay` (yeni id'lerle tekrar). 41 test. Denendi: yedi kural geçici kopyalarda tek tek bozuldu, hepsi yakalandı; altısı ilk koşuda, id türü ise test güçlendirildikten sonra (emir ve portföy tesadüfen aynı numarayı alıyordu). Gerçek jar ve PostgreSQL 16 ile 12 adımlık emir ve lig akışı: nakit 98.998,00, tekrarı yeni numaralarla aynı kodları verdi, kayıtlarda test şifresi ve JWT yok | Prompt'a iki kural eklendi: yalnızca 1005 kodlu 401'de yeniden giriş, giriş istekleri adım sayılmaz | 4f00c47 |
 | 26 Ara | P-13.2 | Claude Opus 5.6 (Claude Code) | `referee/` paketi: `Referee`, `Finding`, durumu okuyan `SnapshotReader`, kurallar `PortfolioRules` (INV-01…03), `LeagueRules` (INV-04, 05), `TradingRules` (INV-06). 55 yeni test. Testlerin gücü PIT ile ölçüldü (geçici kopya, `referee` paketi): 193 bozmadan ilk koşuda 167'si, eksik testler eklenince 186'sı yakalandı; kalan 7'nin ikisi için test sonradan yazıldı, beşi yalnızca mesaj metni. Gerçek uygulamada 42 adımlık akış: sağlam jar'da bulgu yok; satış komisyonu, sıralama yönü ve kapanış saati bozulmuş kopyada INV-01, INV-05 ve INV-06 bulundu. Denetim başına ortalama 0,36 sn (3 yatırımcı, 6 portföy) | Prompt'a yanlış alarm kuralları eklendi | 84f12f8 |
-| 26 Ara | P-13.3 | Claude Opus 5.6 (Claude Code) | `scenario/` paketi: 10 senaryo, istek ve denetim için `Stage`, hatayı bir kez daha deneyen `ScenarioRunner`, 66 satırlık `EndpointTable`, `Swagger`. İstemciye aynı anda istek (`sendTogether`) eklendi. 26 yeni test. Gerçek uygulamada 10/10 yeşil, aynı veritabanında iki kez: 1.150 istek, 21 ve 24 sn, uygulama logunda ERROR yok. Bozuk kopyalar: komisyon oranı → 1, 3, 4, 6, 7; portföy sahipliği → 8; sıralama yönü → 6, 7. Kalanlar için yedi ayrı bozma (bakiye kontrolü, çakışma cevabı, kuyruk işleme, başlamış lige katılma, lig bitince iptal, rapor yetkisi, NUL kuralı) → 2, 3, 4, 5, 7, 9, 10. Bütün hatalar ikinci denemede tekrarlandı | Prompt'a "Ortak kurallar" eklendi. Senaryo 10 ajanın kendi hatasını buldu: 5.000 karakterlik şifrede maskeleme ifadesi yığını taşırıyordu, önce testi yazıldı sonra düzeltildi | |
+| 26 Ara | P-13.3 | Claude Opus 5.6 (Claude Code) | `scenario/` paketi: 10 senaryo, istek ve denetim için `Stage`, hatayı bir kez daha deneyen `ScenarioRunner`, 66 satırlık `EndpointTable`, `Swagger`. İstemciye aynı anda istek (`sendTogether`) eklendi. 26 yeni test. Gerçek uygulamada 10/10 yeşil, aynı veritabanında iki kez: 1.150 istek, 21 ve 24 sn, uygulama logunda ERROR yok. Bozuk kopyalar: komisyon oranı → 1, 3, 4, 6, 7; portföy sahipliği → 8; sıralama yönü → 6, 7. Kalanlar için yedi ayrı bozma (bakiye kontrolü, çakışma cevabı, kuyruk işleme, başlamış lige katılma, lig bitince iptal, rapor yetkisi, NUL kuralı) → 2, 3, 4, 5, 7, 9, 10. Bütün hatalar ikinci denemede tekrarlandı | Prompt'a "Ortak kurallar" eklendi. Senaryo 10 ajanın kendi hatasını buldu: 5.000 karakterlik şifrede maskeleme ifadesi yığını taşırıyordu, önce testi yazıldı sonra düzeltildi | 47b3150 |
+| 27 Ara | P-13.4 | Claude Opus 5.6 (Claude Code) | `llm/` paketi: `LlmGateway` (deneme, geçiş, sınırlar), `LlmProvider` (iki sağlayıcı ve anahtar kontrolü), `Pacer` (dakikalık istek ve token), `LlmFailure`, `Time`; `AgentMain` iki anahtarı baştan kontrol eder. 35 yeni test. PIT (`llm` paketi, geçici kopya): 113 bozmadan önce 101'i, eksik testler eklenince 105'i yakalandı. Gerçek denemeler: iki modelle iki turlu araç konuşması (cevaplar 0,2–0,9 sn), adı bilerek bozulan Gemini modelinden Groq'a geçiş, ajanın tamamı gerçek uygulamada 19 sn ve çıkış 0, geçersiz Gemini anahtarında çıkış 2. Çıktılarda anahtar yok | Model listesi görülünce prompt'a model adları, token sınırı ve düşünce imzası eklendi | |

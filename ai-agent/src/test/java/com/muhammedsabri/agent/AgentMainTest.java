@@ -2,6 +2,7 @@
 package com.muhammedsabri.agent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -18,6 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import com.muhammedsabri.agent.api.FakeBorsalig;
+import com.muhammedsabri.agent.llm.LlmProvider;
 import com.muhammedsabri.agent.scenario.BuyAndSellScenario;
 
 class AgentMainTest {
@@ -83,7 +85,7 @@ class AgentMainTest {
 	void returnsScenarioVerdict() throws Exception {
 		try (FakeServer server = new FakeServer(new FakeBorsalig())) {
 			int code = new AgentMain(Map.of("TEST_USER_PASSWORD", "sifre"), new PrintStream(output, true, StandardCharsets.UTF_8),
-					List.of(new BuyAndSellScenario())).run(new String[] { "--target=" + server.url() });
+					List.of(new BuyAndSellScenario()), List::of).run(new String[] { "--target=" + server.url() });
 			// Sahte uygulama emri kabul eder ama nakdi değiştirmez.
 			assertEquals(1, code, printed());
 			assertTrue(printed().contains("✗ Alım ve satım"), printed());
@@ -93,9 +95,24 @@ class AgentMainTest {
 	}
 
 	@Test
+	@DisplayName("NFR-CI-07 geçersiz LLM anahtarında ajan senaryolara başlamadan 2 koduyla çıkar, anahtarı yazmaz")
+	void failsWithInvalidLlmKey() throws Exception {
+		Map<String, String> env = Map.of("TEST_USER_PASSWORD", "sifre", "GEMINI_API_KEY", "gemini-gizli", "GROQ_API_KEY",
+				"groq-gizli");
+		try (FakeServer server = new FakeServer(new FakeBorsalig());
+				FakeServer llm = new FakeServer(call -> new FakeServer.Reply(400, "{\"reason\":\"API_KEY_INVALID\"}"))) {
+			int code = new AgentMain(env, new PrintStream(output, true, StandardCharsets.UTF_8), List.of(new BuyAndSellScenario()),
+					() -> LlmProvider.from(env, llm.url(), llm.url())).run(new String[] { "--target=" + server.url() });
+			assertEquals(2, code, printed());
+			assertTrue(printed().contains("GEMINI_API_KEY geçersiz"), printed());
+			assertFalse(printed().contains("gizli") || printed().contains("Alım ve satım"), printed());
+		}
+	}
+
+	@Test
 	@DisplayName("NFR-CI-06 ajanın kendi çökmesi de 2'dir, 1 (uygulamada hata) sanılmaz")
 	void crashIsNotViolation() {
-		assertEquals(2, new AgentMain(Map.of(), new PrintStream(output), List.of()).run(null));
+		assertEquals(2, new AgentMain(Map.of(), new PrintStream(output), List.of(), List::of).run(null));
 		assertTrue(printed().contains("Ajan çöktü"), printed());
 	}
 
@@ -108,7 +125,7 @@ class AgentMainTest {
 	}
 
 	private int run(Map<String, String> env, String... args) {
-		return new AgentMain(env, new PrintStream(output, true, StandardCharsets.UTF_8), List.of()).run(args);
+		return new AgentMain(env, new PrintStream(output, true, StandardCharsets.UTF_8), List.of(), List::of).run(args);
 	}
 
 	private String printed() {
