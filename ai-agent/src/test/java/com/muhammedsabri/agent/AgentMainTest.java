@@ -1,0 +1,87 @@
+// P-13.1 – Çıkış kodlarının ve parametrelerin testleri
+package com.muhammedsabri.agent;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.net.ServerSocket;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.Map;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class AgentMainTest {
+
+	private final ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+	@ParameterizedTest
+	@CsvSource(delimiter = '|', value = {
+			"--max-seconds=60 | --target zorunlu",
+			"--target=https://borsalig.onrender.com | sadece http://localhost",
+			"--target=http://localhost:1 --max-second=5 | Bilinmeyen parametre: --max-second=5",
+			"--target=http://localhost:1 --max-seconds=0 | --max-seconds pozitif bir sayı olmalı",
+			"--target=http://localhost:1 --max-llm-calls=cok | --max-llm-calls pozitif bir sayı olmalı" })
+	@DisplayName("NFR-CI-06 yanlış parametrede ajan 2 koduyla ve açık bir mesajla çıkar")
+	void rejectsWrongOptions(String args, String message) {
+		assertEquals(2, run(Map.of("TEST_USER_PASSWORD", "sifre"), args.split(" ")));
+		assertTrue(printed().contains(message), printed());
+	}
+
+	@Test
+	@DisplayName("NFR-CI-06 uygulama kapalıysa ajan 2 koduyla çıkar")
+	void failsWhenApplicationIsDown() throws Exception {
+		int freePort;
+		try (ServerSocket socket = new ServerSocket(0)) {
+			freePort = socket.getLocalPort();
+		}
+		assertEquals(2, run(Map.of("TEST_USER_PASSWORD", "sifre"), "--target=http://localhost:" + freePort));
+		assertTrue(printed().contains("Uygulamadan cevap alınamadı"), printed());
+	}
+
+	@Test
+	@DisplayName("NFR-CI-06 uygulama hazır değilse (health 503) ajan 2 koduyla çıkar")
+	void failsWhenApplicationIsUnhealthy() throws Exception {
+		try (FakeServer server = new FakeServer(call -> new FakeServer.Reply(503, "{\"status\":\"DOWN\"}"))) {
+			assertEquals(2, run(Map.of("TEST_USER_PASSWORD", "sifre"), "--target=" + server.url()));
+			assertTrue(printed().contains("503"), printed());
+		}
+	}
+
+	@Test
+	@DisplayName("NFR-SEC-02 test kullanıcısının şifresi ortam değişkeninden gelir, yoksa ajan 2 koduyla çıkar")
+	void failsWithoutPassword() throws Exception {
+		try (FakeServer server = new FakeServer(call -> FakeServer.ok("null"))) {
+			assertEquals(2, run(Map.of(), "--target=" + server.url()));
+			assertTrue(printed().contains("TEST_USER_PASSWORD"), printed());
+		}
+	}
+
+	@Test
+	@DisplayName("NFR-CI-06 ajanın kendi çökmesi de 2'dir, 1 (uygulamada hata) sanılmaz")
+	void crashIsNotViolation() {
+		assertEquals(2, new AgentMain(Map.of(), new PrintStream(output)).run(null));
+		assertTrue(printed().contains("Ajan çöktü"), printed());
+	}
+
+	@Test
+	@DisplayName("NFR-CI-06 verilmeyen parametreler varsayılanını alır")
+	void readsDefaults() {
+		assertEquals(new AgentOptions("http://localhost:8080", Path.of("docs/requirements.md"), Path.of("src/test/java"),
+				null, Path.of("ai-report.json"), null, null, 120, 30),
+				AgentOptions.parse(new String[] { "--target=http://localhost:8080" }));
+	}
+
+	private int run(Map<String, String> env, String... args) {
+		return new AgentMain(env, new PrintStream(output, true, StandardCharsets.UTF_8)).run(args);
+	}
+
+	private String printed() {
+		return output.toString(StandardCharsets.UTF_8);
+	}
+}

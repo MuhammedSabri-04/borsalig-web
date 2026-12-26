@@ -48,8 +48,11 @@ com.muhammedsabri.agent:
   --max-seconds, --max-llm-calls), akışı çalıştırır, çıkış kodunu verir: 0 temiz, 1 kesin hata bulundu (NFR-CI-06),
   2 ajan çalışamadı (uygulama kapalı, anahtar hatası, ajanın çökmesi).
 - api/BorsaligClient: java.net.http ile istek atar. Kullanıcıyı adıyla alır ("yatirimci1"), token'ı içinde tutar.
-  401'de bir kez yeniden giriş yapar (saat ileri alınınca token doluyor). Şifre ve token hiçbir loga ve rapora yazılmaz.
+  401'de bir kez yeniden giriş yapar (saat ileri alınınca token doluyor). Sadece 1005 kodlu 401 token hatası sayılır;
+  pasif hesap (1007) ve yanlış şifre (1008) denenen davranış olabilir, cevap olduğu gibi döner. Şifre ve token hiçbir
+  loga ve rapora yazılmaz. Yönlendirme izlenmez.
 - api/Step: atılan her isteğin kaydı: sıra, kullanıcı adı, metot, adres, gövde, HTTP kodu, kısaltılmış cevap, süre.
+  İstemcinin kendi giriş istekleri yazılmaz.
   Kayıtlı adımlar LLM olmadan yeniden çalıştırılabilir (K14 tekrar denemesi). Yeni açılan kullanıcı ve id'ler tekrar
   sırasında yeni değerleriyle eşlenir.
 - api/World: temiz başlangıç: saat 2026-12-21 10:00 (Pazartesi, BIST açık), bütün fiyatlar seed değerinde, istenen sayıda
@@ -360,9 +363,9 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 | Komut | Sonuç |
 |---|---|
-| `./mvnw -f ai-agent/pom.xml test` | |
-| `./mvnw -f ai-agent/pom.xml package` | |
-| `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | |
+| `./mvnw -f ai-agent/pom.xml test` | 26 Ara (P-13.1): 41/41, testler 4 sn |
+| `./mvnw -f ai-agent/pom.xml package` | 26 Ara (P-13.1): başarılı, `ai-agent.jar` 7,6 MB |
+| `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | 26 Ara (P-13.1): temiz başlangıç hazırlandı, çıkış 0; yanlış şifrede ve localhost dışı adreste çıkış 2 (AC-13.1) |
 | `./mvnw test "-DexcludedGroups=integration,e2e"` | |
 | `./mvnw test "-Dgroups=integration"` | |
 | `./mvnw -Pmutasyon test-compile org.pitest:pitest-maven:mutationCoverage` | |
@@ -372,3 +375,4 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
+| 26 Ara | P-13.1 | Claude Opus 5.6 (Claude Code) | `ai-agent/` projesi: `AgentMain` (çıkış kodları), `AgentOptions`, `BorsaligClient`, `Step`, `World` (temiz başlangıç), `Replay` (yeni id'lerle tekrar). 41 test. Denendi: yedi kural geçici kopyalarda tek tek bozuldu, hepsi yakalandı; altısı ilk koşuda, id türü ise test güçlendirildikten sonra (emir ve portföy tesadüfen aynı numarayı alıyordu). Gerçek jar ve PostgreSQL 16 ile 12 adımlık emir ve lig akışı: nakit 98.998,00, tekrarı yeni numaralarla aynı kodları verdi, kayıtlarda test şifresi ve JWT yok | Prompt'a iki kural eklendi: yalnızca 1005 kodlu 401'de yeniden giriş, giriş istekleri adım sayılmaz | |
