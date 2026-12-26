@@ -8,7 +8,7 @@ tags: [borsalig, ydg, pdd, prompts, selenium, e2e]
 
 **Bağlam:** React sayfaları bitti (`11-react-arayuzu.md`, P-11.1…P-11.12), etkileşimli her elemanda `data-testid` var. Aynı kurallar unit ve integration testlerinde API düzeyinde denendi, burada sayfaların onlarla birlikte çalıştığı denenir. Selenium bağımlılığı `pom.xml`'de hazır (4.51.0, sürümü Boot yönetir). Pipeline'daki "4 - E2E Test" aşaması şu an yer tutucu.
 
-**Gereksinimler:** FR-AUTH-01, 03, 04, 05, 06, 07, 10, 12…15 · FR-LGE-01, 03…07, 09, 11…13, 15, 16, 21, 22, 25 · FR-TRD-01, 02, 05, 06, 10, 17, 20, 22, 25 · FR-PRT-01, 03, 04, 05 · FR-MKT-03, 04, 10 · FR-WCH-01, 05, 06 · FR-ALR-01, 02, 03 · FR-NTF-03…06 · FR-USR-03, 05, 08 · FR-ROLE-03, 04 · FR-ANN-01, 02 · INV-08 · NFR-TST-01, 02, 04, 07, 08 · NFR-CI-02, 03, 04
+**Gereksinimler:** FR-AUTH-01, 03, 04, 05, 06, 07, 10, 12…15 · FR-LGE-01, 03…07, 09, 11…13, 15, 16, 21, 22, 25 · FR-TRD-01, 02, 05, 06, 10, 17, 20, 22, 25 · FR-PRT-01, 03, 04, 05 · FR-MKT-03, 04, 10 · FR-WCH-01, 05, 06 · FR-ALR-01, 02, 03 · FR-NTF-03…06 · FR-MKT-13 · FR-RPT-04 · FR-USR-03, 05, 08 · FR-ROLE-03, 04, 06 · FR-ANN-01, 02 · INV-08 · NFR-TST-01, 02, 04, 07, 08 · NFR-CI-02, 03, 04
 
 **Referans dokümanlar:** `YDG.txt` "E2E" · `docs/requirements.md` (ilgili FR'ler) · `11-react-arayuzu.md` (sayfalar ve `data-testid` adları) · `AGENTS.md` "Test kuralları" · Ders örnekleri `selenium` ve `selenium1` (`TheInternetTest`, `ToDoTest`; repo dışında)
 
@@ -248,10 +248,12 @@ src/test/java/com/muhammedsabri/e2e/AdminE2ETest:
 2. FR-USR-05 / FR-AUTH-07: Admin kullanıcıyı pasifleştirir. Kullanıcı doğru şifreyle giremez, "Hesabınız pasif" yazar.
    Admin yeniden aktifleştirir, kullanıcı girer.
 3. FR-ROLE-03 / FR-ROLE-04: Admin, İzleyici rolünden LEAGUE_READ yetkisini kaldırır. İzleyici'nin menüsünde Ligler
-   görünmez. Rol bütün testlerde ortak olduğu için yetki test sonunda (kırılsa da) geri verilir.
+   görünmez. İzleyici girişliyken yetki geri verilir (IRoleService), sayfa yenilenince Ligler yeniden giriş yapmadan
+   gelir. Rol bütün testlerde ortak olduğu için yetki test sonunda (kırılsa da) geri verilir.
 4. FR-ANN-01 / FR-ANN-02: Piyasa Yöneticisi duyuru yayınlar, yatırımcı onu ana sayfada görür.
 5. FR-MKT-10: Piyasa Yöneticisi varlık ekler, yatırımcı Piyasalar'da arayıp bulur ve fiyatını görür.
-6. FR-USR-08: yatırımcının menüsünde yönetim öğeleri yoktur, /yonetim/kullanicilar adresi ana sayfaya döner.
+6. FR-USR-08 / FR-ROLE-06 / FR-MKT-13 / FR-RPT-04: yatırımcının menüsünde yönetim öğeleri yoktur. Dört yönetim adresi
+   de (/yonetim/kullanicilar, roller, piyasa, raporlar) "Bu sayfaya erişim yetkin yok" deyip ana sayfaya döner.
 
 Yalnızca bu dosyayı üret.
 ```
@@ -295,9 +297,9 @@ Yerelde Docker Desktop ve Chrome açık olmalı. `package`, `target/borsalig.jar
 
 | Komut | Sonuç |
 |---|---|
-| `./mvnw package "-DskipTests"` | |
-| `./mvnw test "-Dgroups=e2e"` | |
-| `./mvnw test "-Dgroups=e2e" "-De2e.show=true"` (izleme modu) | |
+| `./mvnw package "-DskipTests"` | 26 Ara: başarılı, `target/classes/static` altında 49 dosya |
+| `./mvnw test "-Dgroups=e2e"` | 26 Ara: arka arkaya üç koşuda 32/32, koşu 3 dk 41 sn – 3 dk 49 sn (AC-12.7) |
+| `./mvnw test "-Dgroups=e2e" "-De2e.show=true"` (izleme modu) | 26 Ara: ilk iki testle denendi, Chrome görünür açıldı ve testler geçti |
 | Pipeline, 4. aşama | |
 
 ## Kullanım kaydı
@@ -307,4 +309,5 @@ Yerelde Docker Desktop ve Chrome açık olmalı. `package`, `target/borsalig.jar
 | 26 Ara | P-12.1 | Claude Opus 5.6 (Claude Code, VS Code) | `E2ETest` (Chrome, beklemeler, test verisi, izleme modu, kırılan testin ekran görüntüsü) ve `AuthE2ETest` (2 test). Denendi: iki koşuda da yeşil; izleme modunda yeşil; arayüz yokken "React arayüzü yok, önce ./mvnw package…" mesajıyla kırılıyor; bilerek kırılan testte `target/e2e` altında `.png` ve konsol kaydını içeren `.txt` oluştu | Yok | `2e4d1a6` |
 | 26 Ara | P-12.1, P-12.2 | Claude Opus 5.6 (Claude Code, VS Code) | Senaryolar 7'den 32'ye çıkarıldı. `AuthE2ETest` 7 teste büyüdü (kayıt hataları, kayıtlı e-posta, süresi dolan oturum, ad ve şifre değiştirme), `LeagueE2ETest` 9 testle eklendi. Denendi: arka arkaya iki koşuda 16/16, koşu yaklaşık 2 dakika. İlk koşuda 1 test kırıldı, neden testteydi: lig portföyünün seçeneği "(Başlamadı)" ile yazılıyor ve seçenekler kutudan sonra yükleniyor; `select` yardımcısı eklendi | Yok | `891ccfa` |
 | 26 Ara | P-12.3 | Claude Opus 5.6 (Claude Code, VS Code) | `TradingE2ETest` (6 test): alım, satış, yetersiz bakiye, kapalı piyasada kuyruk, iptal, İzleyici. Denendi: bütün E2E testleri 22/22, koşu 2 dk 43 sn. AC-12.9: emir bölümü bilerek İzleyici'ye açılınca test kırıldı ve ekran görüntüsü oluştu, geri alınınca geçti. İlk koşuda 2 test kırıldı, ikisinin nedeni de testteydi: liste sayfasındaki fiyat okunuyordu (`openInstrument` artık varlığın sayfasını bekliyor), bildirim rozeti 30 sn'de bir okunuyor (test sayfayı yeniliyor) | Yok | `1949fb6` |
-| 26 Ara | P-12.5 | Claude Opus 5.6 (Claude Code, VS Code) | `MarketE2ETest` (4 test): arama ve süzgeç, canlı fiyat, takip listesi, alarm ve bildirimi. Denendi: 4 test ilk koşuda geçti; sayfaların kendini yenilemesi bilerek kapatılınca canlı fiyat ve alarm testleri kırıldı, geri alınınca bütün E2E testleri 26/26 | Yok. Prompt'taki iki cümle sayfaların gerçek davranışına göre düzeltildi ("Süzgeçleri temizle" sadece sonuç boşken çıkar, rozet 30 sn'de bir okunur) | |
+| 26 Ara | P-12.5 | Claude Opus 5.6 (Claude Code, VS Code) | `MarketE2ETest` (4 test): arama ve süzgeç, canlı fiyat, takip listesi, alarm ve bildirimi. Denendi: 4 test ilk koşuda geçti; sayfaların kendini yenilemesi bilerek kapatılınca canlı fiyat ve alarm testleri kırıldı, geri alınınca bütün E2E testleri 26/26 | Yok. Prompt'taki iki cümle sayfaların gerçek davranışına göre düzeltildi ("Süzgeçleri temizle" sadece sonuç boşken çıkar, rozet 30 sn'de bir okunur) | `2b671ad` |
+| 26 Ara | P-12.6 | Claude Opus 5.6 (Claude Code, VS Code) | `AdminE2ETest` (6 test): kullanıcı ekleme, pasifleştirme, rol yetkisi, duyuru, yeni varlık, yetkisiz erişim. Denendi: 6 test ilk koşuda geçti; "Kullanıcılar" menüsü bilerek herkese açılınca kullanıcı ekleme ve yetkisiz erişim testleri kırıldı, geri alınınca 32 testin hepsi arka arkaya üç koşuda geçti | Yok | |
