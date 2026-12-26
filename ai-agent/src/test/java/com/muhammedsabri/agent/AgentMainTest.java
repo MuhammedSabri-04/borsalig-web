@@ -1,4 +1,4 @@
-// P-13.1 – Çıkış kodlarının ve parametrelerin testleri
+// P-13.1 – Çıkış kodlarının ve parametrelerin testleri, P-13.2 – hatada 1 kodu
 package com.muhammedsabri.agent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,6 +15,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+
+import com.muhammedsabri.agent.api.FakeBorsalig;
 
 class AgentMainTest {
 
@@ -59,6 +61,18 @@ class AgentMainTest {
 		try (FakeServer server = new FakeServer(call -> FakeServer.ok("null"))) {
 			assertEquals(2, run(Map.of(), "--target=" + server.url()));
 			assertTrue(printed().contains("TEST_USER_PASSWORD"), printed());
+		}
+	}
+
+	@Test
+	@DisplayName("NFR-CI-06 / INV-01 hata yoksa 0, hakem kesin hata bulursa 1 koduyla çıkar")
+	void returnsRefereeVerdict() throws Exception {
+		FakeBorsalig borsalig = new FakeBorsalig();
+		try (FakeServer server = new FakeServer(borsalig)) {
+			assertEquals(0, run(Map.of("TEST_USER_PASSWORD", "sifre"), "--target=" + server.url()), this::printed);
+			borsalig.cash = "-5.00";
+			assertEquals(1, run(Map.of("TEST_USER_PASSWORD", "sifre"), "--target=" + server.url()), this::printed);
+			assertTrue(printed().contains("[RED] INV-01"), printed());
 		}
 	}
 

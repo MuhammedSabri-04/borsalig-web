@@ -80,9 +80,20 @@ com.muhammedsabri.agent.referee:
 
 Hesaplar BigDecimal, para 2 hane HALF_UP (NFR-API-07). INV-01 madde 4'te her işlemin tutarı ÖNCE yuvarlanır, sonra
 toplanır; yoksa küsuratlı fiyatta yanlış alarm çıkar. Karşılaştırma compareTo ile yapılır (2.0 ile 2.00 eşittir).
-INV denetimi bir API okumasıysa o okumanın kendisi yeni denetim başlatmaz.
+INV denetimi bir API okumasıysa o okumanın kendisi yeni denetim başlatmaz: hakem aynı kullanıcılarla ama ayrı adım
+listesiyle okur (BorsaligClient.observer), denemenin adımlarına ve tekrarına karışmaz.
 
-Testler: her INV için bir doğru, bir bozuk örnek; bozuk örnekte tam olarak o kural bulunur. Küsuratlı fiyat örneği:
+Yanlış alarmı ve sessiz geçmeyi önleyen kurallar:
+- INV-06'daki piyasa saati her işleme bir kez, ilk görüldüğünde uygulanır: saatler sonradan değiştirilebilir.
+- "Biten ligde bekleyen emir kalmaz" ve "sıralama sabit" lig bitirildikten sonra (/api/test/leagues/{id}/finish) aranır.
+  Süresi dolmuş ama bitirilmemiş ligde emir bekleyebilir (FR-TRD-24).
+- INV-03 (4) ile INV-05 (3) aynı karşılaştırmadır, bir kez ve INV-03 adıyla raporlanır. INV-04 (2), INV-01 (4) ve
+  INV-02 (4) ile zaten denetlenir.
+- Durum okunamazsa ya da cevapta beklenen alan yoksa "hata yok" denmez, ajan 2 koduyla durur.
+
+AgentMain temiz başlangıcı da denetler; RED varsa çıkış kodu 1 olur.
+
+Testler: INV-01…06 ve NFR-API-09 için bir doğru, bir bozuk örnek (INV-07 ve 08'inki P-13.3'te); bozuk örnekte tam olarak o kural bulunur. Küsuratlı fiyat örneği:
 3 adet @33,3333, oran 0,002 → tutar 100,00, komisyon 0,20 (NFR-API-07'deki örnek), yanlış alarm çıkmaz.
 ```
 
@@ -363,9 +374,9 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 | Komut | Sonuç |
 |---|---|
-| `./mvnw -f ai-agent/pom.xml test` | 26 Ara (P-13.1): 41/41, testler 4 sn |
-| `./mvnw -f ai-agent/pom.xml package` | 26 Ara (P-13.1): başarılı, `ai-agent.jar` 7,6 MB |
-| `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | 26 Ara (P-13.1): temiz başlangıç hazırlandı, çıkış 0; yanlış şifrede ve localhost dışı adreste çıkış 2 (AC-13.1) |
+| `./mvnw -f ai-agent/pom.xml test` | 26 Ara: P-13.1 41/41, P-13.2 96/96, testler yaklaşık 7 sn |
+| `./mvnw -f ai-agent/pom.xml package` | 26 Ara: başarılı, `ai-agent.jar` 7,6 MB |
+| `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | 26 Ara (P-13.1): temiz başlangıç hazırlandı, çıkış 0; yanlış şifrede ve localhost dışı adreste çıkış 2 (AC-13.1). P-13.2: başlangıç denetiminde bulgu yok, çıkış 0 |
 | `./mvnw test "-DexcludedGroups=integration,e2e"` | |
 | `./mvnw test "-Dgroups=integration"` | |
 | `./mvnw -Pmutasyon test-compile org.pitest:pitest-maven:mutationCoverage` | |
@@ -375,4 +386,5 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
-| 26 Ara | P-13.1 | Claude Opus 5.6 (Claude Code) | `ai-agent/` projesi: `AgentMain` (çıkış kodları), `AgentOptions`, `BorsaligClient`, `Step`, `World` (temiz başlangıç), `Replay` (yeni id'lerle tekrar). 41 test. Denendi: yedi kural geçici kopyalarda tek tek bozuldu, hepsi yakalandı; altısı ilk koşuda, id türü ise test güçlendirildikten sonra (emir ve portföy tesadüfen aynı numarayı alıyordu). Gerçek jar ve PostgreSQL 16 ile 12 adımlık emir ve lig akışı: nakit 98.998,00, tekrarı yeni numaralarla aynı kodları verdi, kayıtlarda test şifresi ve JWT yok | Prompt'a iki kural eklendi: yalnızca 1005 kodlu 401'de yeniden giriş, giriş istekleri adım sayılmaz | |
+| 26 Ara | P-13.1 | Claude Opus 5.6 (Claude Code) | `ai-agent/` projesi: `AgentMain` (çıkış kodları), `AgentOptions`, `BorsaligClient`, `Step`, `World` (temiz başlangıç), `Replay` (yeni id'lerle tekrar). 41 test. Denendi: yedi kural geçici kopyalarda tek tek bozuldu, hepsi yakalandı; altısı ilk koşuda, id türü ise test güçlendirildikten sonra (emir ve portföy tesadüfen aynı numarayı alıyordu). Gerçek jar ve PostgreSQL 16 ile 12 adımlık emir ve lig akışı: nakit 98.998,00, tekrarı yeni numaralarla aynı kodları verdi, kayıtlarda test şifresi ve JWT yok | Prompt'a iki kural eklendi: yalnızca 1005 kodlu 401'de yeniden giriş, giriş istekleri adım sayılmaz | 4f00c47 |
+| 26 Ara | P-13.2 | Claude Opus 5.6 (Claude Code) | `referee/` paketi: `Referee`, `Finding`, durumu okuyan `SnapshotReader`, kurallar `PortfolioRules` (INV-01…03), `LeagueRules` (INV-04, 05), `TradingRules` (INV-06). 55 yeni test. Testlerin gücü PIT ile ölçüldü (geçici kopya, `referee` paketi): 193 bozmadan ilk koşuda 167'si, eksik testler eklenince 186'sı yakalandı; kalan 7'nin ikisi için test sonradan yazıldı, beşi yalnızca mesaj metni. Gerçek uygulamada 42 adımlık akış: sağlam jar'da bulgu yok; satış komisyonu, sıralama yönü ve kapanış saati bozulmuş kopyada INV-01, INV-05 ve INV-06 bulundu. Denetim başına ortalama 0,36 sn (3 yatırımcı, 6 portföy) | Prompt'a yanlış alarm kuralları eklendi | |

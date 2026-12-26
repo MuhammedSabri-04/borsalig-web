@@ -1,4 +1,4 @@
-// P-13.1 – World'ün ihtiyacı kadar BorsaLig: kayıt, portföy, varlık listesi, emir
+// P-13.1 – World'ün ihtiyacı kadar BorsaLig: kayıt, portföy, varlık listesi, emir, P-13.2 – hakemin okudukları
 package com.muhammedsabri.agent.api;
 
 import java.util.HashMap;
@@ -11,9 +11,12 @@ import com.muhammedsabri.agent.FakeServer.Reply;
 
 // id'ler gerçek veritabanındaki gibi her kayıtta artar. İlk emrin numarası bilerek ilk portföyünkiyle aynıdır (21),
 // ama ikinci denemede farklı artarlar: portföy 23, emir 41 olur.
-class FakeBorsalig implements Function<Call, Reply> {
+public class FakeBorsalig implements Function<Call, Reply> {
 
 	final Map<String, String> prices = new HashMap<>(Map.of("THYAO", "310.0000", "BTC", "94000.0000"));
+
+	// Her portföyün detayında görünen nakit. Eksi verilirse INV-01 bozulur.
+	public String cash = "100000.00";
 
 	private long users = 10;
 	private long orders = 11;
@@ -27,6 +30,17 @@ class FakeBorsalig implements Function<Call, Reply> {
 		}
 		if (path.equals("/api/v1/portfolios")) {
 			return FakeServer.ok("[{\"id\":" + (users + 10) + ",\"leagueId\":null}]");
+		}
+		if (path.startsWith("/api/v1/portfolios/") && path.contains("/trades") || path.startsWith("/api/v1/orders?")) {
+			return FakeServer.ok("{\"content\":[],\"totalPages\":0}");
+		}
+		if (path.startsWith("/api/v1/portfolios/")) {
+			return FakeServer.ok("""
+					{"cashBalance":%1$s,"reservedCash":0.00,"availableCash":%1$s,"holdingsValue":0.00,"totalValue":%1$s,
+					"startingBalance":100000.00,"holdings":[]}""".formatted(cash));
+		}
+		if (path.equals("/api/v1/markets")) {
+			return FakeServer.ok("[]");
 		}
 		if (path.startsWith("/api/v1/instruments")) {
 			StringBuilder content = new StringBuilder();

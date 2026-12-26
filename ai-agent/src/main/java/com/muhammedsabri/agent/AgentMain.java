@@ -1,11 +1,14 @@
-// P-13.1 – Ajanın giriş noktası ve çıkış kodları
+// P-13.1 – Ajanın giriş noktası ve çıkış kodları, P-13.2 – başlangıç durumunun denetimi
 package com.muhammedsabri.agent;
 
 import java.io.PrintStream;
+import java.util.List;
 import java.util.Map;
 
 import com.muhammedsabri.agent.api.BorsaligClient;
 import com.muhammedsabri.agent.api.World;
+import com.muhammedsabri.agent.referee.Finding;
+import com.muhammedsabri.agent.referee.Referee;
 
 public class AgentMain {
 
@@ -46,7 +49,13 @@ public class AgentMain {
 		new BorsaligClient(options.target()).requireUp();
 		World world = World.start(options.target(), requiredEnv("TEST_USER_PASSWORD"), INVESTORS);
 		out.println("Uygulama hazır: saat, fiyatlar ve " + world.investors().size() + " yeni yatırımcı ayarlandı.");
-		return CLEAN;
+		return report(new Referee(world).audit());
+	}
+
+	private int report(List<Finding> findings) {
+		findings.forEach(out::println);
+		// Sadece kesin hata (RED) deploy'u durdurur, şüphe (YELLOW) rapora yazılır (K14).
+		return findings.stream().anyMatch(Finding::isRed) ? VIOLATION : CLEAN;
 	}
 
 	private String requiredEnv(String name) {

@@ -1,4 +1,4 @@
-// P-13.1 – BorsaLig API istemcisi
+// P-13.1 – BorsaLig API istemcisi, P-13.2 – hakemin gözlemcisi
 package com.muhammedsabri.agent.api;
 
 import java.io.IOException;
@@ -44,13 +44,28 @@ public class BorsaligClient {
 			.build();
 
 	private final String target;
-	private final Map<String, Account> accounts = new ConcurrentHashMap<>();
-	private final Map<String, String> tokens = new ConcurrentHashMap<>();
-	private final Set<String> secrets = ConcurrentHashMap.newKeySet();
+	private final Map<String, Account> accounts;
+	private final Map<String, String> tokens;
+	private final Set<String> secrets;
 	private final List<Step> steps = new ArrayList<>();
 
 	public BorsaligClient(String target) {
 		this.target = requireLocal(target);
+		this.accounts = new ConcurrentHashMap<>();
+		this.tokens = new ConcurrentHashMap<>();
+		this.secrets = ConcurrentHashMap.newKeySet();
+	}
+
+	private BorsaligClient(BorsaligClient other) {
+		this.target = other.target;
+		this.accounts = other.accounts;
+		this.tokens = other.tokens;
+		this.secrets = other.secrets;
+	}
+
+	// Aynı kullanıcılar ve oturumlar, ayrı adım listesi: hakemin okumaları denemenin adımlarına karışmaz.
+	public BorsaligClient observer() {
+		return new BorsaligClient(this);
 	}
 
 	// Ajan emir verir, saati ve fiyatları değiştirir. Yanlış yazılan bir adres canlıya gitmesin (NFR-TST-04).
