@@ -302,9 +302,9 @@ Prompt: `docs/prompts/09-izleme-alarm-bildirim.md` ve `docs/prompts/10-duyuru-yo
 - [x] E2E altyapısı: headless Chrome. Veri sonradan yüklendiği için her adımda `WebDriverWait` kullanılır. Test verisi API/SQL ile hazırlanır, fiyat test endpoint'iyle sabitlenir.
 - [x] Senaryo: kayıt → giriş → lig oluştur → davet kodu
 - [x] Senaryo: ikinci kullanıcı koduyla lige katılır
-- [ ] Senaryo: hisse al → portföyde görünür → bakiye düşer
+- [x] Senaryo: hisse al → portföyde görünür → bakiye düşer
 - [x] Senaryo: fiyat değişir → sıralama güncellenir
-- [ ] Senaryo: İzleyici "Al" butonunu göremez
+- [x] Senaryo: İzleyici "Al" butonunu göremez
 
 **Bitti sayılır:** pipeline'daki E2E aşaması gerçek testlerle yeşil.
 

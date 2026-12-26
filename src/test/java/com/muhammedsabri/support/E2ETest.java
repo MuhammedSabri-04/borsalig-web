@@ -199,6 +199,11 @@ public abstract class E2ETest {
 		return By.cssSelector("[data-testid='" + testId + "']");
 	}
 
+	// Kaydın id'si bilinmiyorsa: order-status-17 yerine "order-status-". Test tek kayıt açtığında kullanılır.
+	protected static By byTestIdPrefix(String prefix) {
+		return By.cssSelector("[data-testid^='" + prefix + "']");
+	}
+
 	// Kayıt sayfasındayken çağrılır.
 	protected void register(String displayName, String email, String password) {
 		type("register-name", displayName);
@@ -223,6 +228,13 @@ public abstract class E2ETest {
 	protected void logout() {
 		click("logout");
 		waitForPage("/giris");
+	}
+
+	// Listede de fiyat yazdığı için varlığın kendi sayfası açılana kadar beklenir.
+	protected void openInstrument(String symbol) {
+		click("nav-markets");
+		click("instrument-row-" + symbol);
+		waitForText("instrument-symbol", symbol);
 	}
 
 	// ---- İç işler ----

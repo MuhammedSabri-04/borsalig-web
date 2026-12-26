@@ -179,9 +179,10 @@ src/test/java/com/muhammedsabri/e2e/TradingE2ETest:
 
 2. FR-TRD-17 / INV-08, İzleyici emir veremez:
    İzleyici girer. Menüde Piyasalar var, Portföy ve Emirlerim yok. THYAO'nun sayfası açılır, fiyatı görünür. Fiyat
-   göründükten SONRA emir formunun olmadığına bakılır (order-quantity, order-submit): sayfa yüklenmeden bakılsaydı
-   test her zaman geçerdi. Adres çubuğuna /portfoy yazınca ana sayfa açılır.
-   Aynı testid'lerin yatırımcıda var olduğunu 1. test gösterir.
+   göründükten SONRA fiyat 101 yapılır, yeni fiyat ekrana gelince "Emir ver" bölümünün ve formun olmadığına bakılır
+   (order-quantity, order-submit): form fiyattan sonra yüklendiği için hemen bakılsaydı test her zaman geçerdi.
+   Adres çubuğuna /portfoy yazınca "Bu sayfaya erişim yetkin yok" yazar ve ana sayfa açılır.
+   Aynı bölümün yatırımcıda var olduğunu 1. test gösterir.
 
 3. FR-TRD-01, yetersiz bakiye:
    THYAO 100, 1.000 adet: 100.000 + komisyon 200 = 100.200 > 100.000. Formda "Yetersiz bakiye" mesajı çıkar.
@@ -194,7 +195,7 @@ src/test/java/com/muhammedsabri/e2e/TradingE2ETest:
 5. FR-TRD-10 / FR-TRD-20 / FR-TRD-25 / FR-NTF-06, kapalı piyasada kuyruk:
    Saat 09:00, THYAO 100, 10 adet: "Emrin kuyruğa alındı". Portföyde bloke 1.002,00, kullanılabilir 98.998,00, nakit
    100.000,00. Saat 10:00, fiyat 98, kuyruk işletilir (IOrderQueueService.processPending): 980 + komisyon 1,96
-   → nakit 99.018,04, bloke 0,00, THYAO 10 adet, bildirim rozeti 1.
+   → nakit 99.018,04, bloke 0,00, THYAO 10 adet. Sayfa yenilenince bildirim rozeti 1 (rozet 30 sn'de bir okunur).
 
 6. FR-TRD-22, bekleyen emrin iptali:
    Saat 09:00'da verilen emir Emirlerim'de iptal edilir → "İptal edildi", bloke 0,00, kullanılabilir 100.000,00.
@@ -302,4 +303,5 @@ Yerelde Docker Desktop ve Chrome açık olmalı. `package`, `target/borsalig.jar
 | Tarih | Prompt | Model / araç | Çıktı özeti | Elle yapılan düzeltmeler | Commit |
 |---|---|---|---|---|---|
 | 26 Ara | P-12.1 | Claude Opus 5.6 (Claude Code, VS Code) | `E2ETest` (Chrome, beklemeler, test verisi, izleme modu, kırılan testin ekran görüntüsü) ve `AuthE2ETest` (2 test). Denendi: iki koşuda da yeşil; izleme modunda yeşil; arayüz yokken "React arayüzü yok, önce ./mvnw package…" mesajıyla kırılıyor; bilerek kırılan testte `target/e2e` altında `.png` ve konsol kaydını içeren `.txt` oluştu | Yok | `2e4d1a6` |
-| 26 Ara | P-12.1, P-12.2 | Claude Opus 5.6 (Claude Code, VS Code) | Senaryolar 7'den 32'ye çıkarıldı. `AuthE2ETest` 7 teste büyüdü (kayıt hataları, kayıtlı e-posta, süresi dolan oturum, ad ve şifre değiştirme), `LeagueE2ETest` 9 testle eklendi. Denendi: arka arkaya iki koşuda 16/16, koşu yaklaşık 2 dakika. İlk koşuda 1 test kırıldı, neden testteydi: lig portföyünün seçeneği "(Başlamadı)" ile yazılıyor ve seçenekler kutudan sonra yükleniyor; `select` yardımcısı eklendi | Yok | |
+| 26 Ara | P-12.1, P-12.2 | Claude Opus 5.6 (Claude Code, VS Code) | Senaryolar 7'den 32'ye çıkarıldı. `AuthE2ETest` 7 teste büyüdü (kayıt hataları, kayıtlı e-posta, süresi dolan oturum, ad ve şifre değiştirme), `LeagueE2ETest` 9 testle eklendi. Denendi: arka arkaya iki koşuda 16/16, koşu yaklaşık 2 dakika. İlk koşuda 1 test kırıldı, neden testteydi: lig portföyünün seçeneği "(Başlamadı)" ile yazılıyor ve seçenekler kutudan sonra yükleniyor; `select` yardımcısı eklendi | Yok | `891ccfa` |
+| 26 Ara | P-12.3 | Claude Opus 5.6 (Claude Code, VS Code) | `TradingE2ETest` (6 test): alım, satış, yetersiz bakiye, kapalı piyasada kuyruk, iptal, İzleyici. Denendi: bütün E2E testleri 22/22, koşu 2 dk 43 sn. AC-12.9: emir bölümü bilerek İzleyici'ye açılınca test kırıldı ve ekran görüntüsü oluştu, geri alınınca geçti. İlk koşuda 2 test kırıldı, ikisinin nedeni de testteydi: liste sayfasındaki fiyat okunuyordu (`openInstrument` artık varlığın sayfasını bekliyor), bildirim rozeti 30 sn'de bir okunuyor (test sayfayı yeniliyor) | Yok | |

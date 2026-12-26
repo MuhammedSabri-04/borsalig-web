@@ -168,7 +168,7 @@ class LeagueE2ETest extends E2ETest {
 		login(ali);
 		openLeague();
 		assertEquals("2 üye", text("league-member-count"));
-		wait.until(ExpectedConditions.elementToBeClickable(By.cssSelector("[data-testid^='member-remove-']"))).click();
+		wait.until(ExpectedConditions.elementToBeClickable(byTestIdPrefix("member-remove-"))).click();
 		click("confirm-yes");
 
 		waitForText("league-member-count", "1 üye");
@@ -275,8 +275,7 @@ class LeagueE2ETest extends E2ETest {
 
 	private void buyHundredThyaoAtHundred() {
 		setPrice("THYAO", "100");
-		click("nav-markets");
-		click("instrument-row-THYAO");
+		openInstrument("THYAO");
 		select("order-portfolio", LEAGUE);
 		type("order-quantity", "100");
 		click("order-submit");
