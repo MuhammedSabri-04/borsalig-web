@@ -372,7 +372,7 @@ Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satm
 - [x] Pipeline süresi #birlikte (P-13.8)
 - [x] Mutasyon testi ve test yazarı (P-13.9)
 - [x] Test yazan iş ve PR #birlikte (P-13.10)
-- [ ] Kırılan test: ayırma ve onarım, unit ve integration (P-13.11)
+- [x] Kırılan test: ayırma ve onarım, unit ve integration (P-13.11)
 - [ ] E2E onarımı ve kırılan test işi #birlikte (P-13.12)
 - [ ] Demo hatası ve doküman kapanışı (P-13.13)
 - [ ] Hatadan kalıcı teste, süre kalırsa (P-13.14)
