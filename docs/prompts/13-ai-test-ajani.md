@@ -540,6 +540,11 @@ edilir; dosya sınav nasıl biterse bitsin eski hâline döner; ad değişikliğ
    main'de onarım PR'ını ayrı bir iş açar: LLM anahtarı yoktur, kodu çalıştırmaz, sadece var olan test dosyalarını değiştirebilir
    (support/'tan yalnız E2ETest.java). PR çalışmalarında sadece rapor yazılır. Pipeline'ın kırmızı sonucu değişmez, deploy atlanır
    (NFR-CI-03).
+   - Dal: ai-onarim/<çalışma no>. Test yazarının PR'larından (ai-test/) ayrıdır, birbirlerini beklemezler. Aynı anda en fazla bir
+     onarım PR'ı durur.
+   - main bu çalışmadan sonra ilerlediyse PR açılmaz: onarım eski koda göredir, yeni çalışma kendi onarımını yapar.
+   - PR'ın kendi pipeline'ı onay bekler, çalıştırmak gerekmez. Testler birleştirince main'de bir kez çalışır. test-pr'dan farkı:
+     kırmızı çalışmadaki kod henüz canlıda değildir, bu yüzden bütün aşamalar yeşilse deploy da yapılır. PR metni bunu söyler.
 
 Testler: birebir, türeyen ve menüden gelen kimliğin adı değişince aday bulunur; silinen, başka yerde duran ve başka yere eklenen
 kimlikte bulunmaz; LLM'in aday dışı kimliği reddedilir; kırılmayan testteki ve E2ETest'teki kimlik de değişir; kimlik düzelince
@@ -686,8 +691,13 @@ E2E denemesi ajanda bir eksik gösterdi: `LeagueE2ETest` kimliği yardımcı bir
 
 Yeşil çalışmaların listesine bu geçmişte olmayan bir commit de kondu: atlandı, doğru taban seçildi. Çıktılarda LLM anahtarı yok.
 
+**Onarım PR'ını açan işin yerel denemeleri (27 Ara, P-13.12 3. adım):** Komutlar yine `pipeline.yml`'den alındı ve Linux container'ında çalıştırıldı. GitHub yerine yerel bir uzak repo ve sahte `gh` vardı, gerçeği 4. adımda denenecek.
+
+- **Dosya denetimi:** 14 örnek, hepsi beklenen sonucu verdi. Geçen 4: ajanın Chrome denemesinden çıkan 3 dosya, `E2ETest.java`, derin klasördeki unit testi, `ai/` testi. Durdurulan 10: yeni dosya, başka ortak sınıf, workflow, uygulama kodu, test ayar dosyası, gizli dosya, dosya ve klasör kısayolu, adında satır sonu olan dosya, iyi dosyaların arasındaki `pom.xml`.
+- **Dal ve PR:** Normal durumda dalda sadece o 3 test dosyası değişti, `main` aynı kaldı. İş yeniden çalıştırılınca aynı dalı kullandı. `main` ilerlediyse ya da açık bir onarım PR'ı varsa dal da PR da oluşmadı. Test yazarının açık PR'ı ve fork'tan gelen aynı adlı dal engel olmadı. GitHub cevap vermeyince ve PR izni kapalıyken iş nedenini yazarak kırıldı.
+
 - **AC-13.14:** Tamam. P-13.11 tablosundaki B ve D'de, P-13.12 tablosundaki B ve C'de test değişmedi, neden raporlandı. Beklenen değeri değiştiren, girdiyi değiştiren, assert silen ve `@Disabled` ekleyen öneriler `ExpectationGuardTest`'te reddediliyor.
-- **AC-13.15:** Adı değişen metot ve `data-testid` onarılıyor. PR'ı açan iş P-13.12'nin 3. adımında.
+- **AC-13.15:** Adı değişen metot ve `data-testid` onarılıyor. PR'ı açan iş yerelde denendi, GitHub denemesi P-13.12'nin 4. adımında.
 - **Bilinen sınır (onarım):** Beklenen değer ortak bir sabitte duruyorsa ve onu gereksinimi değişmeyen bir test de kullanıyorsa ajan sabiti değiştirmez, o test "kod bozulmuş" görünür (P-13.12 tablosundaki D'de FR-AUTH-01 testi). Bunu insan düzeltir.
 - **AC-13.12:** Tamam. PR #3'teki `FrTrd03ApiTest` satış komisyonunu, `MarketServiceImplSaveTest` ölçülen integration testlerinin kaçırdığı hafta sonu bilgisini deniyor. Ondan önceki hâli (ayrı dosya, K22) PR #2'yi açmıştı (çalışma 52129745663). O PR kapatıldı: iki unit testi, integration'da kısmen ya da tamamen denenen davranışa yazılmıştı.
 - **AC-13.13:** LLM'in kodunun çalıştığı süreç anahtarları görmüyor (`MavenTest`). Workflow'da `test-yazari` işinin izni sadece `contents: read`; yazma izni olan `test-pr` işinde LLM anahtarı yok ve Java kurulmuyor.
