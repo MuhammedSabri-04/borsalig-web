@@ -114,6 +114,7 @@ cd frontend && npm run dev                       # React geliştirme, Vite proxy
 ## Test kuralları
 
 - **Klasörler:** testler türüne göre `src/test/java/com/muhammedsabri/` altında `unit/`, `integration/`, `e2e/` paketlerinde durur, içeride ana koddaki paket adı izlenir (`unit/service/OrderServiceImplTest`). Ortak yardımcılar (`TestcontainersConfiguration`) `support/` içindedir. Pipeline klasöre değil **etikete** bakar, bu yüzden `@Tag` yine zorunludur. Integration ve E2E testlerinde `@SpringBootTest(classes = BorsaligWebApplication.class)` yazılır.
+- **`ai/` paketi:** AI ajanının yazdığı testler. Sınavdan geçip PR ile gelir, kullanıcı birleştirir (NFR-CI-09). Hangi aşamada çalışacağını yine etiketi belirler: unit etiketsiz, API testi `@Tag("integration")`. İlk satırı `// P-13.9 – AI ajanı yazdı: <kapattığı boşluk>` biçimindedir.
 - **Unit:** etiketsiz, Spring context yok, Mockito ile.
 - **Integration:** `@Tag("integration")`, `@SpringBootTest` + MockMvc + Testcontainers PostgreSQL.
 - **E2E:** `@Tag("e2e")`, `RANDOM_PORT`, headless Chrome. React veriyi sonradan yüklediği için her adımda `WebDriverWait` kullanılır, elemanlar `data-testid` ile bulunur. `Thread.sleep` yok.

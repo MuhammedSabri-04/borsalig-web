@@ -350,7 +350,7 @@ testid: nav-watchlist, nav-alerts, nav-notifications, notification-badge, nav-be
 - **AC-11.1** `npm run dev` ile 5173 açılır, `/api` istekleri 8080'e ulaşır, tarayıcıda CORS hatası yoktur (NFR-SEC-06).
 - **AC-11.2** (FR-AUTH-01, 05, 06) Kayıt olan giriş sayfasına gelir, şifresiyle girince ana sayfayı görür. Yanlış şifrede formda "E-posta veya şifre hatalı", sayfa değişmez.
 - **AC-11.3** (FR-AUTH-08, 11, 12) Yenilenen sayfada oturum sürer. Geçersiz token'la giriş sayfası, pasif hesapta backend'in mesajı görünür.
-- **AC-11.4** `./mvnw package -DskipTests` sonrası `java -jar` ile tek başına 8080'de arayüz açılır; `/ligler/1` adresi yenilenince 404 vermez.
+- **AC-11.4** (NFR-WEB-01) `./mvnw package -DskipTests` sonrası `java -jar` ile tek başına 8080'de arayüz açılır; `/ligler/1` adresi yenilenince 404 vermez.
 - **AC-11.5** (NFR-API-02, NFR-SEC-03) Olmayan `/api/v1` adresi token'la 404 `ApiError`, tokensız 401 döner; `index.html` dönmez.
 - **AC-11.6** (FR-MKT-02, 03, 05) Arama ve süzgeçler sayfa yenilenince korunur. Fiyat sayfa yenilenmeden değişir.
 - **AC-11.7** (FR-TRD-02, 05, FR-PRT-05) Alımdan sonra pozisyon portföyde görünür, kullanılabilir nakit düşer. Sayılar API'nin döndürdüğüyle aynıdır.

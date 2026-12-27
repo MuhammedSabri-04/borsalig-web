@@ -13,7 +13,7 @@ Kaynaklar: `BorsaLig.md` (§8, §11, §12, §13, §21), `docs/PLAN.md` kararlar�
 - **Fonksiyonel:** `FR-<MODÜL>-NN` (iki haneli, `01`'den başlar). **Fonksiyonel olmayan:** `NFR-<ALAN>-NN`. **Invariant:** `INV-NN`.
 - Verilen numara değişmez ve başka bir gereksinime verilmez. Kalkan gereksinim silinmez: metni üstü çizili kalır, sonuna "İptal (tarih, neden)" yazılır. Yeni gereksinim modülün sonuna eklenir.
 - Test adı veya `@DisplayName` ilgili numarayı içerir (`FR-TRD-01 yetersiz bakiyeyle alım reddedilir`). AI ajanının eksik test analizi bu numaralara bakar.
-- Mobile özel gereksinimler (`FR-MOB`, `NFR-MOB`) bu dosyada değil, mobil 02'dedir. Ortak gereksinimler iki repoda aynı numarayı taşır.
+- Mobile özel gereksinimler (`FR-MOB`, `NFR-MOB`) bu dosyada değil, mobil 02'dedir. Ortak gereksinimler iki repoda aynı numarayı taşır. `NFR-WEB` sadece web arayüzünü ilgilendirir, mobilde karşılığı yoktur.
 - "İlgili" sütunundaki `B1`, `B2` … numaraları mobil reponun `docs/PLAN.md` dosyasındaki "Backend istekleri" tablosundan gelir.
 - Satır sonundaki **(öneri)** işareti: bu kural kaynaklarda yoktu, yazım sırasında önerildi. Kullanıcı onaylayınca işaret kaldırılır.
 
@@ -378,6 +378,12 @@ Bu tablolarda "Yetki" sütununun yerinde "Doğrulama" sütunu durur: gereksinimi
 | NFR-API-07 | Para ve fiyat ondalık sayıdır, yuvarlama kuralı sabittir | Unit | `BigDecimal`. Para (nakit, tutar, komisyon, kâr/zarar) 2 hane, fiyat 4 hane, ikisi de `HALF_UP` (S2). Ara değerler yuvarlanmaz, sadece sonuç yuvarlanır. Örnek: 3 adet @33,3333, oran 0,002 → tutar 99,9999 → 100,00, komisyon 0,1999998 → 0,20. JSON'da sayı olarak döner, metin olarak değil | FR-TRD-03 |
 | NFR-API-08 | Zaman ve sabit değerlerin biçimi sabittir | Integration | Zamanlar ISO-8601, `Europe/Istanbul` saatiyle (`2026-12-21T10:00:00`). Sabit değerler İngilizce büyük harf (`BUY`, `PENDING`, `ABOVE`). Hata mesajları Türkçe | — |
 | NFR-API-09 | Hiçbir API isteği 500 döndürmez | Integration, AI ajanı | Uygulama ve veritabanı ayaktayken geçersiz, eksik, sıra dışı veya aynı anda gelen istekler uygun 4xx kodunu alır, 5xx almaz. Örnek: aynı izleme listesine aynı varlığı aynı anda ekleyen iki istekten ikincisi 409 alır (FR-WCH-05) | — |
+
+### Web arayüzü (WEB)
+
+| No | Gereksinim | Doğrulama | Kabul kriteri | İlgili |
+|---|---|---|---|---|
+| NFR-WEB-01 | Uygulama tek başına açılır ve arayüzü sunar | Unit, integration | Uygulama açılır. Var olan dosya olduğu gibi döner; sayfa adresi (`/ligler/1`) yenilenince `index.html` döner, 404 vermez. Eksik dosyanın (`/olmayan.png`) yerine `index.html` dönmez. React derlenmemişse sayfa adresi bulunamaz, hata vermez | — |
 
 ### Test ortamı (TST)
 
