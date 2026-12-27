@@ -121,6 +121,7 @@ Sağlam kodda kırılan test PR'a girmez, rapora şüpheli bulgu olarak yazılı
 - Üç gereksinimin 15 testi bilerek silindi. Java üçünü de buldu, ajan üçü için de sınavı geçen API testi yazdı.
 - Normal çalışmada 2 unit ve 1 API testi yazdı. İki unit testi eklenince yakalanmayan bozma 75'ten 60'a indi.
 - Bir çalışma yerelde 4–10 dakika sürdü, GitHub'daki ilk çalışmada (27 Ara) 3 dk 5 sn: PIT 49 sn, test yazma ve sınav 124 sn. 3 test yazdı, PR açtı.
+- Deploy'dan önceye alınınca (K23) 5b 4 dk 37 sn sürdü, 5a 2 dk 25 sn. Pipeline 15 dakika oldu. Ajanın 2 testi birleştirilince Deploy atlandı, pipeline 8 dk 23 sn sürdü.
 - **Sınavın göremediği:** Bir test adında "izinli piyasalar değişir" diyordu ama aynı piyasayı gönderiyordu. Birleştirmeden önce okumak bu yüzden şart.
 
 - **Yer:** `src/test/java/com/muhammedsabri/ai/`. Hangi aşamada çalışacağını etiketi belirler (`AGENTS.md` "Test kuralları").
