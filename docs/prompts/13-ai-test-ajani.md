@@ -10,7 +10,7 @@ tags: [borsalig, ydg, pdd, prompts, ai-ajani]
 
 **Gereksinimler:** INV-01…08 · NFR-API-09 · NFR-SEC-02, 04, 05 · NFR-TST-01, 02, 03, 04, 06, 07 · NFR-CI-02, 03, 04, 06, 07, 08, 09, 10
 
-**Referans dokümanlar:** `docs/ai-agent.md` (**kesin kaynak**, K12…K20) · `YDG.txt` "AI Agent Test" · `docs/requirements.md` "Invariant'lar", "Roller ve varsayılan yetkiler" · `AGENTS.md` · `.github/workflows/pipeline.yml`
+**Referans dokümanlar:** `docs/ai-agent.md` (**kesin kaynak**, K12…K22) · `YDG.txt` "AI Agent Test" · `docs/requirements.md` "Invariant'lar", "Roller ve varsayılan yetkiler" · `AGENTS.md` · `.github/workflows/pipeline.yml`
 
 > [!note] Kullanıcının 26 Ara onayı
 > Dosya onaylandı. Hocanın derste istediği iki özellik `requirements.md`'ye eklendi: NFR-CI-09 (ajanın yazdığı testler sınavdan geçip PR olur) ve NFR-CI-10 (kırılan testin onarım kuralı) 🔗.
@@ -325,6 +325,8 @@ com.muhammedsabri.agent.testwriter:
   İki tür boşluk vardır. Kod boşluğu PIT'ten gelir, unit testi yazılır. Kural boşluğu P-13.6'dan gelir (testi olmayan ya da bir
   parçası denenmeyen FR), API testi yazılır. Sırayla bir kod, bir kural boşluğu alınır. LLM'in önemsiz bulduğu hak yemez,
   sıradakine geçilir; en fazla 6 boşluk sorulur.
+  Kural boşluklarını bulan soru burada 3 kez denenir (P-13.6'da pipeline yavaşlamasın diye tek kez sorulur): Gemini'nin anlık
+  yoğunluğu (503) o çalışmada bütün kural boşluklarını yok saydırmasın. Yine olmazsa sadece kod boşlukları yazılır.
   Metot, PIT'in verdiği addan değil satır numarasından bulunur: lambda'ların adı derleyiciye göre değişir (VS Code'un derlediği
   sınıflarda "lambda$7").
 - TestWriter: LLM'e hedef metodun kodu, gereksinimin metni, aynı sınıfın mevcut testinden bir örnek ve kurallar (AGENTS.md
@@ -365,6 +367,8 @@ com.muhammedsabri.agent.testwriter:
   Sağlam kodda kırılan test sınavı geçemez, YELLOW bulgu olarak rapora yazılır.
   Sonuç: PASSED, REJECTED (yasak kod, numara), NOT_COMPILED, FAILED (sağlam kodda kırıldı), UNSTABLE (sonraki çalışmada kırıldı
   veya bitmedi), USELESS (hiçbir bozmayı yakalamadı). LLM'in değil projenin ya da Maven'ın hatası bunlardan biri sayılmaz, ajan durur.
+  API testinde uygulamanın açılamaması da (ör. Docker'a ulaşılamadı) böyledir: test ayar değiştiremez, kusur onda olamaz. Ajan asıl
+  nedeni (son "Caused by") yazıp 2 ile çıkar, LLM'e boşuna sormaz.
   Aday test, src/test/java/com/muhammedsabri/ai altına geçici yazılır, sınav bitince kaynağı ve derlenmişi silinir. Var olan testin
   üstüne yazılmaz. Private, static veya soyut sınıftaki test reddedilir: JUnit onu sessizce atlar, Maven da başarı sayar.
 - Testler temizlenmiş ortam değişkenleriyle ayrı bir Maven sürecinde çalışır: LLM'in yazdığı kod anahtarları göremez.
@@ -386,13 +390,37 @@ Elle: gerçek LLM ile SectorServiceImpl için en az bir test yazdırılır ve s�
 ### P-13.10 – Test yazan iş ve PR #birlikte
 
 ```text
-pipeline.yml'e iki iş, ikisi de deploy'u bekletmez:
-1. "AI - Test Yazarı": ai-agent-test'ten sonra, sadece main'e push'ta veya elle başlatılınca (workflow_dispatch). Açık bir
-   "ai-test" etiketli PR varsa hiç başlamaz. PIT ve write-tests çalışır, sonuç artifact olur. İzin: contents: read.
-2. "AI - PR": öncekinin çıktısını indirir, ai-test/<çalışma no> dalına commit atar, PR açar (gh). İzin: contents: write,
-   pull-requests: write. LLM anahtarı yoktur ve indirdiği kodu ÇALIŞTIRMAZ. Sadece src/test/java altındaki dosyaları kabul
-   eder, başka yol gelirse durur.
-Elle başlatmada deploy çalışmaz.
+.github/workflows/ai-test-yazari.yml (K22), pipeline.yml'den ayrı dosya: içinde olsaydı deploy bittiği hâlde çalışma "sürüyor"
+görünür, buradaki bir hata yeşil pipeline'ı kırmızı yapardı. Küçük adımlarla, her adım açıklanarak:
+
+Tetikleme: "CI/CD Pipeline" main'e push'ta başarıyla bitince (workflow_run) veya elle, main dalında (workflow_dispatch, "Run
+workflow"). İki çalışma aynı anda yürümez (concurrency), yoksa ikisi de PR açardı. PR'dan veya fork'tan gelen çalışma hiçbir
+zaman tetiklemez: workflow_run secret'ları ve yazma iznini görür.
+Test edilen commit: pipeline'ın geçtiği commit (workflow_run.head_sha), elle başlatmada main'in son commit'i.
+
+1. "Çalışmalı mı?": İzin: contents, actions ve pull-requests: read.
+   - Açık bir ajan PR'ı varsa başlamaz, elle başlatmada da. PR, dalının adından (ai-test/) ve bu repodan geldiğinden tanınır;
+     fork'taki aynı adlı dal sayılmaz.
+   - Kendiliğinden başlayan çalışma, önceki yeşil çalışmadan beri src/main veya docs/requirements.md değiştiyse sürer. Yoksa
+     ajanın PR'ını birleştirmek yeni bir PR başlatırdı. Elle başlatmada bu aranmaz.
+   - GitHub'a sorulamazsa iş kırılır, "PR yok" sayılmaz.
+   - Karar ve nedeni çalışmanın özetine yazılır. Sonraki işlere: calis, sha, taban (önceki yeşil commit).
+2. "Testleri yaz": PIT ve write-tests çalışır, sonuç artifact olur. İzin: contents: read. LLM anahtarlarını sadece write-tests
+   adımı görür. Checkout GitHub token'ını diskte bırakmaz (persist-credentials: false): bu iş LLM'in yazdığı kodu çalıştırır.
+   Maven önbelleğini sadece okur (cache-read-only): canlıya giden jar aynı önbellekle derlenir, buradan oraya bir şey geçemez.
+   Ajan burada derlenir: elle başlatmada pipeline'ın sakladığı jar yoktur. write-tests'e taban commit verilir, değişen sınıflar
+   önce gelir. Rapor çalışmanın özetine yazılır. Yazılan test sayısı sonraki işe çıktı olur. Süre sınırı 40 dk: ajan 20 dakikadan
+   sonra LLM'e yeni soru sormaz ama başladığı sınavı bitirir.
+3. "PR aç": öncekinin çıktısını indirir, ai-test/<çalışma no> dalına commit atar, PR açar (gh). Yazılan test yoksa atlanır.
+   İzin: contents: write, pull-requests: write. LLM anahtarı yoktur ve indirdiği kodu ÇALIŞTIRMAZ. Sadece
+   src/test/java/com/muhammedsabri/ai altındaki yeni .java dosyalarını kabul eder, başka yol gelirse veya var olan dosyanın
+   üstüne yazılacaksa durur.
+   Çıktı reponun dışındaki geçici klasöre indirilir, denetlenen dosyalar oradan kopyalanır: repoya denetimsiz dosya düşmez.
+   Kısayol (symlink) kabul edilmez. PR'ın metni ajanın raporudur, üstünde kullanıcının yapacakları yazar: önce testleri oku, sonra
+   "Approve workflows to run", yeşilse birleştir. Okumak onaydan önce gelir: PR'ın pipeline'ında bu testler sınavdaki
+   önlemler olmadan, sıradan testler gibi çalışır. PR açılamazsa iş kırılır ve repo ayarını hatırlatır; ayar açılıp "Re-run failed jobs" denince
+   testler yeniden yazılmadan aynı dal kullanılır (git push --force, dal sadece bu çalışmanındır).
+Bu dosyada deploy yoktur.
 
 Kullanıcı repo ayarından "Allow GitHub Actions to create and approve pull requests" seçeneğini açar. PR'ın pipeline'ını
 kullanıcı onaylar.
@@ -485,7 +513,7 @@ listeyi bulur. LLM bu adımlardan bir integration testi yazar. Test bugünkü (h
 
 ## Çıktılar
 
-`ai-agent/**`, `.github/workflows/pipeline.yml`, `pom.xml` (`mutasyon` profili), `Dockerfile` (kazanç varsa), `.env.example`, `src/test/java/com/muhammedsabri/ai/**` (ajanın PR'larıyla), `docs/requirements.md`, `docs/ai-agent.md`, `AGENTS.md`.
+`ai-agent/**`, `.github/workflows/pipeline.yml`, `.github/workflows/ai-test-yazari.yml`, `pom.xml` (`mutasyon` profili), `Dockerfile` (kazanç varsa), `.env.example`, `src/test/java/com/muhammedsabri/ai/**` (ajanın PR'larıyla), `docs/requirements.md`, `docs/ai-agent.md`, `AGENTS.md`.
 
 **Mobil etkisi 🔗:** API değişmez. NFR-API-09, NFR-CI-09 ve NFR-CI-10 yeni numaralardır, NFR-CI-06 ve NFR-CI-07 değişti; mobil 02'ye bildirilir.
 
@@ -533,4 +561,4 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 | 27 Ara | P-13.6 | Claude Opus 5.6 (Claude Code) | `analysis/MissingTests` ve `LogAnalyst`, `report/Report` ve `ReportWriter`, `api/Mask`, `llm/RequestFailed`; `LlmGateway`'e pay ayırma, tek soru ve yan iş sorusu; adımlara gerçek zaman. 26 yeni test. PIT (`report`, `analysis`, `Mask`, `LlmGateway`, `LlmFailure`; geçici kopya): 269 bozmadan önce 248'i, eksik testler eklenince 259'u yakalandı. Gerçek modelle: iki ayrı hatada (iptalde çözülmeyen blokaj, bekleyen satışın iptalinde 500) LLM bozuk satırı doğru gösterdi; sağlam uygulamada Gemini ile yanlış alarm yok, Groq ile bir haksız sarı şüphe çıktı (ajanın kendi bıraktığı garip adlı sektörler); modele bu kayıtlar anlatıldı, Groq ile yeniden denenmedi; şifre, token ve anahtar hiçbir çıktıda yok | 500 hatasını ilk çalışmada kaçırdı, "alımda denediğini satışta da dene" kuralı eklenince buldu. Eksik test analizi ilk hâlinde hep "eksik yok" diyordu: testlerin kopyasından üç denetim silinerek ölçüldü, Java'nın açıklamasız öneriyi elediği ve modelin düşünmeden cevap verdiği görüldü, ikisi düzeltildi. Yedek modelde bozuk JSON keşfi bitiriyordu, `RequestFailed` eklendi. Bilgisayar adı (`hostName`) maskelendi | 5baa57c |
 | 27 Ara | P-13.7 | Claude Opus 5.6 (Claude Code) | `pipeline.yml`: Build ajanın jar'ını saklar, Unit Test ajanın testlerini çalıştırır, 5. aşama PostgreSQL servisi ve `ci` profiliyle uygulamayı açıp ajanı çalıştırır, özet ve `ai-ajan-raporu` saklanır. Saklanan dosyalarda anahtar, şifre ve token yok | Ajanın testleri Linux'ta 200 sn'de bitmiyordu: Java'nın test sunucusu her cevabı yaklaşık 40 ms bekletiyordu, `FakeServer`'da kapatıldı (48 sn). PostgreSQL sağlık kontrolü `-h localhost` ile yapıldı, kurulumdaki geçici sunucu hazır sanılmasın. `LogAnalystTest`'e UTC (`Z`) saatli satır eklendi. GitHub'daki ilk çalışmada (PR #1) düzeltme gerekmeden yeşil oldu | 345a59b |
 | 27 Ara | P-13.8 | Claude Opus 5.6 (Claude Code) | `pipeline.yml`: Integration ve E2E ikişer parçada aynı anda (matrix). Yerelde iki parçanın sınıfları karşılaştırıldı: ortak sınıf yok, dışarıda kalan yok, toplam 421 ve 32 test GitHub'daki sayıyla aynı | 4. madde (canlının açılışı) kullanıcı kararıyla yapılmadı. GitHub'da (çalışma 52107538897) toplam 15 dk 23 sn'den 12 dk 4 sn'ye indi: Integration 126 → 100, E2E 224 → 156 sn (en yavaş parça); Deploy da bu kez 102 sn kısa sürdü (309 → 207) | 0f64d08 |
-| 27 Ara | P-13.9 | Claude Opus 5.6 (Claude Code) | `testwriter/` paketi: `GapFinder` (PIT raporu), `RuleGap` (eksik test analizi), `CodeCheck` (yasak kod), `TestExam` (sınav), `WrongValues` (API testinde yanlış beklenen değerler), `TestWriter` (LLM, en fazla 3 deneme), `Maven` (anahtarsız süreç); `WriteTests` komutu ve `WrittenTestsReport`. Kök `pom.xml`'e `mutasyon` profili. 22 test metoduna gereksinim numarası, NFR-WEB-01. 119 yeni ajan testi. PIT (`testwriter`, `WriteTests`, `WrittenTestsReport`; geçici kopya): 467 bozmadan önce 408'i, eksik testler eklenince 473'ün 446'sı yakalandı. Sınav önce elle yazılmış 9 unit ve 4 API testiyle denendi: iyi testler geçti, kötülerin hepsi doğru nedenle elendi | SectorServiceImpl testi ilk gerçek denemede 3 kez elendi: örnek test, en çok ortak sınıf kullanan testten seçildi; hata mesajının metni denetlenmez oldu; stack trace satırları çıkarıldı. API sınavı uygulamayı dört kez açıyordu (236 sn), tekrarlar yanlış değerli kopyalarla aynı çalışmaya alındı (92 sn) ve sabit ad kullanan test de yakalanır oldu. 2,00 / 2.0 farkı şüphe sayılmıyor. PIT, anahtarları gizleyen satırın hiçbir testle denenmediğini gösterdi, `MavenTest`'e miras testi eklendi. JavaParser Türkçe Windows'ta `int`'i `ınt` yazıyordu, düzeltildi | |
+| 27 Ara | P-13.9 | Claude Opus 5.6 (Claude Code) | `testwriter/` paketi: `GapFinder` (PIT raporu), `RuleGap` (eksik test analizi), `CodeCheck` (yasak kod), `TestExam` (sınav), `WrongValues` (API testinde yanlış beklenen değerler), `TestWriter` (LLM, en fazla 3 deneme), `Maven` (anahtarsız süreç); `WriteTests` komutu ve `WrittenTestsReport`. Kök `pom.xml`'e `mutasyon` profili. 22 test metoduna gereksinim numarası, NFR-WEB-01. 119 yeni ajan testi. PIT (`testwriter`, `WriteTests`, `WrittenTestsReport`; geçici kopya): 467 bozmadan önce 408'i, eksik testler eklenince 473'ün 446'sı yakalandı. Sınav önce elle yazılmış 9 unit ve 4 API testiyle denendi: iyi testler geçti, kötülerin hepsi doğru nedenle elendi | SectorServiceImpl testi ilk gerçek denemede 3 kez elendi: örnek test, en çok ortak sınıf kullanan testten seçildi; hata mesajının metni denetlenmez oldu; stack trace satırları çıkarıldı. API sınavı uygulamayı dört kez açıyordu (236 sn), tekrarlar yanlış değerli kopyalarla aynı çalışmaya alındı (92 sn) ve sabit ad kullanan test de yakalanır oldu. 2,00 / 2.0 farkı şüphe sayılmıyor. PIT, anahtarları gizleyen satırın hiçbir testle denenmediğini gösterdi, `MavenTest`'e miras testi eklendi. JavaParser Türkçe Windows'ta `int`'i `ınt` yazıyordu, düzeltildi | 6a56610 |

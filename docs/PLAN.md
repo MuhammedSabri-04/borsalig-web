@@ -72,6 +72,7 @@ Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'
 | K19 | Pipeline süresi | ✅ Hedef 12 dk civarı | 26 Ara. Hoca demoda canlı izleyecek. AI aşaması en fazla 3 dk; Integration ve E2E ikişer parçaya bölünüp aynı anda çalışır (testlerin hepsi yine çalışır); Render'daki açılışı hızlandırmak denenmedi (27 Ara, canlının açılışına dokunulmadı). Başlangıç: 11 dk 12 sn, AI aşaması yer tutucuyken. |
 | K20 | Ajanın araçları ve sabit senaryoları | ✅ 12 araç, 10 senaryo | 26 Ara. Sabit senaryolar her çalışmada LLM olmadan önce çalışır, INV-01…08 ile NFR-API-09'u dener. Keşifte LLM 12 aracı kullanır; şifre ve token görmez, rol yetkilerini ve hazır kullanıcıları değiştiremez. Ayrıntı ve hocanın 6 maddesinin eşlemesi: `docs/ai-agent.md`. |
 | K21 | `main`'e nasıl gidilir | ✅ Normal işler doğrudan push, PR sadece riskli işlere | 27 Ara. PR ve merge aynı dosyalar için pipeline'ı iki kez çalıştırıyor. Doğrudan push'ta da bir aşama kırılırsa Deploy başlamaz. PR: riskli deneme, demo hatası ve ajanın yazdığı testler. Her push'tan önce kullanıcının onayı alınır. |
+| K22 | Test yazarı ne zaman ve nerede çalışır | ✅ Ayrı workflow, sadece kod değişince | 27 Ara. `pipeline.yml`'in içinde olsaydı deploy bitince de çalışma "sürüyor" görünür, hatası yeşil pipeline'ı kırmızı yapardı. `main`'deki pipeline yeşil bitince, `src/main` veya `requirements.md` değiştiyse ve açık ajan PR'ı yoksa başlar. Demo için elle de başlatılır. |
 
 ---
 

@@ -124,7 +124,7 @@ Sağlam kodda kırılan test PR'a girmez, rapora şüpheli bulgu olarak yazılı
 - **Sınavın göremediği:** Bir test adında "izinli piyasalar değişir" diyordu ama aynı piyasayı gönderiyordu. Birleştirmeden önce okumak bu yüzden şart.
 
 - **Yer:** `src/test/java/com/muhammedsabri/ai/`. Hangi aşamada çalışacağını etiketi belirler (`AGENTS.md` "Test kuralları").
-- **Ne zaman:** `main`'e push'ta, deploy'u bekletmeyen ayrı bir işte. Demo için elle de başlatılır.
+- **Ne zaman (K22):** Ayrı bir workflow'da (`ai-test-yazari.yml`). `main`'deki pipeline başarıyla bitince kendiliğinden başlar, ama sadece `src/main` veya `requirements.md` değiştiyse. Yoksa ajanın PR'ını birleştirmek yeni bir PR başlatırdı. Demo için elle de başlatılır (Actions → AI Test Yazarı → Run workflow).
 - **Sınır:** Bir çalışmada en fazla 3 test. Açık bir ajan PR'ı varken yenisi açılmaz.
 - **Güvenlik:** Kod çalışmadan önce okunur: listede olmayan paket, dosya, süreç ve ortam erişimi reddedilir. API testi projenin temel test sınıfından türemek zorundadır, veritabanını kendisi seçemez (hep Testcontainers). LLM'in yazdığı kod çalışırken LLM anahtarlarını ve repoya yazma iznini görmez. PR'ı açan iş ayrıdır ve o kodu çalıştırmaz.
 - **GitHub ayarı (kullanıcı yapar):** Actions'ın PR açma izni [varsayılan olarak kapalıdır](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository), repo ayarından açılır. Bu PR'larda pipeline [kullanıcının onayını bekler](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
