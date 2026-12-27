@@ -6,7 +6,7 @@ tags: [borsalig, ydg, ai-ajani]
 
 Pipeline'ın "AI Agent Test" aşamasının tasarımı. Ajanı yazdıran prompt'lar `docs/prompts/13-ai-test-ajani.md`'dedir.
 
-**Durum:** Tasarım kararları tamam, prompt dosyası onaylandı (26 Ara). P-13.1 – P-13.12 bitti (5a, 5b ve kırılan test onarımı GitHub'da çalıştı, 28 Ara), sıradaki P-13.13.
+**Durum:** Tasarım kararları tamam, prompt dosyası onaylandı (26 Ara). P-13.1 – P-13.13 bitti, hepsi GitHub'da çalıştı (28 Ara). Geriye süre kalırsa P-13.14 (hatadan kalıcı teste) var.
 
 ## Hocanın istekleri
 
@@ -26,7 +26,7 @@ Pipeline'ın "AI Agent Test" aşamasının tasarımı. Ajanı yazdıran prompt'l
 | Deploy'u ne durdurur (K14) | Java'nın kesin bulguları durdurur, LLM'in şüphesi rapora yazılır | 26 Ara |
 | LLM'e ulaşılamazsa (K15) | Gemini → Groq → LLM'siz mod. Anahtar hatası deploy'u durdurur | 26 Ara |
 | Ajanın yazdığı testler (K16) | Java sınavından geçenler PR olur, kullanıcı birleştirir | 26 Ara |
-| Kırılan test (K17) | Dört durumlu kural, E2E onarımı dahil | 26 Ara |
+| Kırılan test (K17) | Duruma göre: raporla, onar ya da yeniden yaz. E2E dahil. Beşinci durum 28 Ara'da eklendi | 26 Ara |
 | Ekler (K18) | Mutasyon testi ve commit'e odaklanma ilk sürümde | 26 Ara |
 | Süre (K19) | Pipeline toplamı 12 dk civarı, AI aşaması en fazla 3 dk | 26 Ara |
 | Araçlar ve sabit senaryolar (K20) | 12 araç, LLM'siz çalışan 10 senaryo | 26 Ara |
@@ -63,7 +63,7 @@ Döngü neden bizde (LangChain4j kendisi de çalıştırabilirdi):
 - Adım sınırı, kota ve yedek modele geçiş bizim kontrolümüzde olur.
 - Her adım rapora yazılır.
 
-Ajan `ai-agent/` altında ayrı bir Maven projesidir, kütüphaneleri canlıya çıkan jar'a girmez. **Doğrulanacak:** Gemini ve Groq'a gerçek bağlantı (anahtarlar alınınca ilk adım).
+Ajan `ai-agent/` altında ayrı bir Maven projesidir, kütüphaneleri canlıya çıkan jar'a girmez. Gemini ve Groq'a gerçek bağlantı 27 Ara'da denendi.
 
 ### Deploy'u ne durdurur
 
@@ -172,9 +172,9 @@ Java, son yeşil pipeline'dan bu yana testin adındaki gereksinim numaralarını
 ### Ekler ve yapım sırası
 
 - **Mutasyon testi (PIT):** Kod bilerek bozulur, testlerin fark edip etmediğine bakılır. Yakalanmayan her bozma eksik test adayıdır. Servis sınıflarında ve unit testlerle çalışır.
-  - Deneme (26 Ara, projenin geçici kopyasında, PIT 1.31.1): 480 bozmanın 405'i yakalandı, 75'i yakalanmadı (52'si hiçbir unit testin uğramadığı satırlarda). Üç parça aynı anda yaklaşık 50 sn sürdü. GitHub'da ölçülmedi.
+  - Deneme (26 Ara, projenin geçici kopyasında, PIT 1.31.1): 480 bozmanın 405'i yakalandı, 75'i yakalanmadı (52'si hiçbir unit testin uğramadığı satırlarda). Üç parça aynı anda yaklaşık 50 sn sürdü. GitHub'da 49 sn (27 Ara).
   - 75'in hepsi gerçek boşluk değil: integration testlerinin yakaladıkları ve önemsiz olanlar var. Ajan önemsiz bulduğunu gerekçesiyle rapora yazar.
-  - **Tuzak:** PIT, yolunda `İ` olan kullanıcı klasöründe çalışmıyor (`CoverageMinion` bulunamıyor). Yerelde Maven deposu ASCII bir yoldan verilir. CI'da (Linux) bu sorun beklenmiyor.
+  - **Tuzak:** PIT, yolunda `İ` olan kullanıcı klasöründe çalışmıyor (`CoverageMinion` bulunamıyor). Yerelde Maven deposu ASCII bir yoldan verilir. CI'da (Linux) bu sorun yok.
 - **Commit'e odaklanma:** Ajan son yeşil pipeline'dan bu yana değişen kodu görür, önce orayı dener.
 - **Hatadan kalıcı teste (en son):** Ajanın API'de bulduğu hata en kısa adımlara indirilip JUnit testine çevrilir. Yapılmasa da hata adımlarıyla raporda durur ve deploy'u durdurur.
 
@@ -197,10 +197,35 @@ Başlangıç ölçümü (26 Ara, son yeşil çalışma, AI aşaması yer tutucu)
 | Hoca ne ister | Ne gösterilir |
 |---|---|
 | "Bir push yap" | Aşamalar sırayla çalışır, canlıya çıkar |
-| "Bir testi boz" (ör. beklenen değeri değiştir) | Pipeline o aşamada durur, deploy olmaz. Rapor "Test değişmiş" der, eski ve yeni satırı gösterir (28 Ara, yerelde denendi) |
+| "Bir testi boz" (ör. beklenen değeri değiştir) | Pipeline o aşamada durur, deploy olmaz. Rapor "Test değişmiş" der, eski ve yeni satırı gösterir. Hazır örnek PR #7 (2 dk 20 sn) |
 | "Arayüzde bir şey değiştir, test kırılsın" | Bir düğmenin kimliği değişir: E2E kırılır, Deploy atlanır, onarım PR'ı gelir (yaklaşık 8 dk). Birleştirince canlıya çıkar (yaklaşık 12 dk) |
-| "Ajan hata yakalasın" | Diğer testlerin kaçırdığı, önceden hazırlanmış bir hata **PR ile** açılır. PR'da deploy çalışmaz, hata kaçsa bile canlıya çıkmaz |
-| "Ajanın yazdığı test nerede?" | Önceden açılmış PR ve `ai/` klasörü |
+| "Ajan hata yakalasın" | Hazır örnek PR #6 (7 dk 43 sn): diğer testlerin kaçırdığı hata. PR'da deploy çalışmaz, hata kaçsa bile canlıya çıkmaz |
+| "Ajanın yazdığı test nerede?" | `ai/` klasörü ve PR #3. Onardığı test: PR #4 |
+
+**Son ölçümler (`main`):** 12 dk 12 sn (`7f38b80`, 5b çalışmadı), 13 dk 13 sn (`f5ff6fe`, 5b çalıştı). İkincisinde Build 45 sn, Unit 68 sn, Integration 99 sn, E2E 132 sn, 5a 130 sn, 5b 183 sn, Deploy 197 sn.
+
+### Demo hatası (PR #6)
+
+`demo/ai-hata` dalı lig kurarken yasaklı adları `yasakli-lig-adlari.txt` dosyasından okuyor:
+
+```java
+Files.readAllLines(new ClassPathResource("yasakli-lig-adlari.txt").getFile().toPath())
+```
+
+- **Testler neden yeşil:** Derlenmiş klasörü (`target/classes`) çalıştırırlar, dosya orada diskte durur. Özelliğin kendi unit testi de var ve geçiyor. E2E tarayıcıdan gerçekten lig kuruyor.
+- **Ajan neden yakalıyor:** Canlıdaki gibi `java -jar` ile açılan uygulamayı dener. Dosya arşivin içinde olduğu için `getFile()` hata verir, `POST /api/v1/leagues` 500 döner.
+- **Yerelde görülen:** Lig kuran üç senaryo (5, 6, 7) ve bozuk istekler (10) kırmızı oldu. LLM nedeni doğru yazdı. Satır `getContentAsString()` ile düzeltilince 10 senaryo da yeşil.
+
+İki demo PR'ı taslaktır ve birleştirilmez. Yanlışlıkla birleşse bile aşama yine kırılır, canlıya çıkmaz.
+
+### Demo sırası
+
+1. **Önceden (en az 10 dk):** Canlı adresi aç, uygulama uyanmış olsun. PR #6, #7, #4 ve son yeşil çalışmayı sekmelerde hazır tut.
+2. **Push:** Küçük bir değişiklik yapıp push et, aşamalar ilerlerken anlat.
+3. **Beklerken PR #6:** Çalışmayı aç. İlk dört aşama yeşil, 5a kırmızı. Özette kesin hatayı ve olası nedeni göster.
+4. **PR #7:** Unit kırıldı. "AI - Kırılan Test" raporunda eski ve yeni satırı göster.
+5. **PR #4:** Ajanın onardığı test, değişen tek satır.
+6. **Push bitince:** `/actuator/info`'daki commit, push edilen commit mi, ona bak.
 
 ### Araçlar
 
@@ -291,8 +316,8 @@ Her çalışmada önce bunlar, LLM olmadan çalışır. Beklenen değerler gerek
 | 9 | Her rol, yetkisi olmayan bütün endpoint'leri dener | INV-08 |
 | 10 | Bütün endpoint'lere bozuk istek, hiçbiri 500 dönmez | NFR-API-09 |
 
-- 9 ve 10 endpoint listesini Swagger'dan okur, yeni eklenen endpoint kendiliğinden denenir.
-- Integration testlerinden farkı: ajan canlıya çıkacak jar'ın kendisini gerçek HTTP istekleriyle dener.
+- 9 ve 10 endpoint listesini Swagger'dan okur. Ajanın yetki tablosunda (`EndpointTable`) olmayan yeni bir endpoint 9. senaryoyu kırar: yetkisi tabloya yazılmadan deploy olmaz.
+- Integration testlerinden farkı: ajan canlıya çıkacak jar'ın kendisini gerçek HTTP istekleriyle dener. Demo hatası (PR #6) tam bu farktan yakalanıyor.
 - LLM'in keşfi her çalışmada değişir. İlk hedef son değişen koddur.
 - Bütün adımlar `ai-report.json`'a yazılır. Java aynı adımları LLM olmadan yeniden çalıştırabilir, kırmızı durumdaki tekrar denemesi de bunu kullanır.
 
@@ -307,4 +332,4 @@ Her çalışmada önce bunlar, LLM olmadan çalışır. Beklenen değerler gerek
 | `YDG.txt` 5 | Anlamlı rapor üretmek | Çalışmanın özet sayfası + `ai-report.json` (NFR-CI-08) |
 | `YDG.txt` 6 | Logları inceleyip olası nedeni değerlendirmek | Kırmızı durumda LLM'in `app.log` yorumu, kırılan testte neden raporu (K17) |
 | Ders 1 | Ajanın yazdığı testler kaydedilsin | Java sınavı + PR, `ai/` klasörü (K16, NFR-CI-09) |
-| Ders 2 | Kırılan ve gözden kaçan testleri ajan yazsın | Dört durumlu onarım kuralı (K17, NFR-CI-10), test yazan iş (K16, K18) |
+| Ders 2 | Kırılan ve gözden kaçan testleri ajan yazsın | Beş durumlu onarım kuralı (K17, NFR-CI-10), test yazan iş (K16, K18) |

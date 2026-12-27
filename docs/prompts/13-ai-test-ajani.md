@@ -615,9 +615,9 @@ listeyi bulur. LLM bu adımlardan bir integration testi yazar. Test bugünkü (h
 
 ## Çıktılar
 
-`ai-agent/**`, `.github/workflows/pipeline.yml`, `.github/workflows/ai-test-yazari.yml`, `pom.xml` (`mutasyon` profili), `Dockerfile` (kazanç varsa), `.env.example`, `src/test/java/com/muhammedsabri/ai/**` (ajanın PR'larıyla), `docs/requirements.md`, `docs/ai-agent.md`, `AGENTS.md`.
+`ai-agent/**`, `.github/workflows/pipeline.yml` (test yazarı K23 ile buraya taşındı), `pom.xml` (`mutasyon` profili), `Dockerfile` (kazanç varsa), `.env.example`, `src/test/java/com/muhammedsabri/ai/**` (ajanın PR'larıyla), `docs/requirements.md`, `docs/ai-agent.md`, `AGENTS.md`.
 
-**Mobil etkisi 🔗:** API değişmez. NFR-API-09, NFR-CI-09 ve NFR-CI-10 yeni numaralardır, NFR-CI-06 ve NFR-CI-07 değişti; mobil 02'ye bildirilir.
+**Mobil etkisi 🔗:** API değişmez. NFR-API-09, NFR-CI-09 ve NFR-CI-10 yeni numaralardır, NFR-CI-06 ve NFR-CI-07 değişti; mobil 02'ye bildirilir. NFR-CI-02, 05 ve NFR-SEC-02'nin metni de değişti, NFR-WEB-01 eklendi.
 
 ## Doğrulama
 
@@ -678,7 +678,7 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 A, B ve C aynı anda, D ve E aynı anda çalıştı; tek başına daha kısa sürer. Beşinde de proje klasörü eski hâline döndü, çıktılarda LLM anahtarı yok.
 
-**"Test değişmiş" denemeleri (28 Ara):** Bu bilgisayarda, projenin kopyalarında, pipeline'daki işin komutu ve gerçek Gemini Flash-Lite ile. Bozulan sınıf `OrderServiceImplTest`. GitHub'da henüz denenmedi.
+**"Test değişmiş" denemeleri (28 Ara):** Bu bilgisayarda, projenin kopyalarında, pipeline'daki işin komutu ve gerçek Gemini Flash-Lite ile. Bozulan sınıf `OrderServiceImplTest`. F'nin aynısı GitHub'da PR #7 ile denendi.
 
 | Ne değiştirildi | Java'nın kararı | Sonuç |
 |---|---|---|
@@ -698,7 +698,14 @@ A, B ve C aynı anda, D ve E aynı anda çalıştı; tek başına daha kısa sü
 | 5a, jar'a karşı | **Çıkış kodu 1.** Senaryo 5, 6, 7 ve 10 RED, keşif de iki hedefte aynı 500'ü buldu | 102 sn |
 | 5a, satır `getContentAsString()` ile düzeltilince | Çıkış kodu 0, 10 senaryo yeşil | 92 sn |
 
-LLM nedeni logdan ve farktan doğru yazdı: `allowedName` metodu dosyayı `getFile()` ile okuyor, jar içinde dosya yolu yok. Çıktılarda anahtar, şifre ve JWT secret yok.
+**GitHub denemesi (28 Ara, P-13.13 2. ve 3. adım):** İki dal taslak PR olarak açıldı, birleştirilmeyecekler. Canlı `f5ff6fe`'de kaldı. PR #6'da hangi senaryoların kırıldığı GitHub'ın özet sayfasında yazar; o sayfa giriş istediği için burada yalnız çıkış kodu doğrulandı.
+
+| PR | Sonuç | Süre |
+|---|---|---|
+| [PR #6](https://github.com/MuhammedSabri-04/borsalig-web/pull/6) `demo/ai-hata`, çalışma 52180889874 | İlk dört aşama yeşil, 5a kırmızı: ajan çıkış kodu 1 (39 sn). Deploy atlandı | 7 dk 43 sn |
+| [PR #7](https://github.com/MuhammedSabri-04/borsalig-web/pull/7) `demo/test-bozuk`, çalışma 52180950725 | Unit kırıldı, sonraki aşamalar atlandı. "AI - Kırılan Test" (42 sn): "1 test değişmiş". LLM doğru değerin 8.998,00 olduğunu FR-TRD-02'den yazdı | 2 dk 20 sn |
+
+Yerel denemede LLM nedeni logdan ve farktan doğru yazdı: `allowedName` metodu dosyayı `getFile()` ile okuyor, jar içinde dosya yolu yok. Çıktılarda anahtar, şifre ve JWT secret yok.
 
 **E2E onarımı denemeleri (27 Ara, P-13.12 1. adım):** Bu bilgisayarda, projenin kopyalarında, gerçek Chrome, PostgreSQL ve Gemini Flash-Lite ile. Önce ilgili aşama gerçekten kırıldı, sonra ajan o raporlarla çalıştı.
 
@@ -744,6 +751,7 @@ PR'da tek satır değişti, beklenen sonuç aynı kaldı. Workflow'da düzeltme 
 - **Bilinen sınır (onarım):** Beklenen değer ortak bir sabitte duruyorsa ve onu gereksinimi değişmeyen bir test de kullanıyorsa ajan sabiti değiştirmez, o test "kod bozulmuş" görünür (P-13.12 tablosundaki D'de FR-AUTH-01 testi). Bunu insan düzeltir.
 - **AC-13.12:** Tamam. PR #3'teki `FrTrd03ApiTest` satış komisyonunu, `MarketServiceImplSaveTest` ölçülen integration testlerinin kaçırdığı hafta sonu bilgisini deniyor. Ondan önceki hâli (ayrı dosya, K22) PR #2'yi açmıştı (çalışma 52129745663). O PR kapatıldı: iki unit testi, integration'da kısmen ya da tamamen denenen davranışa yazılmıştı.
 - **AC-13.13:** LLM'in kodunun çalıştığı süreç anahtarları görmüyor (`MavenTest`). Workflow'da `test-yazari` işinin izni sadece `contents: read`; yazma izni olan `test-pr` işinde LLM anahtarı yok ve Java kurulmuyor.
+- **AC-13.17:** Tamam. PR #6'da ilk dört aşama yeşil, 5. aşama kırmızı.
 - **AC-13.16:** 610 test metodunun hepsinde gereksinim numarası var. Ajan sayıyor, numarasız test 0.
 - **Bilinen sınır:** API testinin sınavı, denetimlerin çalıştığını gösterir, testin adında söylenen her şeyin denendiğini göstermez. Örnek: FR-LGE-07 testi "izinli piyasalar değişir" diyor ama aynı piyasayı gönderiyor. Bunu PR'da insan görür.
 
@@ -764,3 +772,4 @@ PR'da tek satır değişti, beklenen sonuç aynı kaldı. Workflow'da düzeltme 
 | 27 Ara | P-13.11 | Claude Opus 5.6 (Claude Code) | `repair-tests` komutu ve `repair/` paketi: `BrokenTestFinder`, `Classifier`, `RuleChanges` (gereksinim metninin git'teki eski hâli), `ExpectationGuard` (beklenti koruması), `RepairExam`, `TestRepairer`, `CauseFinder`; `BrokenTestsReport`. P-13.9'dan ortak parçalar `TestRun`, `ProjectSources`, `Git`, `OutputFolder` olarak ayrıldı. 54 yeni ajan testi | Beklentiyi dolaylı değiştirmenin yolları (yerel değişken, `if (false)`, başka sınıftan `assertThat`) sonradan kapatıldı. Gerçek denemede ad değişikliğinin arkasındaki hata bulundu ama nedeni sorulmuyordu, eklendi. Rapor değişmeyen satırları da gösteriyordu, sadece farkı gösteren biçime geçildi | f838dd3 |
 | 28 Ara | P-13.11 | Claude Opus 5.6 (Claude Code) | Beşinci durum "test değişmiş": `TestEdits`, `Classifier`'da ayırma, raporda "Değişen testler" bölümü. 6 yeni ajan testi | Beklenen değeri elle bozulan test "kod bozulmuş" görünüyordu. Silinen hazırlık metodu ilk hâlde görülmüyordu, eklendi | e4c24d3 |
 | 27–28 Ara | P-13.12 | Claude Opus 5.6 (Claude Code) | `TestIdChanges` (kimlik farkı), `TestIdRepairer` (eşlemeyi LLM söyler, dosyayı Java değiştirir), E2E ayırma ve sınavı, aynı numaralı testler. `pipeline.yml`: üç aşamada rapor saklama, `kirilan-test` ve `onarim-pr` işleri. GitHub'da PR #4'ü açtı. Ajanın 462 testi Windows'ta ve Linux'ta geçiyor | Gerçek denemeler gösterdi, düzeltildi: ortak sınıftaki kimlikte kırılan testler sınava girmiyordu; silinen düğmenin testleri boşuna tekrarlanıyordu (297 → 14 sn); LLM ortak sabiti değiştirmek istiyordu; kimliği yardımcı metotla kullanan dosya sınanmadan "3 kez geçti" yazılıyordu | 5d47545, 4817d8a, c095164, 49e9b15 |
+| 28 Ara | P-13.13 | Claude Opus 5.6 (Claude Code) | Demo hatası (`demo/ai-hata`: dosya jar'ın içinden `getFile()` ile okunuyor) ve bozuk test (`demo/test-bozuk`), iki taslak PR. `ai-agent.md`, `hoca-sorulari.md`, `AGENTS.md`, README tablosu ve `PLAN.md` kapatıldı | Demo hatasına kendi unit testi de eklendi, hata yine de testlerden kaçıyor | f5ff6fe (1. adım) |

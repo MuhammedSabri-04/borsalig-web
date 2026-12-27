@@ -19,7 +19,8 @@ Herhangi bir aşama kırılırsa pipeline durur ve deploy yapılmaz. Projenin as
 | `docs/PLAN.md` | Fazlar, görevler, açık kararlar. **Sıradaki iş buradan seçilir.** |
 | `BorsaLig.md` | Bütün kararlar: veri modeli, roller, API taslağı, iş kuralları, pipeline taslağı. Uzun bir dosya, sadece ilgili bölümü oku. |
 | `YDG.txt` | Hocanın ödev metni |
-| `docs/requirements.md` | Numaralı gereksinimler ve invariant'lar (Faz 2'de yazılacak) |
+| `docs/requirements.md` | Numaralı gereksinimler ve invariant'lar |
+| `docs/ai-agent.md` | AI test ajanı: kararlar, tasarım, demo sırası |
 | `docs/prompts/` | PDD prompt dokümanları. Kurallar, şablon ve izlenebilirlik tablosu `docs/prompts/README.md`'de |
 
 `BorsaLig.md`'deki bir kararı değiştirmen gerekiyorsa önce kullanıcıya sor. Sonradan verilen kararlar `PLAN.md`'deki "Kararlar" tablosundadır. İki dosya çelişirse `PLAN.md` geçerlidir (ör. web arayüzü React oldu).
@@ -57,6 +58,18 @@ frontend/                React uygulaması (Faz 9)
 ├── src/components/      ortak bileşenler
 ├── src/lib/             ortak yardımcılar: form, veri okuma, biçimler
 └── src/styles/          renkler ve temel stiller
+
+ai-agent/                AI test ajanı (Faz 10). Ayrı Maven projesi, Spring yok, canlıya çıkan jar'a girmez
+└── src/main/java/com/muhammedsabri/agent/
+    ├── api/             uygulamaya giden istekler, gizli değerleri maskeleme
+    ├── referee/         hakem: INV denetimi
+    ├── scenario/        LLM'siz 10 sabit senaryo, EndpointTable (yetki tablosu)
+    ├── explore/         ajan döngüsü ve araçlar
+    ├── llm/             Gemini → Groq geçişi, LLM'e giden metinler (Prompts)
+    ├── analysis/        eksik test ve log analizi
+    ├── testwriter/      test yazarı ve Java sınavı
+    ├── repair/          kırılan test: durumu ayırma ve onarım
+    └── report/          raporlar
 ```
 
 - Arayüz sade bir sözleşmedir. Spring anotasyonları (`@RestController`, `@RequestMapping`, `@PreAuthorize`, `@Service`, `@Transactional`) impl sınıfında durur.
@@ -100,6 +113,12 @@ public class OrderControllerImpl extends RestBaseController implements IOrderCon
 docker compose up -d                             # yerel PostgreSQL
 ./mvnw spring-boot:run "-Dspring-boot.run.profiles=local"
 cd frontend && npm run dev                       # React geliştirme, Vite proxy /api → localhost:8080
+
+# AI test ajanı. Çalıştırırken ortam değişkenleri: GEMINI_API_KEY, GROQ_API_KEY (.env), ilk komutta TEST_USER_PASSWORD da
+./mvnw -f ai-agent/pom.xml package               # ajanın testleri ve jar'ı
+java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080   # hata arar, uygulama ci profiliyle açık olmalı
+java -jar ai-agent/target/ai-agent.jar write-tests    # eksik testleri yazar
+java -jar ai-agent/target/ai-agent.jar repair-tests   # kırılan testlerin raporlarını okur
 ```
 
 **PostgreSQL sürümü her yerde `16`'dır** (Testcontainers, `docker-compose.yml`, CI servisi, canlı). `latest` etiketi kullanılmaz: test ortamı canlıdan farklı sürümde çalışırsa "testte geçti, canlıda patladı" olur. Sürüm değişirse hepsi birlikte değişir.
@@ -182,4 +201,5 @@ Mobil ders PDD istiyor ve mobil repo backend prompt'larına bu repodan atıf yap
 - `#birlikte` işaretli görevlerde: önce kısa plan ve kullanıcının onayı, sonra küçük adımlar. Kritik satırlar açıklanır, kullanıcı çalıştırıp doğrular.
 - Bir faz bitmeden sonrakine geçilmez. Web projesinden mobile sadece `PLAN.md`'deki 🔗 geçiş noktalarında geçilir.
 - Sade kod: gereksiz soyutlama ve istenmemiş özellik yok.
+- Yeni endpoint eklenince ajanın `EndpointTable` sınıfına satırı da eklenir. Eklenmezse pipeline 5a'da durur.
 - Görev bitince `docs/PLAN.md`'deki kutu işaretlenir.

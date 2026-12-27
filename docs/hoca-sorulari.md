@@ -6,10 +6,10 @@ tags: [borsalig, ydg, sunum]
 
 Her soruda önce söylenecek kısa cevap, gerekirse altında "Detay" var. Detay, hoca üstelerse diye.
 
-**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki), Faz 5 (piyasalar ve fiyat simülatörü), Faz 6 (emir ve portföy), Faz 7 (ligler), Faz 8 (izleme listesi, alarm, bildirim, yönetim) ve Faz 9 (React arayüzü, Selenium). Son güncelleme: 26 Aralık 2026.
+**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki), Faz 5 (piyasalar ve fiyat simülatörü), Faz 6 (emir ve portföy), Faz 7 (ligler), Faz 8 (izleme listesi, alarm, bildirim, yönetim), Faz 9 (React arayüzü, Selenium) ve Faz 10 (AI test ajanı). Son güncelleme: 28 Aralık 2026.
 
 > [!note] Faz 2'de kod yazılmadı
-> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Test saati Faz 5'te, kuyruk ve blokaj Faz 6'da, ligler Faz 7'de, alarmlar ve yönetim Faz 8'de kodlandı. Web arayüzü Faz 9'da kodlandı, AI ajanı henüz kodlanmadı (Faz 10). Hoca "çalışıyor mu?" derse: "Gereksinim olarak yazıldı, şu fazda kodlanacak" de.
+> Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Test saati Faz 5'te, kuyruk ve blokaj Faz 6'da, ligler Faz 7'de, alarmlar ve yönetim Faz 8'de kodlandı. Web arayüzü Faz 9'da, AI ajanı Faz 10'da kodlandı. Hoca "çalışıyor mu?" derse hepsi için cevap "evet".
 
 ## Önce bunları bil
 
@@ -18,7 +18,9 @@ push → 1 Build → 2 Unit Test → 3 Integration Test → 4 E2E → 5 AI Agent
 ```
 
 - 4'te 32 Selenium testi çalışıyor (Faz 9).
-- 5 şu an **yer tutucu**, hiçbir şey test etmiyor. AI ajanı Faz 10'da yazılacak. Yazılınca bu dosya güncellenmeli.
+- 5 iki parça: 5a uygulamayı deneyip hata arıyor ve deploy'u durdurabiliyor. 5b eksik testleri yazıyor, deploy'u durdurmuyor.
+- Test kırılırsa "AI - Kırılan Test" işi başlıyor, nedenini yazıyor ve gerekiyorsa testi onarıyor.
+- Toplam süre 12-13 dakika.
 - Canlı adres: https://borsalig.onrender.com/actuator/health
 - **Demodan en az 10 dakika önce canlı adresi aç.** Uygulama 15 dakika kullanılmazsa uyuyor, uyanması yaklaşık 2 dakika sürüyor.
 
@@ -26,7 +28,11 @@ push → 1 Build → 2 Unit Test → 3 Integration Test → 4 E2E → 5 AI Agent
 
 | Ne | Nerede |
 |---|---|
-| Baştan sona yeşil pipeline | [Faz 9'un son çalışması](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/51946456772), yaklaşık 11 dakika. AI Agent aşaması yer tutucu |
+| Baştan sona yeşil pipeline | [28 Aralık çalışması](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/52179004841), 13 dk 13 sn |
+| Testlerin kaçırdığı, ajanın yakaladığı hata | [PR #6](https://github.com/MuhammedSabri-04/borsalig-web/pull/6) ve [çalışması](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/52180889874) |
+| Bozulan test ve ajanın açıklaması | [PR #7](https://github.com/MuhammedSabri-04/borsalig-web/pull/7) ve [çalışması](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/52180950725) |
+| Ajanın onardığı test | [PR #4](https://github.com/MuhammedSabri-04/borsalig-web/pull/4) |
+| Ajanın yazdığı testler | [PR #3](https://github.com/MuhammedSabri-04/borsalig-web/pull/3) |
 | Web arayüzü | https://borsalig.onrender.com |
 | Test kırılınca duran pipeline | [Kırılma provası](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/50650074952) |
 | Canlıda hangi sürüm var | https://borsalig.onrender.com/actuator/info |
@@ -79,7 +85,7 @@ Detay: En olası neden, paket ilk kez oluşurken yazma yetkisinin henüz yerine 
 ### Test edilen jar, canlıya çıkan jar'ın aynısı mı?
 "Canlıya çıkan jar, Build aşamasında bir kez üretilen jar. Deploy yeniden derlemiyor, saklanan dosyayı kullanıyor."
 
-Detay: Testler jar dosyasını değil, aynı commit'in Java kodunu çalıştırır. E2E testleri sadece React sayfalarını bu jar'dan alır. Jar'ın kendisini AI ajanı aşaması deneyecek (Faz 10). Hoca üstelerse bu ayrımı açıkça söyle.
+Detay: Testler jar dosyasını değil, aynı commit'in Java kodunu çalıştırır. E2E testleri sadece React sayfalarını bu jar'dan alır. Jar'ın kendisini AI ajanı aşaması (5a) çalıştırıp dener. Bu farktan doğan bir hata örneği PR #6'da.
 
 ### Aynı imaj hem yerelde hem canlıda nasıl çalışıyor?
 "İmaj değişmiyor, sadece dışarıdan verilen ortam değişkenleri değişiyor. Yerelde `DB_URL` Docker'daki veritabanını, canlıda Neon'u gösteriyor."
@@ -184,17 +190,17 @@ Detay: Sıra `requirements.md` → `docs/prompts/NN-modul.md` → kod → test. 
 ### Gereksinim numaraları neden önemli?
 "Her testin adında gereksinim numarası var. AI ajanı numarası hiçbir testte geçmeyen gereksinimi 'testi eksik' diye raporluyor. Mobil projedeki izlenebilirlik tablosu da aynı numaraları kullanıyor."
 
-Detay: 147 fonksiyonel (FR), 32 fonksiyonel olmayan (NFR) gereksinim, 8 invariant. Numara bir kez verilince değişmez, kalkan gereksinim silinmez, "iptal" yazılır.
+Detay: 147 fonksiyonel (FR), 36 fonksiyonel olmayan (NFR) gereksinim, 8 invariant. Numara bir kez verilince değişmez, kalkan gereksinim silinmez, "iptal" yazılır.
 
 ### Gereksinim ile invariant arasındaki fark ne?
 "Gereksinim tek bir isteğin ne yapacağını söyler: 'yetersiz bakiyeyle alım 422 döner'. Invariant ise hangi istek gelirse gelsin hep doğru kalması gereken durumdur: 'nakit hiçbir zaman eksiye düşmez'."
 
 Detay: Tek tek bütün testler geçse bile, aynı anda gelen iki emir bakiyeyi eksiye düşürebilir. Bunu ancak invariant denetimi yakalar.
 
-### AI ajanı bir hatayı nasıl anlayacak? LLM yanılmaz mı?
+### AI ajanı bir hatayı nasıl anlıyor? LLM yanılmaz mı?
 "Hata kararını LLM değil Java kodu veriyor. LLM ne deneyeceğini seçiyor, her adımdan sonra Java invariant'ları kontrol ediyor. Pipeline'ı durdurma kararı deterministik."
 
-Detay: Örnek denetim: ajan işlem geçmişinden nakdi yeniden hesaplıyor (başlangıç − alımlar ve komisyonlar + satımlar). Portföydeki nakitle tutmuyorsa kodda hata var demektir. (Faz 10'da yazılacak.)
+Detay: Örnek denetim: ajan işlem geçmişinden nakdi yeniden hesaplıyor (başlangıç − alımlar ve komisyonlar + satımlar). Portföydeki nakitle tutmuyorsa kodda hata var demektir.
 
 ### Kapalı piyasada emir neden reddedilmiyor?
 "Gerçek borsadaki gibi: emir bekleyen olarak kuyruğa giriyor, piyasa açılınca verilme sırasına göre o anki fiyattan gerçekleşiyor. Bekleyen emir iptal edilebiliyor."
@@ -259,10 +265,10 @@ Detay: Lig silinince üyelikler, lig portföyleri ve izinli piyasalar `CASCADE` 
 ### Zamanı neden veritabanı yazmıyor (`DEFAULT now()`)?
 "Zaman her zaman uygulamanın `Clock`'undan geliyor. Testler saati sabitleyebiliyor, böylece piyasa açık mı kapalı mı gerçek saate bağlı olmuyor. Ayrıca Neon'un saati UTC, piyasa saatleri ise İstanbul saati."
 
-### AI ajanının kullanacağı test kullanıcıları nerede?
+### AI ajanının kullandığı test kullanıcıları nerede?
 "Seed dosyasında değiller, çünkü şifre koda yazılmıyor. Uygulama `ci` profiliyle açılınca beş kullanıcı oluşuyor: admin, piyasa yöneticisi, iki yatırımcı ve izleyici. Şifre `TEST_USER_PASSWORD` ortam değişkeninden geliyor. Canlıda bu sınıf hiç yüklenmiyor."
 
-Detay: İki yatırımcı olmasının nedeni, birinin diğerinin portföyüne erişmeye çalışıp 403 almasının denenebilmesi (INV-07). Kod aynı veritabanıyla ikinci açılışta kullanıcıları tekrar oluşturmuyor, bu da test edildi. Pipeline'a değişkenin eklenmesi Faz 10'da.
+Detay: İki yatırımcı olmasının nedeni, birinin diğerinin portföyüne erişmeye çalışıp 403 almasının denenebilmesi (INV-07). Kod aynı veritabanıyla ikinci açılışta kullanıcıları tekrar oluşturmuyor, bu da test edildi. Pipeline şifreyi her çalışmada yeniden üretiyor. Ajan ayrıca her deneme için yeni yatırımcı hesapları açıyor.
 
 ---
 
@@ -413,7 +419,7 @@ Detay: `noRollbackFor = OrderRejectedException.class`. Ret kararı verildiğinde
 ### Bakiyenin doğru olduğunu nereden biliyorsunuz?
 "Emir testleri sonunda nakdi ve adetleri işlem kayıtlarından baştan hesaplıyor ve kayıtlı değerle karşılaştırıyor. Tutmazsa test kırılıyor."
 
-Detay: Test yardımcısının adı `assertInvariants` (INV-01 ve INV-02). AI ajanı Faz 10'da aynı denetimi API üzerinden yapacak.
+Detay: Test yardımcısının adı `assertInvariants` (INV-01 ve INV-02). AI ajanı aynı denetimi API üzerinden yapıyor.
 
 ### Kuyruk emri işlerken kullanıcı iptal ederse?
 "Hangisi önce biterse o geçerli. Emir ya gerçekleşiyor ya iptal oluyor, ikisi birden olmuyor. İki sırayı da ayrı ayrı test ettik."
@@ -634,6 +640,115 @@ Detay: Docker Desktop açık olmalı ve öncesinde bir kez `.\mvnw.cmd package "
 
 ---
 
+## AI test ajanı (Faz 10)
+
+Ayrıntılar `docs/ai-agent.md`'de. Önce şu üç PR'ı aç, cevapların çoğu orada görünüyor: PR #6 (hata), PR #7 (bozuk test), PR #4 (onarım).
+
+### AI ajanınız ne yapıyor?
+"Üç iş yapıyor. Birincisi, canlıya çıkacak uygulamayı çalıştırıp hata arıyor. İkincisi, eksik testleri bulup yazıyor. Üçüncüsü, bir test kırılınca nedenini ayırıyor ve gerekiyorsa testi onarıyor."
+
+Detay: Pipeline'daki yerleri: 5a AI Agent Test, 5b Test Yazarı, bir de sadece test kırılınca çalışan "AI - Kırılan Test".
+
+### Bu neden "ajan", LLM'e soru sormaktan farkı ne?
+"LLM sadece cevap yazmıyor, uygulamayı kullanıyor. Bir hedef seçiyor, emir ver veya portföy oku gibi bir araç çağırıyor, sonucu görüp sonraki adıma kendisi karar veriyor."
+
+Detay: 12 araç var. Bir hedefte en fazla 8 adım, bir çalışmada en fazla 30 LLM isteği ve 120 saniye. Araçları Java çalıştırıyor, LLM'in uygulamaya doğrudan erişimi yok.
+
+### Hangi LLM'i kullanıyorsunuz, ücretli mi?
+"Ana model Gemini Flash-Lite, yedek Groq. İkisi de ücretsiz. Yerel modeli de düşündük ama bilgisayarda ve GitHub'ın makinesinde ekran kartı yok, küçük modeller araç kullanmada zayıf kalıyor."
+
+Detay: Gemini'de günde 500, dakikada 15 istek hakkımız var. LLM ile konuşan kütüphane LangChain4j, ajan döngüsünü kendimiz yazdık. Böylece her adımdan sonra kendi denetimimizi çalıştırabiliyoruz.
+
+### LLM uydurursa ne olur?
+"Deploy'u durduran karar LLM'in değil, Java'nın. LLM 'hata var' derse sadece şüphe olarak rapora yazılıyor. 'Hata yok' demesi de Java'nın bulduğu hatayı silmiyor."
+
+Detay: Bunu yaşadık. İlk sürümde LLM bozuk kopyadaki iptal hatasını kaçırdı ve "doğruladım" yazdı. Bu yüzden LLM'in sözü raporda "yorum, kanıt değildir" diye geçiyor.
+
+### Pipeline'ı tam olarak ne durduruyor?
+"Dört şey: bir invariant bozulursa, API 500 dönerse, sabit bir senaryonun beklenen sonucu tutmazsa ya da ajan çalışamazsa."
+
+### LLM her seferinde farklı şey deniyorsa sonuca nasıl güveniyorsunuz?
+"Her çalışmada önce LLM kullanmayan 10 sabit senaryo çalışıyor. Beklenen değerleri elle hesapladık. LLM'in keşfi bunun üstüne ekleniyor."
+
+Detay: Örnekler: aynı anda iki satış, başkasının portföyüne erişim, her rolün yetkisiz olduğu bütün adresler. LLM'in adımları da kaydediliyor, kesin hata bulununca Java aynı adımları LLM olmadan bir kez daha çalıştırıyor.
+
+### Yüzlerce test varken ajan neden gerekli?
+"Testler derlenmiş klasörü çalıştırıyor, ajan ise canlıya çıkacak jar'ın kendisini. Aradaki farktan doğan hatayı testler göremiyor. Bunu gösteren bir örnek hazırladık."
+
+Detay: PR #6. Lig kurarken bir dosya `getFile()` ile okunuyor. Testlerde dosya diskte duruyor, hepsi yeşil. Jar'da ise dosya arşivin içinde, lig kurmak 500 veriyor. Unit, Integration ve E2E geçti, ajan yakaladı ve deploy olmadı. Doğrusu `getContentAsString()`.
+
+### Bu hatayı siz mi koydunuz?
+"Evet, bilerek koyduk. Ama gerçek hayatta sık görülen bir hata. Özelliğin kendi unit testi bile var ve geçiyor."
+
+### LLM'e ulaşılamazsa deploy duruyor mu?
+"Hayır. Önce üç kez deniyor, sonra Groq'a geçiyor. O da yoksa sabit senaryolar karar veriyor ve rapora 'AI keşfi yapılamadı' yazılıyor. Sadece anahtar yanlışsa duruyor, çünkü o kesinti değil ayar hatası."
+
+### Ajan eksik testleri nasıl buluyor?
+"İki yoldan. Mutasyon testi kodu bilerek bozuyor, testlerin fark etmediği yerler eksiktir. Ayrıca LLM gereksinimin kabul kriterini okuyup hangi durumun denenmediğine bakıyor."
+
+Detay: Mutasyon aracı PIT. İlk ölçümde 480 bozmanın 405'i yakalandı, 75'i kaçtı. Kaçanların hepsi gerçek eksik değil, bir kısmını integration testleri yakalıyor.
+
+### Ajanın yazdığı testler nereye kaydediliyor?
+"Doğrudan `main`'e yazmıyor, PR açıyor. Biz okuyup birleştiriyoruz. Birleşince `src/test/.../ai/` klasörüne giriyor ve her pipeline'da LLM olmadan çalışıyor."
+
+Detay: Örnek PR #3, iki test. Sadece test değiştiği için birleştirince deploy atlanıyor.
+
+### Ajanın yazdığı testin işe yaradığını nereden biliyorsunuz?
+"Java onu sınava sokuyor: derleniyor mu, sağlam kodda üç kez geçiyor mu, kod bilerek bozulunca kırılıyor mu. Kırılmayan test hiçbir şeyi denetlemiyor demektir, atılıyor."
+
+### Ajanın yazdığı her testi kabul ediyor musunuz?
+"Hayır. Sınav testin çalıştığını kanıtlar, gerekli olduğunu kanıtlamaz. Ona insan bakıyor."
+
+Detay: PR #5 iyi bir örnek. Test sınavı geçti ama aynı davranışı bizim bir integration testimiz zaten deniyor.
+
+### Bir test kırılınca ajan ne yapıyor?
+"Önce Java durumu ayırıyor. Test kararsızsa, kod bozulduysa ya da testin kendisi değiştirildiyse teste dokunmuyor, nedenini yazıyor. Kod değişmiş ama test eski kalmışsa testi onarıyor. Gereksinim değiştiyse testi yeni gereksinime göre yazıyor."
+
+Detay: Örnek PR #4. Bir düğmenin kimliğini değiştirdik, E2E kırıldı, deploy atlandı. Ajan 110 saniyede testi onarıp PR açtı, değişen tek satır var.
+
+### Ajan testi geçirmek için beklenen sonucu değiştirirse?
+"Değiştiremez. Kuralımız şu: gereksinim değişmediyse testin beklediği sonuç da değişemez. Java eski ve yeni dosyayı karşılaştırıyor, beklentiye dokunan öneriyi reddediyor."
+
+Detay: Dolaylı yollar da kapalı: girdiyi değiştirmek, `assert` silmek, `@Disabled` eklemek, `if (false)` içine almak.
+
+### Testin kendisini ben bozarsam ajan ne diyor?
+"'Test değişmiş' diyor ve eski satırla yeni satırı gösteriyor. PR #7'de beklenen 8998'i 8999 yaptık, ajan doğru değerin 8998 olduğunu gereksinimden buldu."
+
+### Bozuk testi neden kendisi eski hâline getirmiyor?
+"Testi bilerek değiştirmiş olabilirsiniz. Ajan geri alsaydı sizin değişikliğinizi silerdi. Farkı gösteriyor, kararı insan veriyor."
+
+### LLM'in yazdığı kodu çalıştırmak tehlikeli değil mi?
+"Önce kodu okuyoruz: dosya, süreç, ağ ve ortam değişkenine erişen test reddediliyor. Çalışırken de LLM anahtarını ve repoya yazma iznini görmüyor. PR'ı açan iş ayrı ve o kodu hiç çalıştırmıyor."
+
+### LLM'e hangi verileri gönderiyorsunuz?
+"Sadece herkese açık repodaki metinleri ve pipeline'daki test verisini. Şifre, token ve canlı veri gitmiyor."
+
+Detay: Anahtarlar GitHub Secrets'ta, sadece ajanı çalıştıran adım görüyor. Rapora yazılan her metin gizli değerler için maskeleniyor.
+
+### Ajan logları inceliyor mu?
+"Evet. Kesin hata bulununca o adımların log satırlarını ve son değişen kodu LLM'e veriyoruz, olası nedeni yazıyor."
+
+Detay: Sadece loga bakmak yetmiyor. Komisyon yanlış hesaplanınca uygulama loga hiçbir şey yazmıyor, nedeni değişen koddan bulunuyor.
+
+### Ajan pipeline'ı ne kadar uzatıyor?
+"5a yaklaşık iki dakika. Test yazarı onunla aynı anda çalışıyor ve sadece uygulama kodu ya da gereksinim değişince başlıyor. Toplam 12-13 dakika."
+
+### Ajanın kendisini test ettiniz mi?
+"Evet, ajanın 468 testi var. Ayrıca uygulamayı bilerek bozup ajanın yakaladığını gördük: komisyon, sahiplik kontrolü, sıralama yönü."
+
+### Ajan ödev metnindeki maddeleri karşılıyor mu?
+
+| Ödevdeki madde | Bizde |
+|---|---|
+| Gereksinimden senaryo oluşturmak | LLM `requirements.md`'den ve son değişen koddan hedef seçiyor |
+| Eksik testleri belirlemek | Mutasyon testi ve kabul kriteri karşılaştırması |
+| Senaryoları çalıştırmak | 10 sabit senaryo ve araçlarla keşif, çalışan jar üzerinde |
+| Hataları tespit etmek | Java'nın invariant, 500 ve beklenen sonuç denetimi |
+| Anlamlı rapor | Çalışmanın GitHub özet sayfası |
+| Logdan nedeni değerlendirmek | Olası neden bölümü |
+
+---
+
 ## Cevaplamadan önce kendini dene
 
 Cevapları kapatıp şunları sesli anlat:
@@ -668,3 +783,9 @@ Cevapları kapatıp şunları sesli anlat:
 28. Unit, integration ve E2E testlerinin farkını "yetersiz bakiye" örneğiyle anlat.
 29. E2E aşaması React sayfalarını nereden alıyor, neden yeniden derlemiyor?
 30. Selenium testinin hafta sonu da aynı sonucu vermesini ne sağlıyor?
+31. PR #6'daki hatayı testler neden göremiyor, ajan neden görüyor?
+32. 5a, 5b ve "AI - Kırılan Test" ne yapıyor, hangisi deploy'u durdurabiliyor?
+33. Test kırılınca beş durum neler, hangilerinde ajan teste dokunuyor?
+34. Ajan beklenen sonucu değiştirmek isterse onu ne engelliyor?
+35. Gemini'ye ulaşılamazsa sırayla neler oluyor?
+36. Ajanın yazdığı test hangi sınavlardan geçiyor, son kararı kim veriyor?

@@ -8,7 +8,7 @@ tags: [borsalig, ydg, plan]
 > Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
 > Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
 
-**Şu an:** Faz 10 (Faz 9 bitti 26 Ara)
+**Şu an:** Faz 11 (Faz 10 bitti 28 Ara; P-13.14 süre kalırsa)
 
 **İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
 
@@ -352,7 +352,7 @@ Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satm
 - [x] Araç listesi ve her aracın döndürdüğü bilgi → 12 araç (K20)
 - [x] Pipeline'ı ne durdurur? Sadece Java'nın bulduğu invariant ihlali mi? → Java'nın kesin bulguları (K14)
 - [x] LLM'e ulaşılamazsa deploy engellensin mi? (S14) → Kademeli geçiş, sadece anahtar hatası durdurur (K15)
-- [ ] Mobil oturuma bildir: yeni NFR-API-09, NFR-CI-09 ve NFR-CI-10; değişen NFR-CI-06 ve NFR-CI-07 🔗
+- [ ] Mobil oturuma bildir: yeni NFR-API-09, NFR-WEB-01, NFR-CI-09 ve NFR-CI-10; değişen NFR-SEC-02, NFR-CI-02, 05, 06 ve 07 🔗
 - [x] Tekrarlanabilirlik: ajan her çalışmada farklı yol izler. → 10 sabit senaryo + serbest keşif, bütün adımlar rapora yazılır ve LLM olmadan yeniden çalıştırılabilir (K20)
 - [x] Eksik test analizi: test adlarındaki `FR-...` numaraları gereksinimlerle karşılaştırılır → Tek başına yetmiyor (numaraların neredeyse hepsi testlerde var), kabul kriterleri ve mutasyon testi de kullanılır (K18)
 - [x] Ajanın yazdığı testler nasıl kaydedilir → Java sınavından geçenler PR olur, kullanıcı birleştirir (K16)
@@ -374,7 +374,7 @@ Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satm
 - [x] Test yazan iş ve PR #birlikte (P-13.10)
 - [x] Kırılan test: ayırma ve onarım, unit ve integration (P-13.11)
 - [x] E2E onarımı ve kırılan test işi #birlikte (P-13.12)
-- [ ] Demo hatası ve doküman kapanışı (P-13.13)
+- [x] Demo hatası ve doküman kapanışı (P-13.13)
 - [ ] Hatadan kalıcı teste, süre kalırsa (P-13.14)
 
 ---
@@ -383,7 +383,7 @@ Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satm
 
 - [ ] Demo verisi: her rolden kullanıcı, aktif bir lig, işlem geçmişi
 - [ ] README: canlı adres, yerelde çalıştırma, pipeline şeması, rapor ekran görüntüleri
-- [ ] Demo provası: testi boz → pipeline durur, deploy olmaz; AI ajanı eklenen hatayı yakalar
+- [ ] Demo provası: sıra `docs/ai-agent.md` "Demo sırası"nda. Hazır örnekler PR #6 (ajanın yakaladığı hata) ve PR #7 (bozuk test), ikisi de birleştirilmez
 - [ ] Yedek: Docker Compose ile yerelde tek komutla ayağa kalkma
 - [ ] Ücretsiz sunucu uyumuş olabilir, demodan önce uygulamayı bir kez aç
 
