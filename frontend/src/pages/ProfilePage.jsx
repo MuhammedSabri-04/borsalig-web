@@ -65,7 +65,7 @@ function NameForm() {
         {...form.field('displayName')}
       />
       <FormError message={form.formError} testid="profile-error" />
-      <Button type="submit" busy={form.busy} data-testid="profile-save">
+      <Button type="submit" busy={form.busy} data-testid="profile-submit">
         Kaydet
       </Button>
     </form>
