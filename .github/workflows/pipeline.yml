@@ -210,6 +210,8 @@ jobs:
     permissions:
       contents: read
       actions: read                   # son yeşil çalışmayı GitHub'a sormak için
+    outputs:
+      sayi: ${{ steps.say.outputs.sayi }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -288,6 +290,87 @@ jobs:
           path: target/ai-repair
           if-no-files-found: ignore    # ajan çalışamadıysa klasör olmaz
           overwrite: true
+      - name: Onarılan dosyaları say
+        id: say
+        run: |
+          SAYI=$(find target/ai-repair -name '*.java' | wc -l)
+          echo "sayi=$SAYI" >> "$GITHUB_OUTPUT"
+          echo "Onarılan test dosyası: $SAYI"
+
+  # Onarımı PR olarak önerir. Repoya yazma izni vardır, bu yüzden LLM anahtarı yoktur ve indirdiği kodu çalıştırmaz (test-pr gibi).
+  # Pull request çalışmasında atlanır, orada sadece rapor yazılır.
+  onarim-pr:
+    name: PR aç (onarılan testler)
+    needs: kirilan-test
+    # !cancelled() yazılmasa GitHub bu işi atlardı: ondan önceki bir aşama kırılmıştır.
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.kirilan-test.outputs.sayi > 0 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: ai-onarim-pr         # iki çalışma aynı anda PR açmasın
+    permissions:
+      contents: write                 # dalı göndermek için
+      pull-requests: write            # PR açmak için
+    steps:
+      - uses: actions/checkout@v7
+      # Reponun dışına indirilir. Denetlenmemiş bir dosya workflow'un ya da uygulama kodunun üstüne yazılamaz.
+      - uses: actions/download-artifact@v8
+        with:
+          name: ai-onarim
+          path: ${{ runner.temp }}/ai-onarim
+      # test-pr yeni dosya ekler, bu iş var olan dosyayı değiştirir. Ortak sınıflardan sadece E2ETest.java değişebilir.
+      - name: Gelen dosyaları denetle
+        run: |
+          GELEN="$RUNNER_TEMP/ai-onarim"
+          TESTLER=src/test/java/com/muhammedsabri
+          dur() { echo "::error::$1: $(printf '%q' "$2")"; exit 1; }
+          while IFS= read -r -d '' YOL; do
+            if [ -L "$GELEN/$YOL" ]; then dur "Kısayol kabul edilmez" "$YOL"; fi
+            if [ "$YOL" = report.md ]; then continue; fi
+            if [[ ! "$YOL" =~ ^"$TESTLER"/([a-z0-9]+/)*[A-Za-z0-9]+\.java$ ]]; then dur "Sadece $TESTLER altındaki .java dosyaları kabul edilir" "$YOL"; fi
+            if [ ! -f "$YOL" ]; then dur "Böyle bir test yok, onarım yeni dosya ekleyemez" "$YOL"; fi
+            if [[ "$YOL" = "$TESTLER"/support/* && "$YOL" != "$TESTLER/support/E2ETest.java" ]]; then dur "Ortak sınıf değiştirilemez" "$YOL"; fi
+            cp "$GELEN/$YOL" "$YOL"
+            echo "Kabul edildi: $YOL"
+          done < <(cd "$GELEN" && find . -mindepth 1 ! -type d -printf '%P\0')
+      - name: Dalı gönder, PR'ı aç
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DAL="ai-onarim/$GITHUB_RUN_ID"
+          # Onarım bu commit'in koduna göredir. main ilerlediyse yeni çalışma kendi onarımını yapar.
+          SON=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [ "$SON" != "$GITHUB_SHA" ]; then
+            echo "⏭️ PR açılmadı, main bu çalışmadan sonra ilerledi." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          ACIK=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq 'map(select((.head.ref | startswith("ai-onarim/")) and .head.repo.full_name == .base.repo.full_name)) | .[0].html_url // empty')
+          if [ -n "$ACIK" ]; then
+            echo "⏭️ PR açılmadı, açık bir onarım PR'ı var: $ACIK. Onu kapattıktan sonra sadece bu işi yeniden çalıştırabilirsin." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$DAL"
+          git add src/test
+          SAYI=$(git diff --cached --name-only | wc -l)
+          git commit -m "AI ajanı: $SAYI test dosyası onarıldı"
+          git push --force origin "$DAL"      # iş yeniden çalıştırılırsa aynı dalı kullanır
+          {
+            echo "\`main\` kırmızı, son değişiklik canlıya çıkmadı. Ajan kırılan testleri onardı."
+            echo
+            echo "**Yapılacaklar**"
+            echo "1. **Files changed** sekmesinde değişikliği oku: kodun yeni hâli gerçekten istediğin mi, beklenen değerler gereksinimde yazıyor mu?"
+            echo "2. Uygunsa birleştir. Testler \`main\`'de bir kez çalışır, hepsi yeşilse bekleyen değişiklik **canlıya çıkar**. Bu PR'ın onay bekleyen pipeline'ını çalıştırman gerekmez."
+            echo "3. Kod değişikliği yanlışsa PR'ı kapat, kodu düzelt."
+            echo
+            cat "$RUNNER_TEMP/ai-onarim/report.md"
+          } > "$RUNNER_TEMP/pr.md"
+          if ! ADRES=$(gh pr create --base main --head "$DAL" --title "AI ajanı: $SAYI test dosyası onarıldı" --body-file "$RUNNER_TEMP/pr.md"); then
+            echo "::error::PR açılamadı. Settings > Actions > General sayfasında 'Allow GitHub Actions to create and approve pull requests' seçili mi? Seçtikten sonra sadece bu işi yeniden çalıştırmak yeter (sol listede işin yanındaki ok)."
+            exit 1
+          fi
+          echo "🔧 Onarım PR'ı açıldı: $ADRES" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Canlıya çıkacak jar burada gerçek bir PostgreSQL ile, ci profiliyle açılır ve AI ajanı onu API'sinden dener.
   # Canlı veritabanıyla bağlantısı yoktur.
