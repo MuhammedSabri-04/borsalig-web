@@ -113,22 +113,24 @@ Hocanın birinci isteği. Ajan `main`'e doğrudan yazmaz, çünkü `main`'e push
 3. Geçenler tek bir PR'da toplanır, açıklamada her testin hangi boşluğu kapattığı yazar.
 4. Kullanıcı inceler ve birleştirir. Test artık her pipeline'da LLM olmadan çalışır.
 
-Boşluk iki yerden gelir. **Kod boşluğunu** PIT bulur, unit testi yazılır; kanıtlıdır. **Kural boşluğunu** kabul kriterlerini okuyan LLM önerir, API testi yazılır; sınav denetimin çalıştığını gösterir ama doğru durumu denediğini göstermez, ona PR'da insan bakar.
+Boşluk iki yerden gelir, önce kural boşlukları denenir: hiçbir testin denemediği davranışı onlar gösterir. **Kod boşluğunu** PIT bulur, unit testi yazılır; kanıtlıdır, ama PIT sadece unit testleri çalıştırdığı için aynı davranışı integration veya E2E testi deniyor olabilir. Bu yüzden yazmadan önce LLM'e o testlerin kodu verilir ve her bozmayı hangisinin yakaladığı sorulur. Cevap ancak gösterdiği denetim o testin kodunda aynen geçiyorsa sayılır (Java bakar). Hepsi yakalanıyorsa test yazılmaz ve nedeni rapora girer, bir kısmı yakalanıyorsa sadece kalanlara yazılır. **Kural boşluğunu** kabul kriterlerini okuyan LLM önerir, API testi yazılır; sınav denetimin çalıştığını gösterir ama doğru durumu denediğini göstermez, ona PR'da insan bakar.
 
 Sağlam kodda kırılan test PR'a girmez, rapora şüpheli bulgu olarak yazılır: ya test yanlıştır ya da gerçek bir hata bulunmuştur.
 
 **Denendi (27 Ara, gerçek Gemini, projenin geçici kopyasında):**
 - Üç gereksinimin 15 testi bilerek silindi. Java üçünü de buldu, ajan üçü için de sınavı geçen API testi yazdı.
 - Normal çalışmada 2 unit ve 1 API testi yazdı. İki unit testi eklenince yakalanmayan bozma 75'ten 60'a indi.
-- Bir çalışma 4–10 dakika sürüyor (yerelde, kimi başka işlerle aynı anda). Deploy'u bekletmez.
+- Bir çalışma yerelde 4–10 dakika sürdü, GitHub'daki ilk çalışmada (27 Ara) 3 dk 5 sn: PIT 49 sn, test yazma ve sınav 124 sn. 3 test yazdı, PR açtı.
 - **Sınavın göremediği:** Bir test adında "izinli piyasalar değişir" diyordu ama aynı piyasayı gönderiyordu. Birleştirmeden önce okumak bu yüzden şart.
 
 - **Yer:** `src/test/java/com/muhammedsabri/ai/`. Hangi aşamada çalışacağını etiketi belirler (`AGENTS.md` "Test kuralları").
-- **Ne zaman (K22):** Ayrı bir workflow'da (`ai-test-yazari.yml`). `main`'deki pipeline başarıyla bitince kendiliğinden başlar, ama sadece `src/main` veya `requirements.md` değiştiyse. Yoksa ajanın PR'ını birleştirmek yeni bir PR başlatırdı. Demo için elle de başlatılır (Actions → AI Test Yazarı → Run workflow).
+- **Ne zaman (K23):** Pipeline'ın 5b aşamasında, E2E geçince AI Agent Test (5a) ile aynı anda. Deploy ikisini de bekler ama 5b'nin hatası onu durdurmaz. Sadece `src/main` veya `requirements.md` değiştiyse çalışır, yoksa ajanın PR'ını birleştirmek yeni bir PR başlatırdı. PR, 5a da yeşilse açılır: 5a kesin hata bulduysa test bozuk koda göre yazılmış olabilir. Demo için elle de başlatılır (Actions → CI/CD Pipeline → Run workflow), o zaman sadece test yazarı çalışır.
+- **Şüphe:** PR açılmasa bile çalışmanın sayfasında sarı uyarı olur.
+- **Ortak sınır:** 5a ve 5b aynı Gemini anahtarını kullanır. Dakikadaki 15 isteğin 10'u 5a'nın, 5'i 5b'nindir, token sınırı da aynı oranda bölünür.
 - **Sınır:** Bir çalışmada en fazla 3 test. Açık bir ajan PR'ı varken yenisi açılmaz.
 - **Güvenlik:** Kod çalışmadan önce okunur: listede olmayan paket, dosya, süreç ve ortam erişimi reddedilir. API testi projenin temel test sınıfından türemek zorundadır, veritabanını kendisi seçemez (hep Testcontainers). LLM'in yazdığı kod çalışırken LLM anahtarlarını ve repoya yazma iznini görmez. PR'ı açan iş ayrıdır ve o kodu çalıştırmaz.
-- **GitHub ayarı (kullanıcı yapar):** Actions'ın PR açma izni [varsayılan olarak kapalıdır](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository), repo ayarından açılır. Bu PR'larda pipeline [kullanıcının onayını bekler](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
-- **Deploy:** PR'ı birleştirmek `main`'e push sayılır, deploy başlatır.
+- **GitHub ayarı (kullanıcı yapar):** Actions'ın PR açma izni [varsayılan olarak kapalıdır](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository), repo ayarından açılır. Bu PR'larda pipeline kendiliğinden başlamaz, [kullanıcının onayını bekler](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
+- **Deploy:** PR'ı birleştirmek `main`'e push sayılır, testler yeniden çalışır. Sadece `src/test/` değiştiği için Deploy atlanır, canlıya dokunulmaz (K23).
 
 ### Kırılan teste ne yapılır
 
@@ -177,7 +179,7 @@ Hoca demoda yanında push yaptırıp aşamaları canlı izleyecek. Hedef toplam 
 
 Başlangıç ölçümü (26 Ara, son yeşil çalışma, AI aşaması yer tutucu): toplam 11 dk 12 sn. Build 43 sn, Unit 32 sn, Integration 122 sn, E2E 197 sn, Deploy 223 sn (189 sn'si Render'da açılışı beklemek).
 
-1. **AI aşaması en fazla 3 dk.** Süre dolunca ajan durur ve bulduklarını raporlar. Test yazma ve onarım ayrı işlerdedir, deploy'u bekletmez.
+1. **AI aşaması en fazla 3 dk.** Süre dolunca ajan durur ve bulduklarını raporlar. Test yazarı (5b) onunla aynı anda çalışır, 3 dakikadan sonra yeni soru sormaz ve 8 dakikada kesilir; kod değişmediyse hiç çalışmaz. Onarım ayrı iştedir.
 2. **Integration ve E2E ikişer parçaya bölünür,** parçalar aynı anda çalışır. Aşama sırası ve çalışan testler değişmez. Ölçülen kazanç 94 sn: Integration 126 → 100, E2E 224 → 156 sn (27 Ara). Toplam 12 dk 4 sn.
 3. **Render'daki açılışa dokunulmaz (27 Ara).** Hızlandırma denenmedi: imajı karmaşıklaştırırdı ve kazancı belirsizdi. Açılış 189–287 sn arasında değişiyor, toplam süre bu yüzden bir iki dakika oynar.
 

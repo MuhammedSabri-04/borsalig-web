@@ -10,7 +10,7 @@ tags: [borsalig, ydg, pdd, prompts, ai-ajani]
 
 **Gereksinimler:** INV-01…08 · NFR-API-09 · NFR-SEC-02, 04, 05 · NFR-TST-01, 02, 03, 04, 06, 07 · NFR-CI-02, 03, 04, 06, 07, 08, 09, 10
 
-**Referans dokümanlar:** `docs/ai-agent.md` (**kesin kaynak**, K12…K22) · `YDG.txt` "AI Agent Test" · `docs/requirements.md` "Invariant'lar", "Roller ve varsayılan yetkiler" · `AGENTS.md` · `.github/workflows/pipeline.yml`
+**Referans dokümanlar:** `docs/ai-agent.md` (**kesin kaynak**, K12…K23) · `YDG.txt` "AI Agent Test" · `docs/requirements.md` "Invariant'lar", "Roller ve varsayılan yetkiler" · `AGENTS.md` · `.github/workflows/pipeline.yml`
 
 > [!note] Kullanıcının 26 Ara onayı
 > Dosya onaylandı. Hocanın derste istediği iki özellik `requirements.md`'ye eklendi: NFR-CI-09 (ajanın yazdığı testler sınavdan geçip PR olur) ve NFR-CI-10 (kırılan testin onarım kuralı) 🔗.
@@ -25,7 +25,7 @@ tags: [borsalig, ydg, pdd, prompts, ai-ajani]
 | Jar | Ajanın jar'ı Build aşamasında bir kez üretilir, sonraki işler onu indirir | AI aşamasında derleme süresi harcanmaz (K19) |
 | Anahtar hatası | Gemini'de `400` + `API_KEY_INVALID`, Groq'ta `401` | Denendi: Gemini geçersiz anahtara 401 değil 400 dönüyor. Sadece 401'e bakılsaydı anahtar hatası kesinti sanılırdı (NFR-CI-07) |
 | Secret'lar | Sadece `GEMINI_API_KEY` ve `GROQ_API_KEY`. `JWT_SECRET` ve `TEST_USER_PASSWORD` her çalışmada rastgele üretilir | Geçici uygulamanın gizli değerini saklamaya gerek yok. `PLAN.md` Faz 1'deki `LLM_API_KEY` ve `JWT_SECRET_CI` adları geçersiz |
-| Keşif sınırı | En fazla 30 LLM isteği; ajanın tamamı en fazla 120 sn | Gemini dakikada 15 istek veriyor, aşama 3 dakikada bitmeli (K19) |
+| Keşif sınırı | En fazla 30 LLM isteği; ajanın tamamı en fazla 120 sn | Gemini dakikada 15 istek veriyor (10'u bu aşamanın, 5'i test yazarının, K23), aşama 3 dakikada bitmeli (K19) |
 | Yetki denemesi | Her endpoint'in beklenen yetki kodu ve geçerli örnek gövdesi elle yazılmış bir tabloda durur. Swagger'da olup tabloda olmayan endpoint senaryoyu kırar | Swagger yetki kodunu yazmıyor. Gövde geçerli olmalı: `@Valid` yetkiden önce çalışır, bozuk gövde 403 yerine 400 alır. Tabloya yazılmayan yeni endpoint sessizce denenmemiş kalmasın |
 | Java kodunu okuma | Test metotları ve beklentiler JavaParser ile okunur, düz metin aramasıyla değil | "Beklenen sonuç değişmiş mi" kuralı (K17) yanlış okunursa gerçek hata gizlenir |
 | Mutasyon aracı | PIT, kök `pom.xml`'de `mutasyon` profilinde | Normal derleme ve testler etkilenmez. Denendi: Boot 4.2 ve JUnit 6 ile çalışıyor |
@@ -167,6 +167,8 @@ com.muhammedsabri.agent.llm:
   anahtar hatası DEĞİLDİR, kademeli geçişe girer (NFR-CI-07).
 - Hız sınırı: dakikada en fazla 15 istek ve 250.000 token (Gemini, hesabın AI Studio sayfasından), 10 istek ve 8.000
   token (Groq, hesabın cevap başlıklarından).
+  Gemini'nin payı GEMINI_RPM ortam değişkeniyle küçültülür (1-15), token sınırı aynı oranda küçülür: iki iş aynı anahtarı aynı anda
+  kullanınca toplam sınırı aşmasın (K23). Başka bir değer verilirse ajan durur.
   Sınır dolacaksa istek atılmadan beklenir. Toplam --max-llm-calls, başarısız denemeler de sayılır.
 - Geçiş: Gemini düşerse ProviderSwitched fırlatılır: yarım kalan hedef Groq'la baştan başlar, biten hedefler korunur
   (bir modelin konuşması diğerine devredilmez). İkisi de yoksa LlmUnavailable, keşif atlanır. İstek veya süre sınırı
@@ -323,7 +325,8 @@ com.muhammedsabri.agent.testwriter:
   sonra hiçbir testin uğramadığı satırlar, sonra bozma sayısı. Aynı metottaki bozmalar tek boşluktur (tek test kapatır).
   En fazla 3 boşluk seçilir, her sınıftan en fazla biri: tek bir sınıf bütün hakkı kullanmasın.
   İki tür boşluk vardır. Kod boşluğu PIT'ten gelir, unit testi yazılır. Kural boşluğu P-13.6'dan gelir (testi olmayan ya da bir
-  parçası denenmeyen FR), API testi yazılır. Sırayla bir kod, bir kural boşluğu alınır. LLM'in önemsiz bulduğu hak yemez,
+  parçası denenmeyen FR), API testi yazılır. Önce kural boşlukları gelir (K23): hiçbir testin denemediği davranışı onlar gösterir,
+  PIT ise sadece unit testleri çalıştırdığı için integration'da denenen yeri de boş sayar. LLM'in önemsiz bulduğu hak yemez,
   sıradakine geçilir; en fazla 6 boşluk sorulur.
   Kural boşluklarını bulan soru burada 3 kez denenir (P-13.6'da pipeline yavaşlamasın diye tek kez sorulur): Gemini'nin anlık
   yoğunluğu (503) o çalışmada bütün kural boşluklarını yok saydırmasın. Yine olmazsa sadece kod boşlukları yazılır.
@@ -344,6 +347,13 @@ com.muhammedsabri.agent.testwriter:
   sınavdan geçer.
   API testinde LLM'e gereksinim, denenmeyen parça, o gereksinimin mevcut testleri, alanın controller'ları ve DTO'ları, temel test
   sınıfındaki yardımcıların imzaları ve örnek bir test sınıfı verilir. Durum zaten deneniyorsa test yazmaz, skip_gap der.
+  Kod boşluğunda önce ayrı bir soru sorulur (WiderTests): PIT'in çalıştırmadığı integration ve E2E testleri bu bozmaları zaten
+  yakalıyor mu? LLM alanın testlerinin kodunu görür, her bozma için yakalayan testi ve denetimi söyler (report_caught). Karar
+  Java'nındır: test gerçekten varsa ve denetim o testin kodunda aynen geçiyorsa bozma yakalanmış sayılır. Hepsi yakalanıyorsa test
+  yazılmaz, nedeni rapora girer. Bir kısmı yakalanıyorsa sadece kalanlar için yazılır. Soru üç denemede cevapsız kalırsa hiçbiri
+  yakalanmamış sayılır: fazladan bir test, sessizce kapanan bir boşluktan iyidir. Karşılaştırılamadığı raporda yazar.
+  (İlk hâlinde LLM'e testlerin sadece adları verildi, provada iki boşluğun ikisine de yine test yazdı.)
+  Her şüphe ayrıca GitHub uyarısı (::warning::) olarak yazılır: PR açılmasa bile çalışmanın sayfasında görünür.
   LLM'e "adında söylediğin her sonucu denetle" denir: sınav, adı "tarihler değişir" deyip tarihe bakmayan testi göremez.
   LLM aynı kodu yeniden gönderirse denemeler biter. LLM'e ulaşılamazsa test yazılmaz, bu bir hata sayılmaz.
 - TestExam: (1) sadece izinli import'lar: proje, JUnit, Mockito, AssertJ, Spring Test, java.util, java.math, java.time.
@@ -390,37 +400,50 @@ Elle: gerçek LLM ile SectorServiceImpl için en az bir test yazdırılır ve s�
 ### P-13.10 – Test yazan iş ve PR #birlikte
 
 ```text
-.github/workflows/ai-test-yazari.yml (K22), pipeline.yml'den ayrı dosya: içinde olsaydı deploy bittiği hâlde çalışma "sürüyor"
-görünür, buradaki bir hata yeşil pipeline'ı kırmızı yapardı. Küçük adımlarla, her adım açıklanarak:
+pipeline.yml'in içinde, K23. (Önce K22'deki ayrı dosyayla, ai-test-yazari.yml ile yapıldı ve GitHub'da denendi. Kullanıcı itiraz
+etti: şüphe canlıya çıktıktan sonra öğreniliyordu. O dosya silindi.) Küçük adımlarla, her adım açıklanarak:
 
-Tetikleme: "CI/CD Pipeline" main'e push'ta başarıyla bitince (workflow_run) veya elle, main dalında (workflow_dispatch, "Run
-workflow"). İki çalışma aynı anda yürümez (concurrency), yoksa ikisi de PR açardı. PR'dan veya fork'tan gelen çalışma hiçbir
-zaman tetiklemez: workflow_run secret'ları ve yazma iznini görür.
-Test edilen commit: pipeline'ın geçtiği commit (workflow_run.head_sha), elle başlatmada main'in son commit'i.
+                                 ┌ 5a - AI Agent Test ──────────────┐
+Build → Unit → Integration → E2E ┤                                  ├→ 6 - Deploy
+                                 └ 5b - Test Yazarı (hazırlık, yaz) ┴→ PR aç
 
-1. "Çalışmalı mı?": İzin: contents, actions ve pull-requests: read.
+Tetikleme: main'e push'ta E2E geçince. PR çalışmasında yoktur. Elle başlatmada (workflow_dispatch, main dalında) Build…Deploy
+atlanır, sadece test yazarı çalışır: main'deki kod testlerden zaten geçti.
+Atlanan bir aşamadan sonraki işin de koşulu !cancelled() ile başlar, yoksa GitHub onu da atlar.
+
+1. "5b - Test yazarı gerekli mi?": İzin: contents, actions ve pull-requests: read.
    - Açık bir ajan PR'ı varsa başlamaz, elle başlatmada da. PR, dalının adından (ai-test/) ve bu repodan geldiğinden tanınır;
      fork'taki aynı adlı dal sayılmaz.
-   - Kendiliğinden başlayan çalışma, önceki yeşil çalışmadan beri src/main veya docs/requirements.md değiştiyse sürer. Yoksa
-     ajanın PR'ını birleştirmek yeni bir PR başlatırdı. Elle başlatmada bu aranmaz.
+   - Push'ta, önceki yeşil çalışmadan beri src/main veya docs/requirements.md değiştiyse sürer. Yoksa ajanın PR'ını birleştirmek
+     yeni bir PR başlatırdı. Elle başlatmada bu aranmaz.
    - GitHub'a sorulamazsa iş kırılır, "PR yok" sayılmaz.
-   - Karar ve nedeni çalışmanın özetine yazılır. Sonraki işlere: calis, sha, taban (önceki yeşil commit).
-2. "Testleri yaz": PIT ve write-tests çalışır, sonuç artifact olur. İzin: contents: read. LLM anahtarlarını sadece write-tests
-   adımı görür. Checkout GitHub token'ını diskte bırakmaz (persist-credentials: false): bu iş LLM'in yazdığı kodu çalıştırır.
-   Maven önbelleğini sadece okur (cache-read-only): canlıya giden jar aynı önbellekle derlenir, buradan oraya bir şey geçemez.
-   Ajan burada derlenir: elle başlatmada pipeline'ın sakladığı jar yoktur. write-tests'e taban commit verilir, değişen sınıflar
-   önce gelir. Rapor çalışmanın özetine yazılır. Yazılan test sayısı sonraki işe çıktı olur. Süre sınırı 40 dk: ajan 20 dakikadan
-   sonra LLM'e yeni soru sormaz ama başladığı sınavı bitirir.
-3. "PR aç": öncekinin çıktısını indirir, ai-test/<çalışma no> dalına commit atar, PR açar (gh). Yazılan test yoksa atlanır.
-   İzin: contents: write, pull-requests: write. LLM anahtarı yoktur ve indirdiği kodu ÇALIŞTIRMAZ. Sadece
-   src/test/java/com/muhammedsabri/ai altındaki yeni .java dosyalarını kabul eder, başka yol gelirse veya var olan dosyanın
-   üstüne yazılacaksa durur.
+   - Karar ve nedeni çalışmanın özetine yazılır. Sonraki işe: calis, taban (önceki yeşil commit).
+2. "5b - Test Yazarı": PIT ve write-tests çalışır, sonuç artifact olur. İzin: contents: read. LLM anahtarlarını sadece
+   write-tests adımı görür. Checkout GitHub token'ını diskte bırakmaz (persist-credentials: false): bu iş LLM'in yazdığı kodu
+   çalıştırır. Maven önbelleğini sadece okur (cache-read-only): canlıya giden jar aynı önbellekle derlenir, buradan oraya bir şey
+   geçemez. Ajan burada derlenir: elle başlatmada pipeline'ın sakladığı jar yoktur. write-tests'e taban commit verilir, değişen
+   sınıflar önce gelir. Rapor çalışmanın özetine yazılır. Test sayısı, sonuç saklandıktan sonra sonraki işe çıktı olur.
+   Deploy beklediği için süresi kısadır: 3 dakikadan sonra yeni soru sorulmaz, iş 8 dakikada kesilir.
+   GEMINI_RPM: 5a 10, 5b 5. İkisi aynı anahtarı aynı anda kullanır, hesabın sınırı dakikada 15 istektir.
+3. "PR aç": 5a yeşil bittiyse ve test yazıldıysa (elle başlatmada 5a aranmaz) çıktıyı indirir, ai-test/<çalışma kimliği> dalına
+   commit atar, PR açar (gh). İzin: contents: write, pull-requests: write. LLM anahtarı yoktur ve indirdiği kodu ÇALIŞTIRMAZ.
+   Sadece src/test/java/com/muhammedsabri/ai altındaki yeni .java dosyalarını kabul eder, başka yol gelirse veya var olan
+   dosyanın üstüne yazılacaksa durur.
    Çıktı reponun dışındaki geçici klasöre indirilir, denetlenen dosyalar oradan kopyalanır: repoya denetimsiz dosya düşmez.
-   Kısayol (symlink) kabul edilmez. PR'ın metni ajanın raporudur, üstünde kullanıcının yapacakları yazar: önce testleri oku, sonra
-   "Approve workflows to run", yeşilse birleştir. Okumak onaydan önce gelir: PR'ın pipeline'ında bu testler sınavdaki
-   önlemler olmadan, sıradan testler gibi çalışır. PR açılamazsa iş kırılır ve repo ayarını hatırlatır; ayar açılıp "Re-run failed jobs" denince
-   testler yeniden yazılmadan aynı dal kullanılır (git push --force, dal sadece bu çalışmanındır).
-Bu dosyada deploy yoktur.
+   Kısayol (symlink) kabul edilmez. PR'ın metni ajanın raporudur, üstünde kullanıcının yapacakları yazar: testleri oku, birleştir
+   veya kapat. "Approve workflows to run" istenmez: testler birleştirince main'de bir kez çalışır, PR'da da çalıştırmak aynı işi iki
+   kez yapardı. Kırılırsa pipeline kırmızı olur, canlıya bir şey gitmez.
+   İki çalışma aynı anda PR açmasın diye bu iş tek tek çalışır (concurrency) ve açmadan önce açık ajan PR'ına yeniden bakar.
+   PR açılamazsa iş kırılır ve repo ayarını hatırlatır; ayar açılıp sadece bu iş yeniden çalıştırılınca testler yeniden yazılmadan aynı dal
+   kullanılır (git push --force, dal sadece bu çalışmanındır).
+Bu üç işin hatası çalışmayı kırmızı yapmaz (continue-on-error).
+
+4. "6 - Deploy": 5a ve 5b'yi bekler. Koşulu: çalışma iptal edilmedi, 5a yeşil, main'e push ve uygulama değişti. 5b'nin sonucuna
+   bakmaz. !cancelled() yazılınca GitHub'ın "öncekiler geçti mi" denetimi kalkar, bu yüzden 5a'nın sonucu açıkça sorulur: önceki
+   bir aşama kırıldıysa 5a atlanmıştır ve sonucu "success" değildir.
+   Uygulama değişti mi: 5a'daki "son yeşil çalışma" adımı söyler. O commit'ten beri değişen dosyaların hepsi src/test/ altındaysa
+   deploy atlanır ve özete nedeni yazılır. Commit bulunamadıysa veya hiçbir dosya değişmediyse (elle yeniden çalıştırma) deploy
+   yapılır.
 
 Kullanıcı repo ayarından "Allow GitHub Actions to create and approve pull requests" seçeneğini açar. PR'ın pipeline'ını
 kullanıcı onaylar.
@@ -523,7 +546,7 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 | Komut | Sonuç |
 |---|---|
-| `./mvnw -f ai-agent/pom.xml test` | 26 Ara: P-13.1 41/41, P-13.2 96/96, P-13.3 122/122, `package` ile birlikte yaklaşık 10 sn. 27 Ara: P-13.4 157/157, P-13.5 231/231 (`package` ile 30–40 sn), P-13.6 257/257, P-13.7 257/257 (interneti kapalı Linux container'ında da), P-13.9 376/376 (`package` ile 24–62 sn) |
+| `./mvnw -f ai-agent/pom.xml test` | 26 Ara: P-13.1 41/41, P-13.2 96/96, P-13.3 122/122, `package` ile birlikte yaklaşık 10 sn. 27 Ara: P-13.4 157/157, P-13.5 231/231 (`package` ile 30–40 sn), P-13.6 257/257, P-13.7 257/257 (interneti kapalı Linux container'ında da), P-13.9 376/376 (`package` ile 24–62 sn), P-13.10 386/386 |
 | `./mvnw -f ai-agent/pom.xml package` | 26 Ara: başarılı, `ai-agent.jar` 7,6 MB. 27 Ara (P-13.9): 9,4 MB |
 | `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | 26 Ara (P-13.1): temiz başlangıç hazırlandı, çıkış 0; yanlış şifrede ve localhost dışı adreste çıkış 2 (AC-13.1). P-13.2: başlangıç denetiminde bulgu yok, çıkış 0. P-13.3: 10 senaryo yeşil, çıkış 0, 21–24 sn; bozuk kopyaların hepsinde çıkış 1. P-13.4 (27 Ara): iki anahtar geçerli, 10 senaryo yeşil, 19 sn, çıkış 0; geçersiz LLM anahtarında çıkış 2. P-13.5 (27 Ara): sağlam uygulamada çıkış 0, iptal hatalı kopyada çıkış 1; keşifle birlikte en fazla 123 sn. P-13.6 (27 Ara): sağlam uygulamada çıkış 0 (104 sn), iptal hatalı ve 500 veren kopyada çıkış 1 (107–121 sn), rapor üçünde de yazıldı; giriş yapılamayınca çıkış 2 ve raporda nedeni |
 | `./mvnw test "-DexcludedGroups=integration,e2e"` | 27 Ara (P-13.7, temiz kopyada): 338/338. P-13.9: 338/338 |
@@ -544,8 +567,19 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 İkinci ve üçüncü çalışma aynı anda, dördüncü başka testlerin yanında yürüdü; tek başına daha kısa sürer. Hiçbir çıktıda LLM anahtarı yok. Yazılan testler projeye eklenmedi, P-13.10'da PR ile gelecek.
 
-- **AC-13.12:** Sınav ve PIT kısmı tamam, PR P-13.10'da.
-- **AC-13.13:** LLM'in kodunun çalıştığı süreç anahtarları görmüyor (`MavenTest`). GitHub izinleri P-13.10'da.
+**5a ve 5b aynı anda (27 Ara, P-13.10):** yerelde Linux container'larında, komutlar `pipeline.yml`'den okunarak, gerçek Gemini ile.
+
+| | GEMINI_RPM | İstek | Süre | Sonuç |
+|---|---|---|---|---|
+| 5a | 10 | 17 | 108 sn | 10 senaryo ve 3 hedef yeşil |
+| 5b (test yazma ve sınav) | 5 | 7 | 207 sn | 3 test |
+
+İkisi de sınıra (429) takılmadı, çıktılarda anahtar yok. İşlerin koşulları 25 durumda (her aşama kırık, 5b çöktü, sadece test değişti, elle başlatma, iptal…), deploy kararı 16, "test yazarı gerekli mi" kararı 12 durumda denendi, hepsi doğru. Deploy koşulundan 5a'nın sonucu bilerek çıkarılınca aynı tablo hatayı yakaladı.
+
+**"Zaten yakalanıyor mu" sorusunun doğruluğu (27 Ara):** LLM'in cevapları, aynı bozmalar PIT'e integration testleriyle (`MarketControllerTest`, `InstrumentControllerTest`, `LeagueControllerTest`, `LeagueFinishTest`, `LeagueRankingTest`) çalıştırılarak karşılaştırıldı. "Yakalanıyor" dediği 77 cevabın 77'si doğru (39'u kullanılan uzun düşünen ayarla). Bu testlerin kaçırdığı üç bozmaya "yakalanıyor" demedi. Yanıldığı yön zararsız: bazen yakalanan bir bozmayı açık sanıyor, o zaman fazladan test yazılır. Yeni kodla 5b provasında `LeagueServiceImpl#list` için test yazmadı, `MarketServiceImpl#save` için sadece kalan üç alana yazdı.
+
+- **AC-13.12:** Tamam. Test yazarı ilk hâliyle (ayrı dosya, K22) GitHub'da 27 Ara'da kendiliğinden başladı (çalışma 52129745663), 3 test yazdı ve PR #2'yi açtı. Pipeline'ın içindeki yeni hâli (K23) push'tan sonra denenecek.
+- **AC-13.13:** LLM'in kodunun çalıştığı süreç anahtarları görmüyor (`MavenTest`). Workflow'da `test-yazari` işinin izni sadece `contents: read`; yazma izni olan `test-pr` işinde LLM anahtarı yok ve Java kurulmuyor.
 - **AC-13.16:** 610 test metodunun hepsinde gereksinim numarası var. Ajan sayıyor, numarasız test 0.
 - **Bilinen sınır:** API testinin sınavı, denetimlerin çalıştığını gösterir, testin adında söylenen her şeyin denendiğini göstermez. Örnek: FR-LGE-07 testi "izinli piyasalar değişir" diyor ama aynı piyasayı gönderiyor. Bunu PR'da insan görür.
 
@@ -562,3 +596,4 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 | 27 Ara | P-13.7 | Claude Opus 5.6 (Claude Code) | `pipeline.yml`: Build ajanın jar'ını saklar, Unit Test ajanın testlerini çalıştırır, 5. aşama PostgreSQL servisi ve `ci` profiliyle uygulamayı açıp ajanı çalıştırır, özet ve `ai-ajan-raporu` saklanır. Saklanan dosyalarda anahtar, şifre ve token yok | Ajanın testleri Linux'ta 200 sn'de bitmiyordu: Java'nın test sunucusu her cevabı yaklaşık 40 ms bekletiyordu, `FakeServer`'da kapatıldı (48 sn). PostgreSQL sağlık kontrolü `-h localhost` ile yapıldı, kurulumdaki geçici sunucu hazır sanılmasın. `LogAnalystTest`'e UTC (`Z`) saatli satır eklendi. GitHub'daki ilk çalışmada (PR #1) düzeltme gerekmeden yeşil oldu | 345a59b |
 | 27 Ara | P-13.8 | Claude Opus 5.6 (Claude Code) | `pipeline.yml`: Integration ve E2E ikişer parçada aynı anda (matrix). Yerelde iki parçanın sınıfları karşılaştırıldı: ortak sınıf yok, dışarıda kalan yok, toplam 421 ve 32 test GitHub'daki sayıyla aynı | 4. madde (canlının açılışı) kullanıcı kararıyla yapılmadı. GitHub'da (çalışma 52107538897) toplam 15 dk 23 sn'den 12 dk 4 sn'ye indi: Integration 126 → 100, E2E 224 → 156 sn (en yavaş parça); Deploy da bu kez 102 sn kısa sürdü (309 → 207) | 0f64d08 |
 | 27 Ara | P-13.9 | Claude Opus 5.6 (Claude Code) | `testwriter/` paketi: `GapFinder` (PIT raporu), `RuleGap` (eksik test analizi), `CodeCheck` (yasak kod), `TestExam` (sınav), `WrongValues` (API testinde yanlış beklenen değerler), `TestWriter` (LLM, en fazla 3 deneme), `Maven` (anahtarsız süreç); `WriteTests` komutu ve `WrittenTestsReport`. Kök `pom.xml`'e `mutasyon` profili. 22 test metoduna gereksinim numarası, NFR-WEB-01. 119 yeni ajan testi. PIT (`testwriter`, `WriteTests`, `WrittenTestsReport`; geçici kopya): 467 bozmadan önce 408'i, eksik testler eklenince 473'ün 446'sı yakalandı. Sınav önce elle yazılmış 9 unit ve 4 API testiyle denendi: iyi testler geçti, kötülerin hepsi doğru nedenle elendi | SectorServiceImpl testi ilk gerçek denemede 3 kez elendi: örnek test, en çok ortak sınıf kullanan testten seçildi; hata mesajının metni denetlenmez oldu; stack trace satırları çıkarıldı. API sınavı uygulamayı dört kez açıyordu (236 sn), tekrarlar yanlış değerli kopyalarla aynı çalışmaya alındı (92 sn) ve sabit ad kullanan test de yakalanır oldu. 2,00 / 2.0 farkı şüphe sayılmıyor. PIT, anahtarları gizleyen satırın hiçbir testle denenmediğini gösterdi, `MavenTest`'e miras testi eklendi. JavaParser Türkçe Windows'ta `int`'i `ınt` yazıyordu, düzeltildi | 6a56610 |
+| 27 Ara | P-13.10 | Claude Opus 5.6 (Claude Code) | Önce ayrı dosya (`ai-test-yazari.yml`, K22): GitHub'da denendi, PR #2'yi açtı. Sonra K23 ile `pipeline.yml`'in içine 5b olarak taşındı: `yazar-kontrol`, `test-yazari`, `test-pr` işleri, Deploy'un yeni koşulu. Ajanda `GEMINI_RPM`, önce kural boşlukları, şüphe için GitHub uyarısı, `WiderTests` | Kullanıcının itirazı: şüphe canlıya çıktıktan sonra öğreniliyordu. PR #2'nin iki unit testi integration'da denenen davranışa yazılmıştı. LLM'e test adlarını vermek yetmedi, kodlarını veren ayrı soru eklendi. Tek denemede Gemini'nin 503'ü yüzünden soru cevapsız kalınca üç denemeye çıkarıldı ve raporda gösterildi | |
