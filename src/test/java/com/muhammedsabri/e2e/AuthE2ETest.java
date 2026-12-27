@@ -101,7 +101,7 @@ class AuthE2ETest extends E2ETest {
 		login(createUser("Ali", RoleName.INVESTOR));
 		click("nav-profile");
 		type("profile-name", "Ali Kaya");
-		click("profile-save");
+		click("profile-submit");
 
 		waitForText("current-user", "Ali Kaya");
 
