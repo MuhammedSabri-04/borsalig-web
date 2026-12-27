@@ -8,7 +8,7 @@ tags: [borsalig, ydg, plan]
 > Tüm kararlar: [[BorsaLig]] · Ödev metni: `YDG.txt` · Kod ve çalışma kuralları: [[AGENTS]]
 > Bu plan sadece **borsalig-web** (Spring Boot backend + web arayüzü + CI/CD). Mobil tarafın planı `borsalig-mobile` klasöründe ayrı tutulur.
 
-**Şu an:** Faz 9 (Faz 8 bitti 24 Ara)
+**Şu an:** Faz 10 (Faz 9 bitti 26 Ara)
 
 **İşaretler:** `- [ ]` yapılacak · `- [x]` bitti · #birlikte = birlikte, adım adım yapılır · 🔗 = mobil projeyi etkiler
 
@@ -49,19 +49,28 @@ Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'
 
 ## Kararlar
 
-| #   | Konu                                                  | Durum                  | Not                                                                                                                                                                                |
-| --- | ----------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| K1  | Web arayüzü                                           | ✅ React                | Vite + JavaScript, `frontend/` klasörü, Maven build'inde derlenip Spring Boot'a gömülür. Tek uygulama, tek deploy, tek JWT zinciri.                                                |
-| K2  | AI ajanı yapısı                                       | ✅ Araç kullanan ajan   | LLM araçlarla API'yi kendisi dener, sonuca göre sonraki adımı seçer (Faz 10). LLM ve framework seçimi hâlâ açık.                                                                   |
-| K3  | Barındırma servisi                                    | ✅ Render | Canlı: `https://borsalig.onrender.com`. Ücretsiz plan (512 MB RAM), Frankfurt. 15 dk istek gelmezse uyur. Canlıda ölçülen açılış yaklaşık 2 dk (20 Ara); demodan en az 10 dk önce adres açılır, sürekli ping atan servis kurulmaz (Neon kotası).                              |
-| K4  | Canlı PostgreSQL nerede                               | ✅ Neon                 | Postgres 16, Frankfurt, pooling kapalı (HikariCP var). Kota 100 CU-saat/ay, 0.25 CU ile yaklaşık 400 saat. Render Postgres elendi: ücretsiz veritabanının süresi 30 günde doluyor. |
-| K5  | Şema yönetimi: Flyway mı `ddl-auto` mu                | ✅ Flyway               | 21 Ara. Canlı (Neon) veri korunur; her şema değişikliği Git'te bir SQL dosyası (`db/migration/V1__...sql`) olarak izlenir; testlerde `ddl-auto=validate`, entity ile şema uyuşmazsa test kırılır. Kişisel portföy için kısmi unique index gibi kısıtlar SQL'de açıkça yazılır. |
-| K6  | DTO adlandırması                                      | ✅ `DtoX` / `DtoXIU`    | 22 Ara. Cevap `DtoUser`, istek `DtoRegisterIU`. Java `record` olarak yazılır (`docs/prompts/05-kimlik-dogrulama-ve-yetki.md`).                                                     |
-| K7  | Demo tarihleri                                        | ✅ Ocak'ın ilk haftası  | Web `main` dalı 2 Ocak akşamı donar (aşağıdaki takvim)                                                                                                                             |
-| K8  | Docker imajında jar                                   | ✅ Hazır jar kopyalanır | Jar pipeline'ın Build aşamasında bir kez üretilir, Dockerfile onu kopyalar. Test edilen jar = canlıdaki jar. `BorsaLig.md`'deki çok aşamalı taslak geçersiz.                       |
-| K9  | Backend prompt dokümanları (PDD)                      | ✅ Hocanın örneği + ekler | `docs/prompts/`, kurallar `README.md`'de. Hocanın şablonu (`P-x.y`, `AC-x.y`) + gereksinim numaraları, referans dokümanlar, doğrulama, kullanım kaydı. Koddan prompt'a `// P-x.y` atfı. `BorsaLig.md` §19'daki prompt şablonunun yerine geçer (mobil M14'teki "aynı şablon" mobil tarafa G1'de bildirilecek). 🔗 |
-| K10 | Kapalı piyasada emir                                  | ✅ Kuyruğa alınır       | 21 Ara. Gerçek borsadaki gibi: emir `PENDING` bekler, piyasa açılınca verilme sırasına göre o anki fiyattan gerçekleşir, kurallar o anda yeniden denetlenir. Bekleyen emir iptal edilebilir (`ORDER_CANCEL`). İş kuralıyla reddedilen emir `REJECTED` olarak saklanır (Midas'taki gibi geçmişte görünür). INV-06'nın anlamı buna göre değişti. Bekleyen emir nakdi veya adedi bloke eder (bankalardaki gibi), yeni emirler kullanılabilir tutarla denetlenir. Lig bitince bekleyen emirler iptal edilir. Ayrıntı: `docs/requirements.md` TRD. 🔗 |
-| K11 | Web ve mobil tasarımı                                 | ✅ Tek dil, iki yerleşim | 24 Ara. Renk, yazı tipi, etiket, para biçimi ve rozetler ortak; web'de sol menü ve tablo, mobilde alt menü ve satır listesi. Kaynak: kullanıcının mobil ekran tasarımı ([A Puan Durumu](https://claude.ai/artifact/ReQpQggME1qpWu5WB4ydyu)). Renk değerleri `docs/prompts/11-react-arayuzu.md` "Tasarım dili" bölümünde, mobil 05 aynı değerleri alır. 🔗 |
+| #   | Konu                                   | Durum                           | Not                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| --- | -------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| K1  | Web arayüzü                            | ✅ React                         | Vite + JavaScript, `frontend/` klasörü, Maven build'inde derlenip Spring Boot'a gömülür. Tek uygulama, tek deploy, tek JWT zinciri.                                                                                                                                                                                                                                                                                                                                                                                                              |
+| K2  | AI ajanı yapısı                        | ✅ Araç kullanan ajan            | LLM araçlarla API'yi kendisi dener, sonuca göre sonraki adımı seçer (Faz 10). LLM: K12, framework: K13.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| K3  | Barındırma servisi                     | ✅ Render                        | Canlı: `https://borsalig.onrender.com`. Ücretsiz plan (512 MB RAM), Frankfurt. 15 dk istek gelmezse uyur. Canlıda ölçülen açılış yaklaşık 2 dk (20 Ara); demodan en az 10 dk önce adres açılır, sürekli ping atan servis kurulmaz (Neon kotası).                                                                                                                                                                                                                                                                                                 |
+| K4  | Canlı PostgreSQL nerede                | ✅ Neon                          | Postgres 16, Frankfurt, pooling kapalı (HikariCP var). Kota 100 CU-saat/ay, 0.25 CU ile yaklaşık 400 saat. Render Postgres elendi: ücretsiz veritabanının süresi 30 günde doluyor.                                                                                                                                                                                                                                                                                                                                                               |
+| K5  | Şema yönetimi: Flyway mı `ddl-auto` mu | ✅ Flyway                        | 21 Ara. Canlı (Neon) veri korunur; her şema değişikliği Git'te bir SQL dosyası (`db/migration/V1__...sql`) olarak izlenir; testlerde `ddl-auto=validate`, entity ile şema uyuşmazsa test kırılır. Kişisel portföy için kısmi unique index gibi kısıtlar SQL'de açıkça yazılır.                                                                                                                                                                                                                                                                   |
+| K6  | DTO adlandırması                       | ✅ `DtoX` / `DtoXIU`             | 22 Ara. Cevap `DtoUser`, istek `DtoRegisterIU`. Java `record` olarak yazılır (`docs/prompts/05-kimlik-dogrulama-ve-yetki.md`).                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| K7  | Demo tarihleri                         | ✅ Ocak'ın ilk haftası           | Kod dondurma yok (26 Ara): hoca demoda yanında push yaptırıp pipeline'ı canlı izleyecek. `BorsaLig.md` §6'daki dondurma kuralı geçersiz. Bu yüzden pipeline kısa kalmalı.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| K8  | Docker imajında jar                    | ✅ Hazır jar kopyalanır          | Jar pipeline'ın Build aşamasında bir kez üretilir, Dockerfile onu kopyalar. Test edilen jar = canlıdaki jar. `BorsaLig.md`'deki çok aşamalı taslak geçersiz.                                                                                                                                                                                                                                                                                                                                                                                     |
+| K9  | Backend prompt dokümanları (PDD)       | ✅ Hocanın örneği + ekler        | `docs/prompts/`, kurallar `README.md`'de. Hocanın şablonu (`P-x.y`, `AC-x.y`) + gereksinim numaraları, referans dokümanlar, doğrulama, kullanım kaydı. Koddan prompt'a `// P-x.y` atfı. `BorsaLig.md` §19'daki prompt şablonunun yerine geçer (mobil M14'teki "aynı şablon" mobil tarafa G1'de bildirilecek). 🔗                                                                                                                                                                                                                                 |
+| K10 | Kapalı piyasada emir                   | ✅ Kuyruğa alınır                | 21 Ara. Gerçek borsadaki gibi: emir `PENDING` bekler, piyasa açılınca verilme sırasına göre o anki fiyattan gerçekleşir, kurallar o anda yeniden denetlenir. Bekleyen emir iptal edilebilir (`ORDER_CANCEL`). İş kuralıyla reddedilen emir `REJECTED` olarak saklanır (Midas'taki gibi geçmişte görünür). INV-06'nın anlamı buna göre değişti. Bekleyen emir nakdi veya adedi bloke eder (bankalardaki gibi), yeni emirler kullanılabilir tutarla denetlenir. Lig bitince bekleyen emirler iptal edilir. Ayrıntı: `docs/requirements.md` TRD. 🔗 |
+| K11 | Web ve mobil tasarımı                  | ✅ Tek dil, iki yerleşim         | 24 Ara. Renk, yazı tipi, etiket, para biçimi ve rozetler ortak; web'de sol menü ve tablo, mobilde alt menü ve satır listesi. Kaynak: kullanıcının mobil ekran tasarımı ([A Puan Durumu](https://claude.ai/artifact/ReQpQggME1qpWu5WB4ydyu)). Renk değerleri `docs/prompts/11-react-arayuzu.md` "Tasarım dili" bölümünde, mobil 05 aynı değerleri alır. 🔗                                                                                                                                                                                        |
+| K12 | AI ajanının LLM'i                      | ✅ Gemini Flash-Lite, yedek Groq | 26 Ara. İkisi de ücretsiz katmanda kullanılır. Gemini'ye ulaşılamazsa veya kotası dolarsa ajan Groq'a geçer. Yerel model elendi: geliştirme bilgisayarında harici ekran kartı yok, küçük modeller araç çağırmada zayıf. Ayrıntı: `docs/ai-agent.md`.                                                                                                                                                                                                                                                                                             |
+| K13 | AI ajanının framework'ü                | ✅ LangChain4j, döngü bizde      | 26 Ara. LangChain4j sadece modelle konuşur (Gemini ve Groq aynı arayüzle). Ajan döngüsünü kendimiz yazarız: her araç çağrısından sonra Java denetimi, adım ve kota sınırı, yedek modele geçiş, rapor kaydı. Ayrıntı: `docs/ai-agent.md`.                                                                                                                                                                                                                                                                                                         |
+| K14 | AI aşamasında deploy'u ne durdurur     | ✅ Java'nın kesin bulguları      | 26 Ara. Durdurur: invariant ihlali, 500 cevabı, tutmayan sabit senaryo, uygulamanın açılmaması veya ajanın çökmesi. Durdurmaz, rapora yazılır: LLM'in şüphesi, eksik test listesi. NFR-CI-06 genişledi, NFR-API-09 eklendi 🔗.                                                                                                                                                                                                                                                                                                                   |
+| K15 | LLM'e ulaşılamazsa | ✅ Kademeli geçiş | 26 Ara. Gemini (3 deneme) → Groq → LLM'siz mod: sabit senaryolar ve invariant denetimi deploy'a karar verir, çalışmada "AI keşfi yapılamadı" uyarısı çıkar. Eksik veya geçersiz anahtar deploy'u durdurur. NFR-CI-07 güncellendi, S14 kapandı 🔗. |
+| K16 | Ajanın yazdığı testler | ✅ Java sınavı + PR | 26 Ara. Hocanın derste istediği kayıt. Test dört kontrolden geçer (derleniyor, sağlam kodda 3 kez geçiyor, bozulmuş kodda kırılıyor, adında gereksinim numarası var), geçenler PR olur, kullanıcı birleştirir. Ajan `main`'e doğrudan yazmaz. Ayrıntı: `docs/ai-agent.md`. |
+| K17 | Kırılan teste ajan ne yapar | ✅ Dört durumlu kural, E2E dahil | 26 Ara. Hocanın derste istediği onarım. Gereksinim değişmediyse testin beklediği sonuç da değişemez, bunu Java denetler. Kod bozuksa teste dokunulmaz, neden raporlanır. Test koda ayak uyduramamışsa onarılır, gereksinim değişmişse yeniden yazılır. Unit, integration ve E2E testleri için geçerli, sonuç PR olur (K16). |
+| K18 | Ajanın ekleri | ✅ Mutasyon testi, commit'e odaklanma | 26 Ara. İkisi de ilk sürümde. Mutasyon testi servis sınıflarında ve unit testlerle, test yazan ayrı işte çalışır, deploy'u bekletmez. Bulunan hatayı otomatik JUnit testine çevirmek en son, süre kalırsa. |
+| K19 | Pipeline süresi | ✅ Hedef 12 dk civarı | 26 Ara. Hoca demoda canlı izleyecek. AI aşaması en fazla 3 dk; Integration ve E2E ikişer parçaya bölünüp aynı anda çalışır (testlerin hepsi yine çalışır); Render'daki açılışı hızlandırmak denenir. Başlangıç: 11 dk 12 sn, AI aşaması yer tutucuyken. |
+| K20 | Ajanın araçları ve sabit senaryoları | ✅ 12 araç, 10 senaryo | 26 Ara. Sabit senaryolar her çalışmada LLM olmadan önce çalışır, INV-01…08 ile NFR-API-09'u dener. Keşifte LLM 12 aracı kullanır; şifre ve token görmez, rol yetkilerini ve hazır kullanıcıları değiştiremez. Ayrıntı ve hocanın 6 maddesinin eşlemesi: `docs/ai-agent.md`. |
 
 ---
 
@@ -81,7 +90,7 @@ Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'
 | 27–28 Ara           | Faz 9 – React arayüzü + Selenium E2E                                                    |
 | 29–30 Ara           | Faz 10 – AI test ajanı                                                                  |
 | 31 Ara              | Faz 11 – Web teslim hazırlığı → 🔗 G2: mobile geçiş                                     |
-| 1–5 Oca             | Mobil ekranlar (`borsalig-mobile` planı). 2 Oca akşamından sonra web `main`'e push yok. |
+| 1–5 Oca             | Mobil ekranlar (`borsalig-mobile` planı). |
 
 > [!warning] Takvim sıkı
 > Mobile 5 gün kalıyor. Kayma olursa şu sırayla sadeleştirilir: raporlar → duyurular → izleme listesi. Pipeline, E2E ve AI ajanı kesilmez, çünkü YDG notu bunlardan gelir.
@@ -95,13 +104,13 @@ Flutter uygulaması (`borsalig-mobile`) bu backend'in `/api/v1` API'sine canlı 
 
 Geçiş noktaları (mobile sadece buralarda geçilir):
 - **G1 – Faz 2 sonu:** Gereksinimler hazır. Mobil repoda PDD temel dokümanları yazılır. PDD "önce doküman, sonra kod" istediği için bu dokümanların backend modüllerinden önce commit'lenmesi iyi olur. **21 Ara kararı (takvim 2 gün geride):** G1'de 01, 02, 03, 04, 06 ve 08'in iskeleti yazılır; 04 ve 06 web Faz 3 ve 4'ün referansı olduğu için önce gelir. 05 (UI/UX) ve 07 (API) G2'nin başına kalır, mobil kod G2'de başladığı için kural bozulmaz.
-- **G2 – Faz 11 sonu:** API Faz 8'de tamamlanır, ama bağlamın bir kez değişmesi için önce web tarafı (React, E2E, AI ajanı) bitirilir. Sonra mobil ekranlar ve servisler yazılır. Web'in kod dondurması mobil repoyu etkilemez, mobil çalışma demo gününe kadar sürebilir.
+- **G2 – Faz 11 sonu:** API Faz 8'de tamamlanır, ama bağlamın bir kez değişmesi için önce web tarafı (React, E2E, AI ajanı) bitirilir. Sonra mobil ekranlar ve servisler yazılır. Mobil çalışma demo gününe kadar sürebilir.
 
 Mobilin bu projeden beklediği: canlı HTTPS adres, Swagger dokümanı, değişmeyen cevap/hata formatı, her rolden demo kullanıcısı, aynı gereksinim numaraları.
 
 ### Mobil backend istekleri (B1–B16)
 
-Mobil repodaki `docs/PLAN.md` "Backend istekleri" tablosundan alındı (G1, 21 Ara). Her istek bir gereksinim numarasına bağlandı, iş ilgili fazda yapılır. Hepsi en geç Faz 8'de bitmeli (web `main` 2 Ocak'ta donuyor). **Yeni istek akışı:** mobil oturum ihtiyacı mobil `PLAN.md` "Backend istekleri" listesine sıradaki B numarasıyla yazar → web oturumunda gereksinime işlenir (`requirements.md`, `03-gereksinimler.md` kullanım kaydı) ve bu tabloya satır eklenir → mobil tabloda "eşlendi" yapılır. Mobil web dosyalarına dokunmaz.
+Mobil repodaki `docs/PLAN.md` "Backend istekleri" tablosundan alındı (G1, 21 Ara). Her istek bir gereksinim numarasına bağlandı, iş ilgili fazda yapılır. Hepsi en geç Faz 8'de bitmeli. **Yeni istek akışı:** mobil oturum ihtiyacı mobil `PLAN.md` "Backend istekleri" listesine sıradaki B numarasıyla yazar → web oturumunda gereksinime işlenir (`requirements.md`, `03-gereksinimler.md` kullanım kaydı) ve bu tabloya satır eklenir → mobil tabloda "eşlendi" yapılır. Mobil web dosyalarına dokunmaz.
 
 | #   | İstek (kısa)                                                                                                                                | Karşılayan gereksinim                                | Faz                      |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------ |
@@ -159,7 +168,7 @@ Riskli altyapı başa alınır. Testler henüz az, ama 6 aşama baştan uca çal
 - [x] Surefire etiket ayrımı (unit / integration / e2e) + JUnit rapor action'ı
 - [x] `.github/workflows/pipeline.yml`: build → unit → integration → e2e → ai-agent → deploy. E2E ve AI ajanı başta yer tutucu olur.
 - [x] Actuator `/actuator/health` ve `/actuator/info` (commit bilgisi) açık
-- [x] GitHub Secrets: `DEPLOY_HOOK_URL`, `APP_URL` (`JWT_SECRET_CI` ve `LLM_API_KEY` Faz 10'da eklenecek, AI ajanı kullanacak)
+- [x] GitHub Secrets: `DEPLOY_HOOK_URL`, `APP_URL` (Faz 10'da `GEMINI_API_KEY` ve `GROQ_API_KEY` eklenecek, AI ajanı kullanacak)
 - [x] Deploy doğrulama: canlıdaki commit, test edilen commit ile aynı mı
 - [x] Kırılma provası: bir unit testi bilerek boz, pipeline o aşamada dursun ve deploy olmasın, sonra geri al
 
@@ -305,7 +314,7 @@ Prompt: `docs/prompts/09-izleme-alarm-bildirim.md` ve `docs/prompts/10-duyuru-yo
 - [x] Senaryo: hisse al → portföyde görünür → bakiye düşer
 - [x] Senaryo: fiyat değişir → sıralama güncellenir
 - [x] Senaryo: İzleyici "Al" butonunu göremez
-- [ ] Push, yeşil pipeline ve canlı deneme (AC-11.16, AC-12.10); ardından mobil oturuma verilecek prompt 🔗
+- [x] Push, yeşil pipeline ve canlı deneme (AC-11.16, AC-12.10); ardından mobil oturuma verilecek prompt 🔗
 
 **Bitti sayılır:** pipeline'daki E2E aşaması gerçek testlerle yeşil.
 
@@ -334,16 +343,36 @@ Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satm
 - Adım ve süre sınırı olur, böylece ajan sonsuza kadar dönmez.
 
 **Konuşulacaklar:**
-- [ ] Hocanın 6 maddesi ajanın hangi parçasıyla karşılanıyor (eşleme tablosu)
-- [ ] LLM: araç çağırmayı (tool calling) desteklemeli. Ücretsiz API mi, Ollama mı? (Küçük yerel modeller araç çağırmada zayıf ve CI'da yavaş olabilir.)
-- [ ] Framework: LangChain4j (`@Tool` desteği var), Spring AI ya da düz HTTP
-- [ ] Araç listesi ve her aracın döndürdüğü bilgi
-- [ ] Pipeline'ı ne durdurur? Sadece Java'nın bulduğu invariant ihlali mi? LLM'e ulaşılamazsa deploy engellensin mi?
-- [ ] Tekrarlanabilirlik: ajan her çalışmada farklı yol izler. Öneri: sabit bir regresyon seti + ajanın serbest keşfi; ajanın izlediği adımlar rapora yazılır.
-- [ ] Eksik test analizi: test adlarındaki `FR-...` numaraları gereksinimlerle karşılaştırılır
-- [ ] Demo: unit testlerin kaçırdığı bir hatayı bilerek ekleyip ajanın yakalaması
+- [x] Hocanın 6 maddesi ajanın hangi parçasıyla karşılanıyor → eşleme tablosu `docs/ai-agent.md`'de
+- [x] LLM: araç çağırmayı (tool calling) desteklemeli. Ücretsiz API mi, Ollama mı? → Ücretsiz API: Gemini Flash-Lite, yedek Groq (K12)
+- [x] Framework: LangChain4j (`@Tool` desteği var), Spring AI ya da düz HTTP → LangChain4j, ajan döngüsü bizim kodumuz (K13)
+- [x] Araç listesi ve her aracın döndürdüğü bilgi → 12 araç (K20)
+- [x] Pipeline'ı ne durdurur? Sadece Java'nın bulduğu invariant ihlali mi? → Java'nın kesin bulguları (K14)
+- [x] LLM'e ulaşılamazsa deploy engellensin mi? (S14) → Kademeli geçiş, sadece anahtar hatası durdurur (K15)
+- [ ] Mobil oturuma bildir: yeni NFR-API-09, NFR-CI-09 ve NFR-CI-10; değişen NFR-CI-06 ve NFR-CI-07 🔗
+- [x] Tekrarlanabilirlik: ajan her çalışmada farklı yol izler. → 10 sabit senaryo + serbest keşif, bütün adımlar rapora yazılır ve LLM olmadan yeniden çalıştırılabilir (K20)
+- [x] Eksik test analizi: test adlarındaki `FR-...` numaraları gereksinimlerle karşılaştırılır → Tek başına yetmiyor (numaraların neredeyse hepsi testlerde var), kabul kriterleri ve mutasyon testi de kullanılır (K18)
+- [x] Ajanın yazdığı testler nasıl kaydedilir → Java sınavından geçenler PR olur, kullanıcı birleştirir (K16)
+- [x] Kırılan teste ajan ne yapar → Dört durumlu kural, E2E onarımı ilk sürümde (K17)
+- [ ] Adında gereksinim numarası olmayan 22 test metoduna numara ver (NFR-TST-07)
+- [x] Demo: unit testlerin kaçırdığı bir hatayı bilerek ekleyip ajanın yakalaması → Hata PR ile gösterilir, PR'da deploy çalışmaz (`docs/ai-agent.md`)
 
-**Görevler:** konuşmadan sonra yazılacak.
+**Görevler** (prompt'lar: `docs/prompts/13-ai-test-ajani.md`; süre yetmezse sondan kesilir):
+- [x] Prompt dosyası onaylandı, NFR-CI-09 ve NFR-CI-10 `requirements.md`'ye eklendi 🔗
+- [x] Ajan projesi ve API istemcisi (P-13.1)
+- [x] Java hakemi: INV-01…06, INV-07 ve 08 senaryolarda (P-13.2)
+- [x] On sabit senaryo (P-13.3)
+- [x] LLM bağlantısı: Gemini → Groq → LLM'siz (P-13.4)
+- [x] Ajan döngüsü ve 12 araç (P-13.5)
+- [x] Eksik test analizi, log yorumu, rapor (P-13.6)
+- [ ] Pipeline'ın 5. aşaması #birlikte (P-13.7)
+- [ ] Pipeline süresi #birlikte (P-13.8)
+- [ ] Mutasyon testi ve test yazarı (P-13.9)
+- [ ] Test yazan iş ve PR #birlikte (P-13.10)
+- [ ] Kırılan test: ayırma ve onarım, unit ve integration (P-13.11)
+- [ ] E2E onarımı ve kırılan test işi #birlikte (P-13.12)
+- [ ] Demo hatası ve doküman kapanışı (P-13.13)
+- [ ] Hatadan kalıcı teste, süre kalırsa (P-13.14)
 
 ---
 
@@ -352,7 +381,6 @@ Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satm
 - [ ] Demo verisi: her rolden kullanıcı, aktif bir lig, işlem geçmişi
 - [ ] README: canlı adres, yerelde çalıştırma, pipeline şeması, rapor ekran görüntüleri
 - [ ] Demo provası: testi boz → pipeline durur, deploy olmaz; AI ajanı eklenen hatayı yakalar
-- [ ] Kod dondurma (K7): 2 Ocak akşamından sonra `main`'e push yok, iş `gelistirme` dalında sürer
 - [ ] Yedek: Docker Compose ile yerelde tek komutla ayağa kalkma
 - [ ] Ücretsiz sunucu uyumuş olabilir, demodan önce uygulamayı bir kez aç
 

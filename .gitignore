@@ -42,3 +42,6 @@ build/
 # node_modules npm install ile, node/ klasörü Maven derlemesinde iner
 frontend/node_modules/
 frontend/node/
+
+### AI test ajanı ###
+ai-report.json

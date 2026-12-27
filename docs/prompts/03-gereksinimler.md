@@ -240,6 +240,7 @@ NFR-API – API sözleşmesi:
 - Validasyon hatasında ApiError içinde alan bazlı bir liste döner: [{field, message}] (B10).
 - Swagger: /swagger-ui ve /v3/api-docs.
 - Para ve fiyat ondalık (BigDecimal). Yuvarlama kuralını (kaç hane, hangi yöntem) yaz; belli değilse "Açık sorular"a ekle.
+- Hiçbir API isteği 500 döndürmez, hatalı istek 4xx alır (Faz 10).
 
 NFR-TST – test ortamı:
 - test ve ci profilinde simülatör kapalıdır, fiyatı test belirler (/api/test/prices/{symbol}).
@@ -253,8 +254,9 @@ NFR-CI – pipeline (YDG.txt):
 - Bir aşama kırılırsa sonrakiler çalışmaz ve deploy olmaz.
 - Test sonuçları GitHub'da rapor olarak görünür.
 - Deploy'dan sonra canlıdaki commit, test edilen commit ile karşılaştırılır.
-- AI ajanı invariant ihlali bulursa pipeline'ı durdurur.
-- LLM'e ulaşılamazsa ajan yeniden dener ve kural ihlalinden ayrı, açık bir hata verir (BorsaLig.md §16). Bu durumda deploy'un durup durmayacağı Faz 10'da karar verilecek; "Açık sorular"a yaz.
+- AI ajanı invariant ihlali, 5xx cevabı veya tutmayan sabit senaryo bulursa, ya da hiç çalışamazsa pipeline'ı durdurur. LLM'in şüphesi ve eksik test listesi durdurmaz, rapora yazılır (Faz 10, K14).
+- LLM'e ulaşılamazsa ajan yeniden dener ve kural ihlalinden ayrı, açık bir hata verir (BorsaLig.md §16). Kesinti deploy'u tek başına durdurmaz: yedek model, o da yoksa LLM'siz sabit senaryolar çalışır. Anahtar hatası durdurur (Faz 10, K15).
+- AI ajanının yazdığı testler Java'nın sınavından geçip PR olur; kırılan test, gereksinimi değişmediyse beklentisi değiştirilmeden onarılır (Faz 10, K16, K17).
 
 Bitince özetle, sonra dur.
 ```
@@ -397,3 +399,4 @@ print('tutarlı' if ok else 'TUTARSIZ')
 | 24 Ara | P-3.2, P-3.5 (düzeltme, Faz 8) | Claude Opus 5.6 (Claude Code, VS Code) | FR-USR-06: son aktif Admin korunur (S16). FR-USR-01, 07, FR-WCH-02, 05, FR-ALR-01, 02, FR-NTF-05 ve FR-RPT-02 netleşti: liste sırası, emrin durumundan bağımsız silme engeli, dönen alanlar, pasif varlığa alarmın reddi (S15), hacmin yuvarlanması. S15, S16 ve S17 açık sorulara kapanmış olarak eklendi. WCH, ALR, NTF, ANN ve RPT'deki sekiz "(öneri)" işareti kalktı. Yeni numara yok | Kararlar kullanıcıdan (`09-izleme-alarm-bildirim.md` ve `10-duyuru-yonetim-rapor.md` onayı). Faz sonunda mobile iletilecek 🔗 | |
 | 24 Ara | P-3.3 (düzeltme, Faz 9) | Claude Opus 5.6 (Claude Code, VS Code) | FR-TRD-18: emir listesi isteğe bağlı `status` süzgeci alır. Tasarımdaki "Tümü / Bekleyen / Gerçekleşen / Red" düğmeleri istiyor; liste sayfalı olduğu için süzme tarayıcıda yapılamaz. Yeni numara yok | Karar kullanıcıdan (`11-react-arayuzu.md` onayı). Sadece parametre eklendi, mevcut cevap değişmedi (NFR-API-03). Faz sonunda mobile iletilecek 🔗 | |
 | 25 Ara | — (mobil B20) | Claude Opus 5.6 (Claude Code, VS Code) | Mobil temel dokümanların yeni yolu 13 dosyadaki atıflara işlendi. Gereksinim ve API değişmedi | Uygulanmış V1 ve V2 migration'larına dokunulmadı (Flyway checksum) | |
+| 26 Ara | P-3.6 (düzeltme, Faz 10) | Claude Opus 5.6 (Claude Code) | NFR-CI-06 genişledi: invariant ihlaline ek olarak 5xx cevabı, tutmayan sabit senaryo ve çalışamayan ajan da deploy'u durdurur; LLM'in şüphesi ve eksik test listesi durdurmaz. NFR-API-09 eklendi: hiçbir API isteği 500 döndürmez. NFR-CI-07'ye kademeli geçiş yazıldı, S14 kapandı. Hocanın derste istediği iki özellik NFR-CI-09 (ajanın testleri sınav ve PR ile kaydedilir) ve NFR-CI-10 (kırılan testin onarım kuralı) oldu (toplam 147 FR, 35 NFR). P-3.6 metni güncellendi | Kararlar kullanıcıdan (`PLAN.md` K14…K17). Mobil 02'ye iletilecek 🔗 | |

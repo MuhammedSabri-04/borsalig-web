@@ -300,7 +300,7 @@ Yerelde Docker Desktop ve Chrome açık olmalı. `package`, `target/borsalig.jar
 | `./mvnw package "-DskipTests"` | 26 Ara: başarılı, `target/classes/static` altında 49 dosya |
 | `./mvnw test "-Dgroups=e2e"` | 26 Ara: arka arkaya üç koşuda 32/32, koşu 3 dk 41 sn – 3 dk 49 sn (AC-12.7). Temiz kopyada, UTC saat ve İngilizce dille de 32/32 |
 | `./mvnw test "-Dgroups=e2e" "-De2e.show=true"` (izleme modu) | 26 Ara: ilk iki testle denendi, Chrome görünür açıldı ve testler geçti |
-| Pipeline, 4. aşama (AC-12.10, push sonrası) | |
+| Pipeline, 4. aşama (AC-12.10, push sonrası) | ✅ 26 Ara: [pipeline](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/51946456772) yeşil (AI Agent aşaması yer tutucu). 32/32 test, testler 185 sn, aşama 3 dk 17 sn. Sayfalar jar'dan alındı, React derlenmedi |
 
 ## Kullanım kaydı
 

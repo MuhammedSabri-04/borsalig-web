@@ -156,7 +156,7 @@ Mobil ders PDD istiyor ve mobil repo backend prompt'larına bu repodan atıf yap
 1. Testler canlı veritabanına asla bağlanmaz. Canlı veritabanının şifresi pipeline'a verilmez.
 2. Test endpoint'leri (`/api/test/**`) sadece `@Profile({"test","ci"})` altında bulunur.
 3. Şifre, JWT secret ve API anahtarı koda ya da yml dosyasına yazılmaz, ortam değişkeninden okunur.
-4. **`main`'e push = canlıya deploy.** Push sadece kullanıcı onayıyla yapılır. Demodan 1-2 gün önce `main` dondurulur, çalışma `gelistirme` dalında sürer.
+4. **`main`'e push = canlıya deploy.** Push sadece kullanıcı onayıyla yapılır.
 5. Kapsam dışı: WebSocket, Flutter web, gerçek piyasa verisi, limit emir, push bildirim (`BorsaLig.md` §21).
 
 ## Bilinen tuzaklar
