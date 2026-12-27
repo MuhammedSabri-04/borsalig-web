@@ -67,7 +67,7 @@ Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'
 | K14 | AI aşamasında deploy'u ne durdurur     | ✅ Java'nın kesin bulguları      | 26 Ara. Durdurur: invariant ihlali, 500 cevabı, tutmayan sabit senaryo, uygulamanın açılmaması veya ajanın çökmesi. Durdurmaz, rapora yazılır: LLM'in şüphesi, eksik test listesi. NFR-CI-06 genişledi, NFR-API-09 eklendi 🔗.                                                                                                                                                                                                                                                                                                                   |
 | K15 | LLM'e ulaşılamazsa | ✅ Kademeli geçiş | 26 Ara. Gemini (3 deneme) → Groq → LLM'siz mod: sabit senaryolar ve invariant denetimi deploy'a karar verir, çalışmada "AI keşfi yapılamadı" uyarısı çıkar. Eksik veya geçersiz anahtar deploy'u durdurur. NFR-CI-07 güncellendi, S14 kapandı 🔗. |
 | K16 | Ajanın yazdığı testler | ✅ Java sınavı + PR | 26 Ara. Hocanın derste istediği kayıt. Test dört kontrolden geçer (derleniyor, sağlam kodda 3 kez geçiyor, bozulmuş kodda kırılıyor, adında gereksinim numarası var), geçenler PR olur, kullanıcı birleştirir. Ajan `main`'e doğrudan yazmaz. Ayrıntı: `docs/ai-agent.md`. |
-| K17 | Kırılan teste ajan ne yapar | ✅ Dört durumlu kural, E2E dahil | 26 Ara. Hocanın derste istediği onarım. Gereksinim değişmediyse testin beklediği sonuç da değişemez, bunu Java denetler. Kod bozuksa teste dokunulmaz, neden raporlanır. Test koda ayak uyduramamışsa onarılır, gereksinim değişmişse yeniden yazılır. Unit, integration ve E2E testleri için geçerli, sonuç PR olur (K16). |
+| K17 | Kırılan teste ajan ne yapar | ✅ Dört durumlu kural, E2E dahil | 26 Ara. Hocanın derste istediği onarım. Gereksinim değişmediyse testin beklediği sonuç da değişemez, bunu Java denetler. Kod bozuksa teste dokunulmaz, neden raporlanır. Test koda ayak uyduramamışsa onarılır, gereksinim değişmişse yeniden yazılır. Unit, integration ve E2E testleri için geçerli, sonuç PR olur (K16). 28 Ara: beşinci durum "test değişmiş" eklendi. Testin kendisi düzenlenmişse rapor farkını gösterir, teste dokunulmaz. |
 | K18 | Ajanın ekleri | ✅ Mutasyon testi, commit'e odaklanma | 26 Ara. İkisi de ilk sürümde. Mutasyon testi servis sınıflarında ve unit testlerle, test yazan ayrı işte çalışır, deploy'u bekletmez. Bulunan hatayı otomatik JUnit testine çevirmek en son, süre kalırsa. |
 | K19 | Pipeline süresi | ✅ Hedef 12 dk civarı | 26 Ara. Hoca demoda canlı izleyecek. AI aşaması en fazla 3 dk; Integration ve E2E ikişer parçaya bölünüp aynı anda çalışır (testlerin hepsi yine çalışır); Render'daki açılışı hızlandırmak denenmedi (27 Ara, canlının açılışına dokunulmadı). Başlangıç: 11 dk 12 sn, AI aşaması yer tutucuyken. |
 | K20 | Ajanın araçları ve sabit senaryoları | ✅ 12 araç, 10 senaryo | 26 Ara. Sabit senaryolar her çalışmada LLM olmadan önce çalışır, INV-01…08 ile NFR-API-09'u dener. Keşifte LLM 12 aracı kullanır; şifre ve token görmez, rol yetkilerini ve hazır kullanıcıları değiştiremez. Ayrıntı ve hocanın 6 maddesinin eşlemesi: `docs/ai-agent.md`. |
@@ -357,7 +357,7 @@ Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satm
 - [x] Eksik test analizi: test adlarındaki `FR-...` numaraları gereksinimlerle karşılaştırılır → Tek başına yetmiyor (numaraların neredeyse hepsi testlerde var), kabul kriterleri ve mutasyon testi de kullanılır (K18)
 - [x] Ajanın yazdığı testler nasıl kaydedilir → Java sınavından geçenler PR olur, kullanıcı birleştirir (K16)
 - [x] Kırılan teste ajan ne yapar → Dört durumlu kural, E2E onarımı ilk sürümde (K17)
-- [ ] Adında gereksinim numarası olmayan 22 test metoduna numara ver (NFR-TST-07)
+- [x] Adında gereksinim numarası olmayan 22 test metoduna numara ver (NFR-TST-07)
 - [x] Demo: unit testlerin kaçırdığı bir hatayı bilerek ekleyip ajanın yakalaması → Hata PR ile gösterilir, PR'da deploy çalışmaz (`docs/ai-agent.md`)
 
 **Görevler** (prompt'lar: `docs/prompts/13-ai-test-ajani.md`; süre yetmezse sondan kesilir):
@@ -373,7 +373,7 @@ Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satm
 - [x] Mutasyon testi ve test yazarı (P-13.9)
 - [x] Test yazan iş ve PR #birlikte (P-13.10)
 - [x] Kırılan test: ayırma ve onarım, unit ve integration (P-13.11)
-- [ ] E2E onarımı ve kırılan test işi #birlikte (P-13.12)
+- [x] E2E onarımı ve kırılan test işi #birlikte (P-13.12)
 - [ ] Demo hatası ve doküman kapanışı (P-13.13)
 - [ ] Hatadan kalıcı teste, süre kalırsa (P-13.14)
 

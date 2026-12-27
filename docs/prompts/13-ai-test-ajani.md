@@ -468,8 +468,15 @@ com.muhammedsabri.agent.repair:
      Başlık, yetki ve kabul kriterine bakılır. Yeni eklenen numara değişmiş sayılmaz. Eski metin git'ten okunur; okunamazsa bu adım
      uygulanmaz ve rapora yazılır.
   4. src/test derlenmiyor → TEST UYUMSUZ.
-  5. Diğer her durum → KOD BOZULMUŞ. Adında numara olmayan testte 3. adım uygulanmaz.
+  5. Testin kendisi --base-sha'dan bu yana değişti ya da yeni eklendi → TEST DEĞİŞMİŞ (28 Ara'da eklendi: önceden "kod bozulmuş"
+     yazıyordu). TestEdits testin git'teki eski hâliyle karşılaştırır. Test metoduna, kullandığı alanlara ve yardımcı metotlara,
+     @BeforeEach gibi hazırlık metotlarına bakılır; temel sınıflardakiler dahil. Aynı dosyadaki başka bir testin değişmesi sayılmaz.
+     Yorum, boşluk ve @DisplayName farkı da sayılmaz.
+  6. Diğer her durum → KOD BOZULMUŞ. Adında numara olmayan testte 3. adım uygulanmaz.
   En fazla 20 test ayrılır, kalanların sadece adı yazılır. Docker'a ulaşılamıyorsa hiçbir şey söylenmez, çıkış 2.
+- TEST DEĞİŞMİŞ: teste dokunulmaz. Rapor değişen satırları gösterir ve src/main ile frontend/src'nin aynı kalıp kalmadığını söyler:
+  aynıysa neden büyük olasılıkla testtir, değiştiyse kararı insan verir. Değişen satırlar olası neden sorusuna da eklenir, LLM'den düzeltme
+  önerisi istenmez.
 - KARARSIZ ve KOD BOZULMUŞ: teste dokunulmaz. LLM değişen koda, hataya ve testin koduna bakıp olası nedeni yazar (tek soru).
 - Onarım: LLM dosyanın tamamını değil "eski metin → yeni metin" değişikliklerini gönderir (repair_test) ya da cannot_repair der.
   En fazla 3 deneme. Derleme ya hep ya hiçtir: derlenmeyen dosyalar birlikte onarılır, biri onarılamazsa hiçbiri önerilmez.
@@ -494,7 +501,7 @@ com.muhammedsabri.agent.repair:
     kırılmalıdır.
 - LLM'e ulaşılamazsa ya da anahtar geçersizse durumlar yine yazılır, neden ve onarım o seferlik olmaz.
 
-Testler: beş ayırma kuralının her biri; beklenen değeri 98998'den 98999'a çeviren öneri reddedilir; bir assert'i silen
+Testler: altı ayırma kuralının her biri; beklenen değeri 98998'den 98999'a çeviren öneri reddedilir; bir assert'i silen
 öneri reddedilir; @Disabled reddedilir; girdiyi değiştiren öneri reddedilir; sadece değişen metot adını düzelten öneri kabul
 edilir; dosya sınav nasıl biterse bitsin eski hâline döner; ad değişikliğinin arkasındaki hata onarımla gizlenmez.
 ```
@@ -613,7 +620,7 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 | Komut | Sonuç |
 |---|---|
-| `./mvnw -f ai-agent/pom.xml test` | 26 Ara: P-13.1 41/41, P-13.2 96/96, P-13.3 122/122, `package` ile birlikte yaklaşık 10 sn. 27 Ara: P-13.4 157/157, P-13.5 231/231 (`package` ile 30–40 sn), P-13.6 257/257, P-13.7 257/257 (interneti kapalı Linux container'ında da), P-13.9 376/376 (`package` ile 24–62 sn), P-13.10 386/386, P-13.11 440/440 |
+| `./mvnw -f ai-agent/pom.xml test` | 26 Ara: P-13.1 41/41, P-13.2 96/96, P-13.3 122/122, `package` ile birlikte yaklaşık 10 sn. 27 Ara: P-13.4 157/157, P-13.5 231/231 (`package` ile 30–40 sn), P-13.6 257/257, P-13.7 257/257 (interneti kapalı Linux container'ında da), P-13.9 376/376 (`package` ile 24–62 sn), P-13.10 386/386, P-13.11 440/440, P-13.12 462/462 (Linux container'ında da). 28 Ara: "test değişmiş" durumuyla 468/468, `package` ile 38 sn |
 | `./mvnw -f ai-agent/pom.xml package` | 26 Ara: başarılı, `ai-agent.jar` 7,6 MB. 27 Ara (P-13.9): 9,4 MB |
 | `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | 26 Ara (P-13.1): temiz başlangıç hazırlandı, çıkış 0; yanlış şifrede ve localhost dışı adreste çıkış 2 (AC-13.1). P-13.2: başlangıç denetiminde bulgu yok, çıkış 0. P-13.3: 10 senaryo yeşil, çıkış 0, 21–24 sn; bozuk kopyaların hepsinde çıkış 1. P-13.4 (27 Ara): iki anahtar geçerli, 10 senaryo yeşil, 19 sn, çıkış 0; geçersiz LLM anahtarında çıkış 2. P-13.5 (27 Ara): sağlam uygulamada çıkış 0, iptal hatalı kopyada çıkış 1; keşifle birlikte en fazla 123 sn. P-13.6 (27 Ara): sağlam uygulamada çıkış 0 (104 sn), iptal hatalı ve 500 veren kopyada çıkış 1 (107–121 sn), rapor üçünde de yazıldı; giriş yapılamayınca çıkış 2 ve raporda nedeni |
 | `./mvnw test "-DexcludedGroups=integration,e2e"` | 27 Ara (P-13.7, temiz kopyada): 338/338. P-13.9: 338/338 |
@@ -666,6 +673,16 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 A, B ve C aynı anda, D ve E aynı anda çalıştı; tek başına daha kısa sürer. Beşinde de proje klasörü eski hâline döndü, çıktılarda LLM anahtarı yok.
 
+**"Test değişmiş" denemeleri (28 Ara):** Bu bilgisayarda, projenin kopyalarında, pipeline'daki işin komutu ve gerçek Gemini Flash-Lite ile. Bozulan sınıf `OrderServiceImplTest`. GitHub'da henüz denenmedi.
+
+| Ne değiştirildi | Java'nın kararı | Sonuç |
+|---|---|---|
+| F. `alim` testinin beklediği nakit 8998 → 8999 | 1 test değişmiş | Rapor iki satırı da gösterdi, "uygulama kodu aynı" yazdı. LLM doğru değerin 8.998 olduğunu FR-TRD-02'den hesapladı |
+| G. `setUp`'taki fiyat 100 → 101 | 15 test değişmiş (Maven 17 sayar, birinin 3 veri satırı var) | Tek bir fark gösterildi. LLM önce "beklenen değerler güncellenmeli" dedi, talimat netleşince iki denemede de sadece nedeni yazdı |
+| H. Komisyona fazladan binde 1 eklendi, `alim` da zararsızca düzenlendi | 17 kod bozulmuş, 1 test değişmiş | Rapor "uygulama kodu da değişti" dedi, LLM `commission` metodunu gösterdi |
+
+Üçünde de test dosyalarına dokunulmadı, raporların hiçbirinde LLM anahtarı yok.
+
 **E2E onarımı denemeleri (27 Ara, P-13.12 1. adım):** Bu bilgisayarda, projenin kopyalarında, gerçek Chrome, PostgreSQL ve Gemini Flash-Lite ile. Önce ilgili aşama gerçekten kırıldı, sonra ajan o raporlarla çalıştı.
 
 | Ne değiştirildi | Java'nın kararı | Süre | Sonuç |
@@ -696,8 +713,17 @@ Yeşil çalışmaların listesine bu geçmişte olmayan bir commit de kondu: atl
 - **Dosya denetimi:** 14 örnek, hepsi beklenen sonucu verdi. Geçen 4: ajanın Chrome denemesinden çıkan 3 dosya, `E2ETest.java`, derin klasördeki unit testi, `ai/` testi. Durdurulan 10: yeni dosya, başka ortak sınıf, workflow, uygulama kodu, test ayar dosyası, gizli dosya, dosya ve klasör kısayolu, adında satır sonu olan dosya, iyi dosyaların arasındaki `pom.xml`.
 - **Dal ve PR:** Normal durumda dalda sadece o 3 test dosyası değişti, `main` aynı kaldı. İş yeniden çalıştırılınca aynı dalı kullandı. `main` ilerlediyse ya da açık bir onarım PR'ı varsa dal da PR da oluşmadı. Test yazarının açık PR'ı ve fork'tan gelen aynı adlı dal engel olmadı. GitHub cevap vermeyince ve PR izni kapalıyken iş nedenini yazarak kırıldı.
 
+**GitHub denemesi (27–28 Ara, P-13.12 4. adım):** Profil formunun düğmesi `profile-save` → `profile-submit` oldu (kalıcı bir düzeltme, öbür formlar da `-submit` ile bitiyor) ve `main`'e gönderildi.
+
+| Çalışma | Sonuç | Süre |
+|---|---|---|
+| 52169697422, push (`49e9b15`) | E2E 2/2'de `AuthE2ETest.adDegistirme` kırıldı. 5a, 5b ve Deploy atlandı, canlı `48acfd1`'de kaldı. "AI - Kırılan Test" (110 sn) testi onardı, `onarim-pr` (8 sn) PR #4'ü açtı | 8 dk 15 sn |
+| 52171357333, PR #4 birleşince (`7f38b80`) | Bütün aşamalar yeşil, kırılan test işi atlandı, 5b `src/main` değişmediği için başlamadı. Deploy yapıldı, canlıda `7f38b80` | 12 dk 12 sn |
+
+PR'da tek satır değişti, beklenen sonuç aynı kaldı. Workflow'da düzeltme gerekmedi. PR'ın kendi çalışması hiç iş çalıştırmadan "failure" göründü: onay bekliyordu, PR birleşince GitHub kapattı (PR #2 ve #3'te de böyleydi).
+
 - **AC-13.14:** Tamam. P-13.11 tablosundaki B ve D'de, P-13.12 tablosundaki B ve C'de test değişmedi, neden raporlandı. Beklenen değeri değiştiren, girdiyi değiştiren, assert silen ve `@Disabled` ekleyen öneriler `ExpectationGuardTest`'te reddediliyor.
-- **AC-13.15:** Adı değişen metot ve `data-testid` onarılıyor. PR'ı açan iş yerelde denendi, GitHub denemesi P-13.12'nin 4. adımında.
+- **AC-13.15:** Tamam. Adı değişen `data-testid` için onarım PR'ı GitHub'da açıldı (PR #4), adı değişen metot yerelde aynı işin komutlarıyla onarıldı. Silinen düğme "kod bozulmuş" sayıldı.
 - **Bilinen sınır (onarım):** Beklenen değer ortak bir sabitte duruyorsa ve onu gereksinimi değişmeyen bir test de kullanıyorsa ajan sabiti değiştirmez, o test "kod bozulmuş" görünür (P-13.12 tablosundaki D'de FR-AUTH-01 testi). Bunu insan düzeltir.
 - **AC-13.12:** Tamam. PR #3'teki `FrTrd03ApiTest` satış komisyonunu, `MarketServiceImplSaveTest` ölçülen integration testlerinin kaçırdığı hafta sonu bilgisini deniyor. Ondan önceki hâli (ayrı dosya, K22) PR #2'yi açmıştı (çalışma 52129745663). O PR kapatıldı: iki unit testi, integration'da kısmen ya da tamamen denenen davranışa yazılmıştı.
 - **AC-13.13:** LLM'in kodunun çalıştığı süreç anahtarları görmüyor (`MavenTest`). Workflow'da `test-yazari` işinin izni sadece `contents: read`; yazma izni olan `test-pr` işinde LLM anahtarı yok ve Java kurulmuyor.
@@ -718,4 +744,6 @@ Yeşil çalışmaların listesine bu geçmişte olmayan bir commit de kondu: atl
 | 27 Ara | P-13.8 | Claude Opus 5.6 (Claude Code) | `pipeline.yml`: Integration ve E2E ikişer parçada aynı anda (matrix). Yerelde iki parçanın sınıfları karşılaştırıldı: ortak sınıf yok, dışarıda kalan yok, toplam 421 ve 32 test GitHub'daki sayıyla aynı | 4. madde (canlının açılışı) kullanıcı kararıyla yapılmadı. GitHub'da (çalışma 52107538897) toplam 15 dk 23 sn'den 12 dk 4 sn'ye indi: Integration 126 → 100, E2E 224 → 156 sn (en yavaş parça); Deploy da bu kez 102 sn kısa sürdü (309 → 207) | 0f64d08 |
 | 27 Ara | P-13.9 | Claude Opus 5.6 (Claude Code) | `testwriter/` paketi: `GapFinder` (PIT raporu), `RuleGap` (eksik test analizi), `CodeCheck` (yasak kod), `TestExam` (sınav), `WrongValues` (API testinde yanlış beklenen değerler), `TestWriter` (LLM, en fazla 3 deneme), `Maven` (anahtarsız süreç); `WriteTests` komutu ve `WrittenTestsReport`. Kök `pom.xml`'e `mutasyon` profili. 22 test metoduna gereksinim numarası, NFR-WEB-01. 119 yeni ajan testi. PIT (`testwriter`, `WriteTests`, `WrittenTestsReport`; geçici kopya): 467 bozmadan önce 408'i, eksik testler eklenince 473'ün 446'sı yakalandı. Sınav önce elle yazılmış 9 unit ve 4 API testiyle denendi: iyi testler geçti, kötülerin hepsi doğru nedenle elendi | SectorServiceImpl testi ilk gerçek denemede 3 kez elendi: örnek test, en çok ortak sınıf kullanan testten seçildi; hata mesajının metni denetlenmez oldu; stack trace satırları çıkarıldı. API sınavı uygulamayı dört kez açıyordu (236 sn), tekrarlar yanlış değerli kopyalarla aynı çalışmaya alındı (92 sn) ve sabit ad kullanan test de yakalanır oldu. 2,00 / 2.0 farkı şüphe sayılmıyor. PIT, anahtarları gizleyen satırın hiçbir testle denenmediğini gösterdi, `MavenTest`'e miras testi eklendi. JavaParser Türkçe Windows'ta `int`'i `ınt` yazıyordu, düzeltildi | 6a56610 |
 | 27 Ara | P-13.10 | Claude Opus 5.6 (Claude Code) | Önce ayrı dosya (`ai-test-yazari.yml`, K22): GitHub'da denendi, PR #2'yi açtı. Sonra K23 ile `pipeline.yml`'in içine 5b olarak taşındı: `yazar-kontrol`, `test-yazari`, `test-pr` işleri, Deploy'un yeni koşulu. Ajanda `GEMINI_RPM`, önce kural boşlukları, şüphe için GitHub uyarısı, `WiderTests` | Kullanıcının itirazı: şüphe canlıya çıktıktan sonra öğreniliyordu. PR #2'nin iki unit testi integration'da denenen davranışa yazılmıştı. LLM'e test adlarını vermek yetmedi, kodlarını veren ayrı soru eklendi. Tek denemede Gemini'nin 503'ü yüzünden soru cevapsız kalınca üç denemeye çıkarıldı ve raporda gösterildi | 6c764e3, 48acfd1 |
-| 27 Ara | P-13.11 | Claude Opus 5.6 (Claude Code) | `repair-tests` komutu ve `repair/` paketi: `BrokenTestFinder`, `Classifier`, `RuleChanges` (gereksinim metninin git'teki eski hâli), `ExpectationGuard` (beklenti koruması), `RepairExam`, `TestRepairer`, `CauseFinder`; `BrokenTestsReport`. P-13.9'dan ortak parçalar `TestRun`, `ProjectSources`, `Git`, `OutputFolder` olarak ayrıldı. 54 yeni ajan testi | Beklentiyi dolaylı değiştirmenin yolları (yerel değişken, `if (false)`, başka sınıftan `assertThat`) sonradan kapatıldı. Gerçek denemede ad değişikliğinin arkasındaki hata bulundu ama nedeni sorulmuyordu, eklendi. Rapor değişmeyen satırları da gösteriyordu, sadece farkı gösteren biçime geçildi | – |
+| 27 Ara | P-13.11 | Claude Opus 5.6 (Claude Code) | `repair-tests` komutu ve `repair/` paketi: `BrokenTestFinder`, `Classifier`, `RuleChanges` (gereksinim metninin git'teki eski hâli), `ExpectationGuard` (beklenti koruması), `RepairExam`, `TestRepairer`, `CauseFinder`; `BrokenTestsReport`. P-13.9'dan ortak parçalar `TestRun`, `ProjectSources`, `Git`, `OutputFolder` olarak ayrıldı. 54 yeni ajan testi | Beklentiyi dolaylı değiştirmenin yolları (yerel değişken, `if (false)`, başka sınıftan `assertThat`) sonradan kapatıldı. Gerçek denemede ad değişikliğinin arkasındaki hata bulundu ama nedeni sorulmuyordu, eklendi. Rapor değişmeyen satırları da gösteriyordu, sadece farkı gösteren biçime geçildi | f838dd3 |
+| 28 Ara | P-13.11 | Claude Opus 5.6 (Claude Code) | Beşinci durum "test değişmiş": `TestEdits`, `Classifier`'da ayırma, raporda "Değişen testler" bölümü. 6 yeni ajan testi | Beklenen değeri elle bozulan test "kod bozulmuş" görünüyordu. Silinen hazırlık metodu ilk hâlde görülmüyordu, eklendi | |
+| 27–28 Ara | P-13.12 | Claude Opus 5.6 (Claude Code) | `TestIdChanges` (kimlik farkı), `TestIdRepairer` (eşlemeyi LLM söyler, dosyayı Java değiştirir), E2E ayırma ve sınavı, aynı numaralı testler. `pipeline.yml`: üç aşamada rapor saklama, `kirilan-test` ve `onarim-pr` işleri. GitHub'da PR #4'ü açtı. Ajanın 462 testi Windows'ta ve Linux'ta geçiyor | Gerçek denemeler gösterdi, düzeltildi: ortak sınıftaki kimlikte kırılan testler sınava girmiyordu; silinen düğmenin testleri boşuna tekrarlanıyordu (297 → 14 sn); LLM ortak sabiti değiştirmek istiyordu; kimliği yardımcı metotla kullanan dosya sınanmadan "3 kez geçti" yazılıyordu | 5d47545, 4817d8a, c095164, 49e9b15 |
