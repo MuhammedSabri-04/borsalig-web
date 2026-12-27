@@ -6,7 +6,7 @@ tags: [borsalig, ydg, ai-ajani]
 
 Pipeline'ın "AI Agent Test" aşamasının tasarımı. Ajanı yazdıran prompt'lar `docs/prompts/13-ai-test-ajani.md`'dedir.
 
-**Durum:** Tasarım kararları tamam, prompt dosyası onaylandı (26 Ara). P-13.1 – P-13.6 bitti. P-13.7 yazıldı ve yerelde denendi, GitHub'daki ilk çalışma bekleniyor.
+**Durum:** Tasarım kararları tamam, prompt dosyası onaylandı (26 Ara). P-13.1 – P-13.7 bitti (5. aşama GitHub'da yeşil, 27 Ara), sıradaki P-13.8.
 
 ## Hocanın istekleri
 
@@ -170,8 +170,8 @@ Hoca demoda yanında push yaptırıp aşamaları canlı izleyecek. Hedef toplam 
 Başlangıç ölçümü (26 Ara, son yeşil çalışma, AI aşaması yer tutucu): toplam 11 dk 12 sn. Build 43 sn, Unit 32 sn, Integration 122 sn, E2E 197 sn, Deploy 223 sn (189 sn'si Render'da açılışı beklemek).
 
 1. **AI aşaması en fazla 3 dk.** Süre dolunca ajan durur ve bulduklarını raporlar. Test yazma ve onarım ayrı işlerdedir, deploy'u bekletmez.
-2. **Integration ve E2E ikişer parçaya bölünür,** parçalar aynı anda çalışır. Aşama sırası ve çalışan testler değişmez. Kazanç tahmini yaklaşık 2 dk, ölçülecek.
-3. **Render'daki açılış hızlandırılır.** Java'nın açılış önbelleği (CDS) denenecek, kazancı bilinmiyor. İşe yaramazsa eklenmez.
+2. **Integration ve E2E ikişer parçaya bölünür,** parçalar aynı anda çalışır. Aşama sırası ve çalışan testler değişmez. Kazanç tahmini yaklaşık 2,5 dk, ölçülecek.
+3. **Render'daki açılışa dokunulmaz (27 Ara).** Hızlandırma denenmedi: imajı karmaşıklaştırırdı ve kazancı belirsizdi. Açılış 189–287 sn arasında değişiyor, toplam süre bu yüzden bir iki dakika oynar.
 
 | Hoca ne ister | Ne gösterilir |
 |---|---|

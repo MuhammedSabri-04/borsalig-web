@@ -69,8 +69,9 @@ Bir aşama kırılırsa sonrakiler çalışmaz, deploy yapılmaz ve hata GitHub'
 | K16 | Ajanın yazdığı testler | ✅ Java sınavı + PR | 26 Ara. Hocanın derste istediği kayıt. Test dört kontrolden geçer (derleniyor, sağlam kodda 3 kez geçiyor, bozulmuş kodda kırılıyor, adında gereksinim numarası var), geçenler PR olur, kullanıcı birleştirir. Ajan `main`'e doğrudan yazmaz. Ayrıntı: `docs/ai-agent.md`. |
 | K17 | Kırılan teste ajan ne yapar | ✅ Dört durumlu kural, E2E dahil | 26 Ara. Hocanın derste istediği onarım. Gereksinim değişmediyse testin beklediği sonuç da değişemez, bunu Java denetler. Kod bozuksa teste dokunulmaz, neden raporlanır. Test koda ayak uyduramamışsa onarılır, gereksinim değişmişse yeniden yazılır. Unit, integration ve E2E testleri için geçerli, sonuç PR olur (K16). |
 | K18 | Ajanın ekleri | ✅ Mutasyon testi, commit'e odaklanma | 26 Ara. İkisi de ilk sürümde. Mutasyon testi servis sınıflarında ve unit testlerle, test yazan ayrı işte çalışır, deploy'u bekletmez. Bulunan hatayı otomatik JUnit testine çevirmek en son, süre kalırsa. |
-| K19 | Pipeline süresi | ✅ Hedef 12 dk civarı | 26 Ara. Hoca demoda canlı izleyecek. AI aşaması en fazla 3 dk; Integration ve E2E ikişer parçaya bölünüp aynı anda çalışır (testlerin hepsi yine çalışır); Render'daki açılışı hızlandırmak denenir. Başlangıç: 11 dk 12 sn, AI aşaması yer tutucuyken. |
+| K19 | Pipeline süresi | ✅ Hedef 12 dk civarı | 26 Ara. Hoca demoda canlı izleyecek. AI aşaması en fazla 3 dk; Integration ve E2E ikişer parçaya bölünüp aynı anda çalışır (testlerin hepsi yine çalışır); Render'daki açılışı hızlandırmak denenmedi (27 Ara, canlının açılışına dokunulmadı). Başlangıç: 11 dk 12 sn, AI aşaması yer tutucuyken. |
 | K20 | Ajanın araçları ve sabit senaryoları | ✅ 12 araç, 10 senaryo | 26 Ara. Sabit senaryolar her çalışmada LLM olmadan önce çalışır, INV-01…08 ile NFR-API-09'u dener. Keşifte LLM 12 aracı kullanır; şifre ve token görmez, rol yetkilerini ve hazır kullanıcıları değiştiremez. Ayrıntı ve hocanın 6 maddesinin eşlemesi: `docs/ai-agent.md`. |
+| K21 | `main`'e nasıl gidilir | ✅ Normal işler doğrudan push, PR sadece riskli işlere | 27 Ara. PR ve merge aynı dosyalar için pipeline'ı iki kez çalıştırıyor. Doğrudan push'ta da bir aşama kırılırsa Deploy başlamaz. PR: riskli deneme, demo hatası ve ajanın yazdığı testler. Her push'tan önce kullanıcının onayı alınır. |
 
 ---
 
@@ -365,7 +366,7 @@ Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satm
 - [x] LLM bağlantısı: Gemini → Groq → LLM'siz (P-13.4)
 - [x] Ajan döngüsü ve 12 araç (P-13.5)
 - [x] Eksik test analizi, log yorumu, rapor (P-13.6)
-- [ ] Pipeline'ın 5. aşaması #birlikte (P-13.7)
+- [x] Pipeline'ın 5. aşaması #birlikte (P-13.7)
 - [ ] Pipeline süresi #birlikte (P-13.8)
 - [ ] Mutasyon testi ve test yazarı (P-13.9)
 - [ ] Test yazan iş ve PR #birlikte (P-13.10)
