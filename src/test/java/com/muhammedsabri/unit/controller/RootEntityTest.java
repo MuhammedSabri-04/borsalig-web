@@ -1,3 +1,4 @@
+// P-13.9 – adlarda gereksinim numarası
 package com.muhammedsabri.unit.controller;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -29,7 +30,7 @@ class RootEntityTest {
 	}
 
 	@Test
-	@DisplayName("Cevap formatı: nesne result=true ve data içinde döner")
+	@DisplayName("NFR-API-01 nesne result=true ve data içinde döner")
 	void nesneResultTrueVeDataIcindeDoner() throws java.lang.Exception {
 		mockMvc.perform(get("/fake/one"))
 				.andExpect(status().isOk())
@@ -39,7 +40,7 @@ class RootEntityTest {
 	}
 
 	@Test
-	@DisplayName("Cevap formatı: liste data içinde dizi olarak döner")
+	@DisplayName("NFR-API-01 liste data içinde dizi olarak döner")
 	void listeDataIcindeDiziOlarakDoner() throws java.lang.Exception {
 		mockMvc.perform(get("/fake/list"))
 				.andExpect(status().isOk())
@@ -49,14 +50,14 @@ class RootEntityTest {
 	}
 
 	@Test
-	@DisplayName("Cevap formatı: sadece result ve data alanları vardır")
+	@DisplayName("NFR-API-01 sadece result ve data alanları vardır")
 	void sadeceResultVeDataAlanlariVardir() throws java.lang.Exception {
 		mockMvc.perform(get("/fake/one"))
 				.andExpect(jsonPath("$.length()").value(2));
 	}
 
 	@Test
-	@DisplayName("Cevap formatı: boş veride result true kalır, data boştur")
+	@DisplayName("NFR-API-01 boş veride result true kalır, data boştur")
 	void bosVerideDataBostur() throws java.lang.Exception {
 		mockMvc.perform(get("/fake/empty"))
 				.andExpect(status().isOk())

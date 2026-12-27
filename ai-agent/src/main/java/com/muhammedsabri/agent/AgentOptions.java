@@ -1,4 +1,4 @@
-// P-13.1 – Komut satırı parametreleri
+// P-13.1 – Komut satırı parametreleri, P-13.9 – write-tests ile ortak okuma
 package com.muhammedsabri.agent;
 
 import java.nio.file.Path;
@@ -14,15 +14,7 @@ public record AgentOptions(String target, Path requirements, Path testsDir, Path
 			"base-sha", "max-seconds", "max-llm-calls");
 
 	public static AgentOptions parse(String[] args) {
-		Map<String, String> values = new HashMap<>();
-		for (String arg : args) {
-			int equals = arg.indexOf('=');
-			// Yanlış yazılan parametre sessizce atlanmaz: --max-second=600 yazan, sınırın değiştiğini sanırdı.
-			if (!arg.startsWith("--") || equals < 0 || !NAMES.contains(arg.substring(2, equals))) {
-				throw new AgentException("Bilinmeyen parametre: " + arg);
-			}
-			values.put(arg.substring(2, equals), arg.substring(equals + 1));
-		}
+		Map<String, String> values = values(args, NAMES);
 		if (!values.containsKey("target")) {
 			throw new AgentException("--target zorunlu, örnek: --target=http://localhost:8080");
 		}
@@ -37,11 +29,24 @@ public record AgentOptions(String target, Path requirements, Path testsDir, Path
 				number(values, "max-llm-calls", 30));
 	}
 
-	private static Path optionalPath(String value) {
+	static Map<String, String> values(String[] args, Set<String> names) {
+		Map<String, String> values = new HashMap<>();
+		for (String arg : args) {
+			int equals = arg.indexOf('=');
+			// Yanlış yazılan parametre sessizce atlanmaz: --max-second=600 yazan, sınırın değiştiğini sanırdı.
+			if (!arg.startsWith("--") || equals < 0 || !names.contains(arg.substring(2, equals))) {
+				throw new AgentException("Bilinmeyen parametre: " + arg);
+			}
+			values.put(arg.substring(2, equals), arg.substring(equals + 1));
+		}
+		return values;
+	}
+
+	static Path optionalPath(String value) {
 		return value == null ? null : Path.of(value);
 	}
 
-	private static int number(Map<String, String> values, String name, int defaultValue) {
+	static int number(Map<String, String> values, String name, int defaultValue) {
 		String value = values.get(name);
 		if (value == null) {
 			return defaultValue;

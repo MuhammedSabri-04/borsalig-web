@@ -239,4 +239,36 @@
 		</plugins>
 	</build>
 
+	<profiles>
+		<!-- P-13.9 – Mutasyon testi: servis kodunu bilerek bozar, hiçbir unit testin fark etmediği bozmayı bulur.
+		     Sadece -Pmutasyon ile çalışır. Değerler özellik olarak durur, böylece komut satırından değiştirilebilir:
+		     ajan yazdığı testi tek sınıfla dener (-DtargetClasses=…). -->
+		<profile>
+			<id>mutasyon</id>
+			<properties>
+				<targetClasses>com.muhammedsabri.service.impl.*</targetClasses>
+				<targetTests>com.muhammedsabri.unit.service.*,com.muhammedsabri.ai.*</targetTests>
+				<excludedGroups>integration,e2e</excludedGroups>
+				<outputFormats>XML</outputFormats>
+				<threads>4</threads>
+			</properties>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>org.pitest</groupId>
+						<artifactId>pitest-maven</artifactId>
+						<version>1.31.1</version>
+						<dependencies>
+							<dependency>
+								<groupId>org.pitest</groupId>
+								<artifactId>pitest-junit5-plugin</artifactId>
+								<version>1.2.3</version>
+							</dependency>
+						</dependencies>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
+
 </project>

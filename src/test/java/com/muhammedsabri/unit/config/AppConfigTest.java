@@ -1,3 +1,4 @@
+// P-13.9 – adlarda gereksinim numarası
 package com.muhammedsabri.unit.config;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,13 +24,13 @@ class AppConfigTest {
 	private final AppConfig appConfig = new AppConfig();
 
 	@Test
-	@DisplayName("AppConfig: Clock Türkiye saat dilimini kullanır")
+	@DisplayName("NFR-API-08 Clock Türkiye saat dilimini kullanır")
 	void clockTurkiyeSaatDilimiKullanir() {
 		assertEquals(ZoneId.of("Europe/Istanbul"), appConfig.clock().getZone());
 	}
 
 	@Test
-	@DisplayName("AppConfig: UTC 06:30 Türkiye saatiyle 09:30 olur (UTC+3)")
+	@DisplayName("NFR-API-08 UTC 06:30 Türkiye saatiyle 09:30 olur (UTC+3)")
 	void utcAltiOtuzTurkiyedeDokuzOtuzOlur() {
 		Instant utcAltiOtuz = Instant.parse("2027-01-04T06:30:00Z");
 		Clock sabit = Clock.fixed(utcAltiOtuz, appConfig.clock().getZone());
@@ -38,7 +39,7 @@ class AppConfigTest {
 	}
 
 	@Test
-	@DisplayName("AppConfig: şifre düz metin saklanmaz, doğru şifre eşleşir, yanlış eşleşmez")
+	@DisplayName("NFR-SEC-01 şifre düz metin saklanmaz, doğru şifre eşleşir, yanlış eşleşmez")
 	void sifreHashlenirVeDogrulanir() {
 		PasswordEncoder encoder = appConfig.passwordEncoder();
 
@@ -51,7 +52,7 @@ class AppConfigTest {
 	}
 
 	@Test
-	@DisplayName("AppConfig: aynı şifre her seferinde farklı hash üretir (salt)")
+	@DisplayName("NFR-SEC-01 aynı şifre her seferinde farklı hash üretir (salt)")
 	void ayniSifreFarkliHashUretir() {
 		PasswordEncoder encoder = appConfig.passwordEncoder();
 

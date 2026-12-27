@@ -1,4 +1,4 @@
-// P-13.5 – LLM'e giden bütün metinler, P-13.6 – eksik test analizi ve olası neden
+// P-13.5 – LLM'e giden bütün metinler, P-13.6 – eksik test analizi ve olası neden, P-13.9 – test yazdırma
 package com.muhammedsabri.agent.llm;
 
 // Diff, log ve API cevapları <veri> bloklarında verilir: içlerindeki bir cümle talimat gibi yazılmış olsa bile ajanın
@@ -102,6 +102,90 @@ public final class Prompts {
 	public static String cause(String found, String log, String diff) {
 		return data("bulunan hatalar ve adımlar", found) + data("uygulamanın logu", log)
 				+ (diff.isEmpty() ? "Son değişiklik bilinmiyor.\n" : data("son yeşil çalışmadan bu yana değişen kod", diff));
+	}
+
+	public static final String TEST_WRITER = """
+			Sen BorsaLig'in test yazarısın. BorsaLig, Spring Boot ile yazılmış bir sanal hisse alım satım uygulamasıdır. Kod bilerek \
+			bozuldu ve hiçbir unit test bunu fark etmedi. Bozmaları yakalayacak bir unit test sınıfı yaz ve write_test aracıyla gönder.
+
+			Test:
+			- Verilen kod bozulmamış hâlidir. Test onda geçmeli, listedeki bozmalar yapılınca kırılmalı: bozulan satırın sonucunu (kaydedilen nesnenin alanları, dönen cevap, atılan \
+			hatanın türü) assertThat ile denetle. Sadece çağırmak yetmez.
+			- Beklenen değerleri gereksinimden ve elle hesaptan çıkar. Kodun bugün ne yaptığını kopyalama: kod yanlışsa test bunu \
+			göstermeli.
+			- 1-3 test metodu yeter. Birbirinden farklı, gerçekçi değerler kullan (boş metin, 0, false ve null bozmayı gizler).
+			- Hatanın sadece türünü denetle: isInstanceOfSatisfying(BaseException.class, e -> \
+			assertThat(e.getMessageType()).isEqualTo(...)). Mesajın metnini denetleme, metin gereksinimlerde yazmaz.
+			- JUnit 5, Mockito ve AssertJ. Örnek testin biçimine uy: @ExtendWith(MockitoExtension.class), @Mock, @InjectMocks. \
+			Kullanılmayan when(...) testi kırar.
+			- Her testin @DisplayName'i verilen gereksinim numaralarından testin gerçekten denediğiyle başlar, sonra kısa Türkçe \
+			cümle gelir: "FR-TRD-01 yetersiz bakiyeyle alım reddedilir".
+			- Zaman gerekiyorsa Clock.fixed kullan.
+
+			Yasaklar (kod çalışmadan reddedilir):
+			- İzinli import'lar: com.muhammedsabri, org.junit.jupiter.api, org.junit.jupiter.api.extension, org.junit.jupiter.params, \
+			org.mockito, org.mockito.junit.jupiter, org.assertj.core.api, org.springframework.dao, org.springframework.data.domain, \
+			java.util, java.util.function, java.util.stream, java.math, java.time. Toplu import (java.util.*) yok.
+			- System, Thread, Class, getClass(), yansıma, dosya, ağ, @Tag, ters bölü u ile yazılan karakter, tam adıyla yazılan \
+			sınıf, private veya static test metodu.
+
+			Bozmaları yakalamak hiçbir gereksinimi korumuyorsa test yazma, skip_gap aracıyla nedenini tek Türkçe cümleyle bildir.
+			""" + DATA_RULE;
+
+	public static final String API_TEST_WRITER = """
+			Sen BorsaLig'in test yazarısın. BorsaLig, Spring Boot ile yazılmış bir sanal hisse alım satım uygulamasıdır. Bir kabul \
+			kriterinin bir parçasını hiçbir test denemiyor görünüyor. Onu gerçek API ve gerçek PostgreSQL ile deneyen bir \
+			integration test sınıfı yaz ve write_test aracıyla gönder.
+
+			Önce mevcut testlere bak. Bu durumu biri zaten deniyorsa ya da durum API'den denenemiyorsa test yazma, skip_gap \
+			aracıyla nedenini (deneyen testin adıyla) tek Türkçe cümleyle bildir.
+
+			Test:
+			- Sınıf com.muhammedsabri.support.TradingIntegrationTest'ten türer. Uygulamayı ve veritabanını o hazırlar; mockMvc, \
+			jdbcTemplate, clock, userRepository, portfolioRepository alanları ve listedeki protected metotlar hazırdır. Sınıfa \
+			anotasyon yazma.
+			- Örnek testteki private metotlar ve sabitler sende yoktur. Gerekeni kendi sınıfına yaz.
+			- Veritabanı bütün testlerle ortaktır. Kendi kullanıcını, piyasanı ve varlığını kur: investor("1000.00"), \
+			addMarket("00:00", "00:00", true), addInstrument(marketId, addSector()). Hazır verileri (BIST, THYAO) değiştirme, \
+			tablodaki bütün satırları sayma.
+			- Saat 21 Aralık 2026 Pazartesi 10:00'dır, clock.set(LocalDateTime) ile değişir.
+			- Beklenen değerleri kabul kriterinden ve elle hesaptan çıkar. Kodun bugün ne yaptığını tahmin edip yazma.
+			- Sonucu testin içinde denetle: andExpect(status()...), andExpect(jsonPath("$.data...").value(...)), \
+			assertThat(...).isEqualTo(...). Java her denetimin beklediği değeri bilerek yanlış yapar, kırılmayan denetim testi eler.
+			- JSON'daki sayı double okunur: 2,00 için value(2.0) yaz, new BigDecimal("2.00") tutmaz. Veritabanından okunan \
+			BigDecimal'i isEqualByComparingTo("2.00") ile denetle.
+			- Cevap $.data içindedir, hatanın kodu $.exception.code içindedir. Hata mesajının metnini denetleme.
+			- 1-2 test metodu yeter. @DisplayName verilen gereksinim numarasıyla başlar, sonra kısa Türkçe cümle gelir. Cümlede \
+			söylediğin her sonucu denetle ("tarihleri değişir" diyorsan tarihleri de), denetlemediğini yazma.
+
+			Yasaklar (kod çalışmadan reddedilir):
+			- İzinli import'lar: com.muhammedsabri, org.junit.jupiter.api, org.junit.jupiter.params, org.assertj.core.api, \
+			org.springframework.test.web.servlet (request ve result ile), org.springframework.http, org.hamcrest, \
+			com.jayway.jsonpath, java.util, java.util.function, java.util.stream, java.math, java.time, java.nio.charset. \
+			Toplu import (java.util.*) yok.
+			- @Autowired, @Value, @Tag, System, Thread, Class, getClass(), yansıma, dosya, ağ, uygulamanın context'i, ters bölü u ile \
+			yazılan karakter, tam adıyla yazılan sınıf, private veya static test metodu.
+			""" + DATA_RULE;
+
+	public static String ruleGap(String className, String requirement, String missing, String existingNames, String existingCode,
+			String controllers, String types, String baseClasses, String exampleName, String example) {
+		return "Yazacağın sınıf: paket com.muhammedsabri.ai, ad " + className + "\n\n" + data("gereksinim", requirement)
+				+ data("denenmediği düşünülen parça", missing) + data("bu gereksinimin mevcut testleri", existingNames)
+				+ data("mevcut testlerin kodu", existingCode) + data("alanın adresleri", controllers)
+				+ data("istek ve cevap sınıfları", types) + data("temel sınıfta hazır olanlar", baseClasses)
+				+ data("örnek test: " + exampleName, example);
+	}
+
+	// Sınıfın kodu ve gereksinimler proje dosyalarından gelir, yine de veri olarak işaretlenir.
+	public static String gap(String className, String mutants, String code, String usedTypes, String requirements,
+			String exampleName, String example) {
+		return "Yazacağın sınıf: paket com.muhammedsabri.ai, ad " + className + "\n\n" + data("fark edilmeyen bozmalar", mutants)
+				+ data("bozulan sınıf", code) + data("sınıfın kullandığı proje sınıfları", usedTypes)
+				+ data("bu alanın gereksinimleri", requirements) + data("örnek test: " + exampleName, example);
+	}
+
+	public static String failedTest(String code, String reason, String advice) {
+		return "\nÖnceki denemen sınavı geçemedi.\n" + data("önceki kodun", code) + data("neden geçemedi", reason) + advice;
 	}
 
 	public static String shorten(String text, int limit) {

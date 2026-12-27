@@ -12,10 +12,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-import com.github.javaparser.JavaParser;
-import com.github.javaparser.ParseResult;
-import com.github.javaparser.ParserConfiguration;
-import com.github.javaparser.ParserConfiguration.LanguageLevel;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.TypeDeclaration;
@@ -41,27 +37,20 @@ public class TestCatalog {
 		} catch (IOException e) {
 			throw new AgentException("Test klasörü okunamadı: " + testsDir, e);
 		}
-		JavaParser parser = new JavaParser(new ParserConfiguration().setLanguageLevel(LanguageLevel.JAVA_21));
 		List<TestCase> tests = new ArrayList<>();
 		for (Path file : files) {
-			CompilationUnit unit = parse(parser, file);
-			for (MethodDeclaration method : unit.findAll(MethodDeclaration.class)) {
-				if (method.getAnnotations().stream().anyMatch(each -> TEST_ANNOTATIONS.contains(each.getNameAsString()))) {
-					tests.add(testCase(file, method));
-				}
-			}
+			tests.addAll(testsIn(file, JavaSource.read(file)));
 		}
 		return new TestCatalog(tests);
 	}
 
-	private static CompilationUnit parse(JavaParser parser, Path file) {
-		try {
-			ParseResult<CompilationUnit> result = parser.parse(file);
-			return result.getResult().filter(unit -> result.isSuccessful())
-					.orElseThrow(() -> new AgentException("Test dosyası okunamadı: " + file + " " + result.getProblems()));
-		} catch (IOException e) {
-			throw new AgentException("Test dosyası okunamadı: " + file, e);
-		}
+	public static List<TestCase> testsIn(Path file, CompilationUnit unit) {
+		return testMethodsIn(unit).stream().map(method -> testCase(file, method)).toList();
+	}
+
+	public static List<MethodDeclaration> testMethodsIn(CompilationUnit unit) {
+		return unit.findAll(MethodDeclaration.class, method -> method.getAnnotations().stream()
+				.anyMatch(each -> TEST_ANNOTATIONS.contains(each.getNameAsString())));
 	}
 
 	private static TestCase testCase(Path file, MethodDeclaration method) {

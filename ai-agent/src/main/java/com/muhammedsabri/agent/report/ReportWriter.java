@@ -1,4 +1,4 @@
-// P-13.6 – ai-report.json ve GitHub özet sayfası (NFR-CI-08)
+// P-13.6 – ai-report.json ve GitHub özet sayfası (NFR-CI-08), P-13.9 – test yazarının raporuyla ortak parçalar
 package com.muhammedsabri.agent.report;
 
 import java.io.IOException;
@@ -19,6 +19,7 @@ import com.muhammedsabri.agent.api.Json;
 import com.muhammedsabri.agent.api.Mask;
 import com.muhammedsabri.agent.api.Step;
 import com.muhammedsabri.agent.explore.GoalResult;
+import com.muhammedsabri.agent.llm.LlmGateway;
 import com.muhammedsabri.agent.llm.LlmUsage;
 import com.muhammedsabri.agent.referee.Finding;
 import com.muhammedsabri.agent.scenario.ScenarioResult;
@@ -84,7 +85,9 @@ public class ReportWriter {
 		scenarios(page, report.scenarios());
 		goals(page, report);
 		missingTests(page, report.missingTests());
-		models(page, report);
+		if (report.llm != null) {
+			models(page, report.llm);
+		}
 		return page.toString();
 	}
 
@@ -196,20 +199,17 @@ public class ReportWriter {
 		}
 	}
 
-	private static void models(StringBuilder page, Report report) {
-		if (report.llm == null) {
-			return;
-		}
+	static void models(StringBuilder page, LlmGateway llm) {
 		page.append("### Kullanılan modeller\n\n| Model | İstek | Giden token | Gelen token |\n|---|---|---|---|\n");
-		for (LlmUsage each : report.llm.usage()) {
+		for (LlmUsage each : llm.usage()) {
 			row(page, each.provider() + " (" + each.model() + ")", String.valueOf(each.calls()),
 					String.valueOf(each.inputTokens()), String.valueOf(each.outputTokens()));
 		}
 		page.append('\n');
-		report.llm.events().forEach(event -> page.append("Bırakılan model: ").append(text(event)).append("\n\n"));
+		llm.events().forEach(event -> page.append("Bırakılan model: ").append(text(event)).append("\n\n"));
 	}
 
-	private static void row(StringBuilder page, String... cells) {
+	static void row(StringBuilder page, String... cells) {
 		page.append("| ").append(Stream.of(cells).map(ReportWriter::text).collect(Collectors.joining(" | "))).append(" |\n");
 	}
 

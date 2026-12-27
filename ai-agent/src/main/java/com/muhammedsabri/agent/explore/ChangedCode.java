@@ -1,4 +1,4 @@
-// P-13.5 – Son yeşil commit'ten bu yana değişen uygulama kodu
+// P-13.5 – Son yeşil commit'ten bu yana değişen uygulama kodu, P-13.9 – değişen sınıf
 package com.muhammedsabri.agent.explore;
 
 import java.io.IOException;
@@ -95,11 +95,24 @@ public record ChangedCode(String diff, Set<String> areas, String note) {
 		Set<String> areas = new LinkedHashSet<>();
 		List<String> files = diff.lines().filter(line -> line.startsWith(FILE_LINE)).toList();
 		for (String file : files) {
-			String name = file.substring(file.lastIndexOf('/') + 1);
-			AREAS.entrySet().stream().filter(entry -> name.contains(entry.getKey())).findFirst()
-					.ifPresent(entry -> areas.add(entry.getValue()));
+			String area = areaOf(file.substring(file.lastIndexOf('/') + 1));
+			if (area != null) {
+				areas.add(area);
+			}
 		}
 		return areas;
+	}
+
+	// Sınıfın gereksinim alanı ("TRD"), bilinmiyorsa null.
+	public static String areaOf(String className) {
+		return AREAS.entrySet().stream().filter(entry -> className.contains(entry.getKey())).map(Map.Entry::getValue)
+				.findFirst().orElse(null);
+	}
+
+	// className: paketiyle birlikte. Silinen dosya değişmiş sayılmaz, ona test yazılamaz.
+	public boolean touches(String className) {
+		String file = FILE_LINE + "src/main/java/" + className.replace('.', '/') + ".java";
+		return diff.lines().anyMatch(file::equals);
 	}
 
 	// LLM'e diff'in başı verilir. Verilen alanların dosyaları öne alınır, yoksa büyük bir değişiklikte ilgili dosya

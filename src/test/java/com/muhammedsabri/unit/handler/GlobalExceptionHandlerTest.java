@@ -1,4 +1,4 @@
-// P-1.3 – Hata yapısı, P-5.9 – validasyon listesi ve pasif hesap, P-6.7 – servis alan hatası ve sorgu parametreleri, P-7.6 – eşzamanlı değişiklik
+// P-1.3 – Hata yapısı, P-5.9 – validasyon listesi ve pasif hesap, P-6.7 – servis alan hatası ve sorgu parametreleri, P-7.6 – eşzamanlı değişiklik, P-13.9 – adlarda gereksinim numarası
 package com.muhammedsabri.unit.handler;
 
 import static org.hamcrest.Matchers.allOf;
@@ -65,7 +65,7 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	@DisplayName("Hata yapısı: kayıt bulunamadı 404 ve 1001 kodu döner")
+	@DisplayName("NFR-API-02 kayıt bulunamadı 404 ve 1001 kodu döner")
 	void kayitBulunamadiDoner404() throws java.lang.Exception {
 		mockMvc.perform(get("/fake/not-found"))
 				.andExpect(status().isNotFound())
@@ -83,7 +83,7 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	@DisplayName("Hata yapısı: kayıt çakışması 409 döner, açıklama yoksa genel mesaj kullanılır")
+	@DisplayName("NFR-API-02 kayıt çakışması 409 döner, açıklama yoksa genel mesaj kullanılır")
 	void cakismaDoner409() throws java.lang.Exception {
 		mockMvc.perform(get("/fake/conflict"))
 				.andExpect(status().isConflict())
@@ -93,7 +93,7 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	@DisplayName("Hata yapısı: iş kuralı ihlali 422 döner")
+	@DisplayName("NFR-API-02 iş kuralı ihlali 422 döner")
 	void isKuraliIhlaliDoner422() throws java.lang.Exception {
 		mockMvc.perform(get("/fake/business-rule"))
 				.andExpect(status().isUnprocessableEntity())
@@ -117,7 +117,7 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	@DisplayName("Hata yapısı: bozuk JSON gövdesi 400 döner")
+	@DisplayName("NFR-API-09 bozuk JSON gövdesi 400 döner")
 	void bozukJsonDoner400() throws java.lang.Exception {
 		mockMvc.perform(post("/fake/validate").contentType(MediaType.APPLICATION_JSON).content("{bozuk"))
 				.andExpect(status().isBadRequest())
@@ -125,7 +125,7 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	@DisplayName("Hata yapısı: yetki reddi 500 değil 403 döner")
+	@DisplayName("NFR-API-02 yetki reddi 500 değil 403 döner")
 	void yetkiReddiDoner403() throws java.lang.Exception {
 		mockMvc.perform(get("/fake/denied"))
 				.andExpect(status().isForbidden())
@@ -134,7 +134,7 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	@DisplayName("Hata yapısı: kimlik doğrulama hatası 500 değil 401 döner")
+	@DisplayName("NFR-API-02 kimlik doğrulama hatası 500 değil 401 döner")
 	void kimlikDogrulamaHatasiDoner401() throws java.lang.Exception {
 		mockMvc.perform(get("/fake/unauthenticated"))
 				.andExpect(status().isUnauthorized())
@@ -153,7 +153,7 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	@DisplayName("Hata yapısı: beklenmeyen hata 500 döner ve iç mesajı sızdırmaz")
+	@DisplayName("NFR-SEC-07 beklenmeyen hata 500 döner ve iç mesajı sızdırmaz")
 	void beklenmeyenHataDoner500VeMesajiGizler() throws java.lang.Exception {
 		mockMvc.perform(get("/fake/boom"))
 				.andExpect(status().isInternalServerError())
@@ -163,7 +163,7 @@ class GlobalExceptionHandlerTest {
 	}
 
 	@Test
-	@DisplayName("Hata yapısı: desteklenmeyen HTTP metodu 500'e dönmez, 405 kalır")
+	@DisplayName("NFR-API-09 desteklenmeyen HTTP metodu 500'e dönmez, 405 kalır")
 	void desteklenmeyenMetotKalir405() throws java.lang.Exception {
 		mockMvc.perform(post("/fake/not-found"))
 				.andExpect(status().isMethodNotAllowed())

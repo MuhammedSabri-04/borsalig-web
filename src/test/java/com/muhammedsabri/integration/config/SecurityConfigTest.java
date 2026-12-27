@@ -1,4 +1,4 @@
-// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri, P-7.7 – portföy adresleri belgesi, P-8.7 – lig adresleri belgesi, P-9.6 – izleme listesi, alarm ve bildirim adresleri belgesi, P-10.6 – duyuru, yönetim ve rapor adresleri belgesi, P-11.4 – React'in sayfa adresleri, P-11.7 – emir listesinin status parametresi
+// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri, P-7.7 – portföy adresleri belgesi, P-8.7 – lig adresleri belgesi, P-9.6 – izleme listesi, alarm ve bildirim adresleri belgesi, P-10.6 – duyuru, yönetim ve rapor adresleri belgesi, P-11.4 – React'in sayfa adresleri, P-11.7 – emir listesinin status parametresi, P-13.9 – adlarda gereksinim numarası
 package com.muhammedsabri.integration.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -143,7 +143,7 @@ class SecurityConfigTest {
 	// Test sırasında React derlenmiş olmayabilir (index.html yoktur, cevap 404 olur). Bu yüzden cevaba değil,
 	// adrese hangi sınıfın baktığına bakılır.
 	@Test
-	@DisplayName("AC-11.4 sayfa adresine SpaConfig'in çözücüsü bakar")
+	@DisplayName("AC-11.4 / NFR-SEC-03 sayfa adresine tokensız da SpaConfig'in çözücüsü bakar")
 	void sayfaAdresineSpaConfigBakar() throws Exception {
 		Object handler = mockMvc.perform(get("/ligler/1")).andReturn().getHandler();
 

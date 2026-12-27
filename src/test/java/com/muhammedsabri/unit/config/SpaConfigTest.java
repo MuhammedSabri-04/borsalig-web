@@ -1,4 +1,4 @@
-// P-11.4 – Hangi adreste dosya, hangisinde React'in sayfası, hangisinde 404
+// P-11.4 – Hangi adreste dosya, hangisinde React'in sayfası, hangisinde 404, P-13.9 – adlarda gereksinim numarası
 package com.muhammedsabri.unit.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,14 +35,14 @@ class SpaConfigTest {
 	}
 
 	@Test
-	@DisplayName("AC-11.4 var olan dosya olduğu gibi döner")
+	@DisplayName("AC-11.4 / NFR-WEB-01 var olan dosya olduğu gibi döner")
 	void dosya() {
 		assertThat(donenDosya("assets/index-abc.js")).isEqualTo("index-abc.js");
 	}
 
 	@ParameterizedTest(name = "/{0}")
 	@ValueSource(strings = { "kayit", "ligler/1", "ligler/1/", "apiler" })
-	@DisplayName("AC-11.4 sayfa adresi yenilenince index.html döner")
+	@DisplayName("AC-11.4 / NFR-WEB-01 sayfa adresi yenilenince index.html döner")
 	void sayfaAdresi(String adres) {
 		assertThat(donenDosya(adres)).isEqualTo("index.html");
 	}
@@ -56,13 +56,13 @@ class SpaConfigTest {
 
 	@ParameterizedTest(name = "/{0}")
 	@ValueSource(strings = { "assets/eski.js", "olmayan.png", ".env" })
-	@DisplayName("AC-11.4 eksik dosyanın yerine index.html dönmez")
+	@DisplayName("AC-11.4 / NFR-WEB-01 eksik dosyanın yerine index.html dönmez")
 	void eksikDosya(String adres) {
 		assertThat(donenDosya(adres)).isNull();
 	}
 
 	@Test
-	@DisplayName("AC-11.4 React derlenmemişse sayfa adresi bulunamaz, hata vermez")
+	@DisplayName("AC-11.4 / NFR-WEB-01 React derlenmemişse sayfa adresi bulunamaz, hata vermez")
 	void reactDerlenmemis() throws IOException {
 		Files.delete(folder.resolve("index.html"));
 
