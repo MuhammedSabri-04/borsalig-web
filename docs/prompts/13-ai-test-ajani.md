@@ -568,6 +568,11 @@ geri alınmayacak küçük bir kimlik değişikliği main'e gönderilir, onarım
 1. Demo hatası: unit, integration ve E2E testlerinin kaçırdığı, sabit senaryoların yakaladığı gerçekçi bir hata bulunur.
    demo/ai-hata dalında durur, main'e girmez. Bütün testlerin gerçekten yeşil kaldığı ve 5. aşamanın kırıldığı PR ile
    doğrulanır. Böyle bir hata bulunamazsa bu açıkça yazılır ve kullanıcıyla başka bir demo seçilir.
+   Seçilen hata (28 Ara): lig kurulurken yasaklı adlar src/main/resources/yasakli-lig-adlari.txt'den
+   ClassPathResource(...).getFile() ile okunur. Testler derlenmiş klasörü çalıştırdığı için dosya diskte vardır. Jar'da dosya
+   arşivin içindedir, getFile() FileNotFoundException verir ve lig kurulamaz (500). Özelliğin kendi unit testi de vardır ve geçer.
+   Doğrusu getContentAsString() ya da getInputStream()'dir. Önce projenin kopyasında denenir: unit, integration, E2E yeşil; lig kuran 3 senaryo (5, 6, 7) RED.
+   İkinci demo dalı demo/test-bozuk: bir testin beklenen değeri bozulur, raporda "test değişmiş" görünür. İkisi de birleştirilmez.
 2. docs/ai-agent.md: gerçek limitler, LLM'e giden metinler, ölçülen süreler, demo adımları.
 3. PLAN.md, README izlenebilirlik satırı, hoca-sorulari.md (yer tutucu cevapları dahil), AGENTS.md komutları.
 ```
@@ -683,6 +688,18 @@ A, B ve C aynı anda, D ve E aynı anda çalıştı; tek başına daha kısa sü
 
 Üçünde de test dosyalarına dokunulmadı, raporların hiçbirinde LLM anahtarı yok.
 
+**Demo hatasının denemesi (28 Ara, P-13.13 1. adım):** Bu bilgisayarda, projenin kopyalarında, pipeline'daki komutlarla, gerçek Gemini ile.
+
+| Aşama | Hatalı kod (`getFile()`) | Süre |
+|---|---|---|
+| Unit | 340/340 yeşil, özelliğin kendi testi dahil | 53 sn |
+| Integration | 423/423 yeşil | 177 sn |
+| E2E | 32/32 yeşil, tarayıcıdan lig kuruluyor | 163 sn (iki parça aynı anda) |
+| 5a, jar'a karşı | **Çıkış kodu 1.** Senaryo 5, 6, 7 ve 10 RED, keşif de iki hedefte aynı 500'ü buldu | 102 sn |
+| 5a, satır `getContentAsString()` ile düzeltilince | Çıkış kodu 0, 10 senaryo yeşil | 92 sn |
+
+LLM nedeni logdan ve farktan doğru yazdı: `allowedName` metodu dosyayı `getFile()` ile okuyor, jar içinde dosya yolu yok. Çıktılarda anahtar, şifre ve JWT secret yok.
+
 **E2E onarımı denemeleri (27 Ara, P-13.12 1. adım):** Bu bilgisayarda, projenin kopyalarında, gerçek Chrome, PostgreSQL ve Gemini Flash-Lite ile. Önce ilgili aşama gerçekten kırıldı, sonra ajan o raporlarla çalıştı.
 
 | Ne değiştirildi | Java'nın kararı | Süre | Sonuç |
@@ -745,5 +762,5 @@ PR'da tek satır değişti, beklenen sonuç aynı kaldı. Workflow'da düzeltme 
 | 27 Ara | P-13.9 | Claude Opus 5.6 (Claude Code) | `testwriter/` paketi: `GapFinder` (PIT raporu), `RuleGap` (eksik test analizi), `CodeCheck` (yasak kod), `TestExam` (sınav), `WrongValues` (API testinde yanlış beklenen değerler), `TestWriter` (LLM, en fazla 3 deneme), `Maven` (anahtarsız süreç); `WriteTests` komutu ve `WrittenTestsReport`. Kök `pom.xml`'e `mutasyon` profili. 22 test metoduna gereksinim numarası, NFR-WEB-01. 119 yeni ajan testi. PIT (`testwriter`, `WriteTests`, `WrittenTestsReport`; geçici kopya): 467 bozmadan önce 408'i, eksik testler eklenince 473'ün 446'sı yakalandı. Sınav önce elle yazılmış 9 unit ve 4 API testiyle denendi: iyi testler geçti, kötülerin hepsi doğru nedenle elendi | SectorServiceImpl testi ilk gerçek denemede 3 kez elendi: örnek test, en çok ortak sınıf kullanan testten seçildi; hata mesajının metni denetlenmez oldu; stack trace satırları çıkarıldı. API sınavı uygulamayı dört kez açıyordu (236 sn), tekrarlar yanlış değerli kopyalarla aynı çalışmaya alındı (92 sn) ve sabit ad kullanan test de yakalanır oldu. 2,00 / 2.0 farkı şüphe sayılmıyor. PIT, anahtarları gizleyen satırın hiçbir testle denenmediğini gösterdi, `MavenTest`'e miras testi eklendi. JavaParser Türkçe Windows'ta `int`'i `ınt` yazıyordu, düzeltildi | 6a56610 |
 | 27 Ara | P-13.10 | Claude Opus 5.6 (Claude Code) | Önce ayrı dosya (`ai-test-yazari.yml`, K22): GitHub'da denendi, PR #2'yi açtı. Sonra K23 ile `pipeline.yml`'in içine 5b olarak taşındı: `yazar-kontrol`, `test-yazari`, `test-pr` işleri, Deploy'un yeni koşulu. Ajanda `GEMINI_RPM`, önce kural boşlukları, şüphe için GitHub uyarısı, `WiderTests` | Kullanıcının itirazı: şüphe canlıya çıktıktan sonra öğreniliyordu. PR #2'nin iki unit testi integration'da denenen davranışa yazılmıştı. LLM'e test adlarını vermek yetmedi, kodlarını veren ayrı soru eklendi. Tek denemede Gemini'nin 503'ü yüzünden soru cevapsız kalınca üç denemeye çıkarıldı ve raporda gösterildi | 6c764e3, 48acfd1 |
 | 27 Ara | P-13.11 | Claude Opus 5.6 (Claude Code) | `repair-tests` komutu ve `repair/` paketi: `BrokenTestFinder`, `Classifier`, `RuleChanges` (gereksinim metninin git'teki eski hâli), `ExpectationGuard` (beklenti koruması), `RepairExam`, `TestRepairer`, `CauseFinder`; `BrokenTestsReport`. P-13.9'dan ortak parçalar `TestRun`, `ProjectSources`, `Git`, `OutputFolder` olarak ayrıldı. 54 yeni ajan testi | Beklentiyi dolaylı değiştirmenin yolları (yerel değişken, `if (false)`, başka sınıftan `assertThat`) sonradan kapatıldı. Gerçek denemede ad değişikliğinin arkasındaki hata bulundu ama nedeni sorulmuyordu, eklendi. Rapor değişmeyen satırları da gösteriyordu, sadece farkı gösteren biçime geçildi | f838dd3 |
-| 28 Ara | P-13.11 | Claude Opus 5.6 (Claude Code) | Beşinci durum "test değişmiş": `TestEdits`, `Classifier`'da ayırma, raporda "Değişen testler" bölümü. 6 yeni ajan testi | Beklenen değeri elle bozulan test "kod bozulmuş" görünüyordu. Silinen hazırlık metodu ilk hâlde görülmüyordu, eklendi | |
+| 28 Ara | P-13.11 | Claude Opus 5.6 (Claude Code) | Beşinci durum "test değişmiş": `TestEdits`, `Classifier`'da ayırma, raporda "Değişen testler" bölümü. 6 yeni ajan testi | Beklenen değeri elle bozulan test "kod bozulmuş" görünüyordu. Silinen hazırlık metodu ilk hâlde görülmüyordu, eklendi | e4c24d3 |
 | 27–28 Ara | P-13.12 | Claude Opus 5.6 (Claude Code) | `TestIdChanges` (kimlik farkı), `TestIdRepairer` (eşlemeyi LLM söyler, dosyayı Java değiştirir), E2E ayırma ve sınavı, aynı numaralı testler. `pipeline.yml`: üç aşamada rapor saklama, `kirilan-test` ve `onarim-pr` işleri. GitHub'da PR #4'ü açtı. Ajanın 462 testi Windows'ta ve Linux'ta geçiyor | Gerçek denemeler gösterdi, düzeltildi: ortak sınıftaki kimlikte kırılan testler sınava girmiyordu; silinen düğmenin testleri boşuna tekrarlanıyordu (297 → 14 sn); LLM ortak sabiti değiştirmek istiyordu; kimliği yardımcı metotla kullanan dosya sınanmadan "3 kez geçti" yazılıyordu | 5d47545, 4817d8a, c095164, 49e9b15 |
