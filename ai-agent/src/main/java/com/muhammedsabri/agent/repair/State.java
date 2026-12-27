@@ -1,9 +1,11 @@
-// P-13.11 – Kırılan testin dört durumu (NFR-CI-10)
+// P-13.11 – Kırılan testin durumu (NFR-CI-10)
 package com.muhammedsabri.agent.repair;
 
 public enum State {
 	UNSTABLE("Kararsız"),
 	CODE_BROKEN("Kod bozulmuş"),
+	// Bu değişiklikte düzenlenmiş ya da yeni eklenmiş test tutmuyor.
+	TEST_CHANGED("Test değişmiş"),
 	TEST_OUTDATED("Test uyumsuz"),
 	RULE_CHANGED("Gereksinim değişmiş");
 
@@ -13,7 +15,7 @@ public enum State {
 		this.label = label;
 	}
 
-	// İlk ikisinde teste dokunulmaz.
+	// İlk üçünde teste dokunulmaz.
 	public boolean isRepairable() {
 		return this == TEST_OUTDATED || this == RULE_CHANGED;
 	}

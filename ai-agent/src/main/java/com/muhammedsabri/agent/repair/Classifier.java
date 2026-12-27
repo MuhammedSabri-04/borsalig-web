@@ -3,7 +3,14 @@ package com.muhammedsabri.agent.repair;
 
 import com.muhammedsabri.agent.repair.BrokenTest.Kind;
 
-public record Classifier(RuleChanges changes) {
+public record Classifier(RuleChanges changes, TestEdits edits) {
+
+	Verdict verdictOf(BrokenTest broken) {
+		State state = stateOf(broken);
+		String edit = state == State.CODE_BROKEN && broken.kind() == Kind.FAILED && !broken.test().method().isEmpty()
+				? edits.of(broken.test()) : "";
+		return edit.isEmpty() ? new Verdict(broken, state) : new Verdict(broken, State.TEST_CHANGED, edit);
+	}
 
 	// Sıra önemlidir. Emin olunamayan her durum "kod bozulmuş"tur: teste dokunulmaz, bir insan bakar.
 	State stateOf(BrokenTest broken) {

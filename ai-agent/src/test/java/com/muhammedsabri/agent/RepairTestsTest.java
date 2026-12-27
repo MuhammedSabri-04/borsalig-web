@@ -44,25 +44,13 @@ class RepairTestsTest {
 	@BeforeEach
 	void createProject() throws Exception {
 		project = new FakeProject(folder);
-		git("init", "-q");
-		git("add", ".");
-		git("commit", "-q", "-m", "ilk");
-		baseSha = git("rev-parse", "HEAD");
+		project.git("init", "-q");
+		baseSha = project.commit();
 	}
 
 	@AfterEach
 	void projectIsUnchanged() {
 		assertEquals(FakeProject.CODE, project.read(FakeProject.TEST));
-	}
-
-	private String git(String... args) throws Exception {
-		List<String> command = new ArrayList<>(List.of("git", "-c", "user.name=test", "-c", "user.email=test@example.com", "-c",
-				"core.autocrlf=false", "-c", "commit.gpgsign=false"));
-		command.addAll(List.of(args));
-		Process process = new ProcessBuilder(command).directory(folder.toFile()).redirectErrorStream(true).start();
-		String text = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
-		assertEquals(0, process.waitFor(), text);
-		return text;
 	}
 
 	private String repair() {
@@ -155,6 +143,54 @@ class RepairTestsTest {
 		assertTrue(report.contains("OrderServiceImpl komisyonu iki kez düşüyor."), report);
 		assertTrue(lastQuestion().contains("ERROR komisyon hesaplanamadı"));
 		assertTrue(output.toString(StandardCharsets.UTF_8).contains("::warning title=Kırılan test::1 kod bozulmuş. Olası neden: "));
+	}
+
+	// Son yeşil çalışmada test 98997 bekliyordu, bugün 98998 bekliyor.
+	private void editTest() throws Exception {
+		project.write(FakeProject.TEST, FakeProject.CODE.replace("98998", "98997"));
+		baseSha = project.commit();
+		project.write(FakeProject.TEST, FakeProject.CODE);
+		failsWith("beklenen 98998 gelen 98997");
+	}
+
+	@Test
+	@DisplayName("NFR-CI-10 testin kendisi değiştiyse rapor farkını gösterir, teste dokunulmaz")
+	void showsEditedTest() throws Exception {
+		editTest();
+		project.commit();
+		llm.says("Testin beklediği değer komisyonla uyuşmuyor.");
+		String report = repair();
+		assertFalse(isRepaired());
+		assertEquals(1, llm.questions().size());
+		assertTrue(report.contains("✏️ Test değişmiş | OrderServiceImplTest: buys | "), report);
+		assertTrue(report.contains("```diff\n- assertThat(service.buy(7L)).isEqualTo(\"98997\");\n+ assertThat(service.buy(7L)).isEqualTo(\"98998\");\n```"), report);
+		assertTrue(report.contains("Uygulama kodu (`src/main`, `frontend/src`) aynı"), report);
+		assertTrue(lastQuestion().contains("+ assertThat(service.buy(7L)).isEqualTo(\"98998\");"), lastQuestion());
+		assertTrue(lastQuestion().contains("Uygulama kodu değişmedi."), lastQuestion());
+		assertTrue(output.toString(StandardCharsets.UTF_8).contains("::warning title=Kırılan test::1 test değişmiş. Olası neden: "));
+	}
+
+	@Test
+	@DisplayName("NFR-CI-10 kod da değiştiyse rapor suçu teste atmaz")
+	void showsEditedTestAndCode() throws Exception {
+		editTest();
+		project.write("src/main/java/com/muhammedsabri/service/impl/OrderServiceImpl.java", "class OrderServiceImpl {\n\tint rate;\n}\n");
+		project.commit();
+		llm.says("x");
+		String report = repair();
+		assertTrue(report.contains("✏️ Test değişmiş"), report);
+		assertTrue(report.contains("Uygulama kodu da değişti: hangisinin yanlış olduğuna gereksinime bakarak karar ver."), report);
+		assertTrue(lastQuestion().contains("int rate;"), lastQuestion());
+	}
+
+	@Test
+	@DisplayName("NFR-CI-10 gereksinimle birlikte düzenlenen test gereksinim değişmiş sayılır")
+	void changedRuleComesBeforeEditedTest() throws Exception {
+		editTest();
+		project.write("docs/requirements.md", project.read("docs/requirements.md").replace("| Alım | — | Komisyon binde 1", "| Alım | — | Komisyon binde 2"));
+		project.commit();
+		llm.goesDown();
+		assertTrue(repair().contains("🔧 Gereksinim değişmiş | OrderServiceImplTest: buys"));
 	}
 
 	@Test
@@ -310,11 +346,10 @@ class RepairTestsTest {
 					}
 				}
 				""");
-		git("add", "frontend", "src");
-		git("commit", "-q", "-m", "sayfa");
-		baseSha = git("rev-parse", "HEAD");
+		project.git("add", "frontend");
+		baseSha = project.commit();
 		project.write(PAGE, page);
-		git("commit", "-q", "-a", "--allow-empty", "-m", "arayüz");
+		project.git("commit", "-q", "-a", "--allow-empty", "-m", "arayüz");
 	}
 
 	// Yeni kimlik testte yazınca geçer, beklenen değer yanlış yapılınca kırılır.

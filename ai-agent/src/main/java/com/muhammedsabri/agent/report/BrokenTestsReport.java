@@ -19,13 +19,15 @@ public final class BrokenTestsReport {
 
 	private static final int NAMES = 5;
 	private static final int FAILURE_LIMIT = 400;
+	private static final int EDIT_LIMIT = 2_000;
 
 	private BrokenTestsReport() {
 	}
 
-	// note: gereksinimin eski metni neden okunamadı, okunduysa null. cause: teste dokunulmayanların nedeni, yoksa null.
-	// llm: hiç sorulmadıysa null.
-	public static String markdown(List<Verdict> verdicts, Found found, String note, Cause cause, List<Repair> repairs, LlmGateway llm) {
+	// note: gereksinimin eski metni neden okunamadı, okunduysa null. isCodeChanged: uygulama ya da arayüz kodu da değişti mi.
+	// cause: teste dokunulmayanların nedeni, yoksa null. llm: hiç sorulmadıysa null.
+	public static String markdown(List<Verdict> verdicts, Found found, String note, boolean isCodeChanged, Cause cause,
+			List<Repair> repairs, LlmGateway llm) {
 		StringBuilder page = new StringBuilder("## Kırılan testler\n\n");
 		if (verdicts.isEmpty()) {
 			page.append("Kırılan test bulunamadı: proje derleniyor ve raporlarda kırılan test yok. Aşama başka bir nedenle durmuş.\n\n");
@@ -47,6 +49,7 @@ public final class BrokenTestsReport {
 			page.append("Aynı gereksinimin bu testleri denenmedi (sınır aşıldı ya da sayfalar derlenmemiş): ")
 					.append(ReportWriter.text(String.join(", ", found.untried()))).append("\n\n");
 		}
+		edits(page, verdicts, isCodeChanged);
 		cause(page, cause);
 		repairs(page, repairs);
 		if (llm != null) {
@@ -84,8 +87,23 @@ public final class BrokenTestsReport {
 		return switch (state) {
 			case UNSTABLE -> "🟡";
 			case CODE_BROKEN -> "🔴";
+			case TEST_CHANGED -> "✏️";
 			case TEST_OUTDATED, RULE_CHANGED -> "🔧";
 		};
+	}
+
+	private static void edits(StringBuilder page, List<Verdict> verdicts, boolean isCodeChanged) {
+		// Ortak bir satır birden çok testi kırabilir, farkı bir kez gösterilir.
+		Map<String, List<Verdict>> edits = verdicts.stream().filter(each -> !each.edit().isEmpty())
+				.collect(Collectors.groupingBy(each -> each.edit() + each.broken().test().file(), LinkedHashMap::new, Collectors.toList()));
+		if (edits.isEmpty()) {
+			return;
+		}
+		page.append("### Değişen testler\n\nBu testler son yeşil çalışmadan bu yana düzenlenmiş ya da yeni eklenmiş. Ajan onlara dokunmadı. ")
+				.append(isCodeChanged ? "Uygulama kodu da değişti: hangisinin yanlış olduğuna gereksinime bakarak karar ver.\n\n"
+						: "Uygulama kodu (`src/main`, `frontend/src`) aynı, neden büyük olasılıkla testteki değişiklik.\n\n");
+		edits.values().forEach(group -> page.append("**").append(ReportWriter.text(names(group))).append("**\n\n```diff\n")
+				.append(Prompts.shorten(group.getFirst().edit().strip(), EDIT_LIMIT).replace("```", "'''")).append("\n```\n\n"));
 	}
 
 	private static void cause(StringBuilder page, Cause cause) {

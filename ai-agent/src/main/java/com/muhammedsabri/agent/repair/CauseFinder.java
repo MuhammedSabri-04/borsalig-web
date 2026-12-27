@@ -45,7 +45,8 @@ public record CauseFinder(Requirements requirements, ChangedCode changes, TestId
 		List<BrokenTest> tests = verdicts.stream().limit(TESTS).map(Verdict::broken).toList();
 		String broken = verdicts.stream().limit(TESTS)
 				.map(each -> each.state() + ": " + each.broken().name() + " (" + each.broken().test().displayName() + ")\n"
-						+ each.broken().failure()).collect(Collectors.joining("\n\n"))
+						+ each.broken().failure() + (each.edit().isEmpty() ? "" : "\nTestin bu değişiklikte değişen satırları:\n" + each.edit()))
+				.collect(Collectors.joining("\n\n"))
 				+ suspects.stream().map(Repair::note).distinct().map(note -> "\n\n" + note).collect(Collectors.joining());
 		Set<String> rules = Stream.concat(tests.stream(), suspects.stream().flatMap(each -> Stream
 				.concat(each.file().outdated().stream(), each.file().rewritten().stream()))).limit(TESTS)
@@ -58,7 +59,8 @@ public record CauseFinder(Requirements requirements, ChangedCode changes, TestId
 		boolean isPage = suspects.stream().anyMatch(each -> each.file().type() == Type.E2E)
 				|| tests.stream().anyMatch(each -> BrokenFile.typeOf(each.test().file()) == Type.E2E);
 		Set<String> areas = rules.stream().map(rule -> rule.replaceAll("^N?FR-|-\\d+$", "")).collect(Collectors.toSet());
-		return mask.apply(Prompts.brokenTests(broken, codes, texts, log,
-				Prompts.shorten((isPage ? ids.diff() + "\n" : "") + changes.diffStartingWith(areas), DIFF_LIMIT)));
+		String diff = (isPage ? ids.diff() + "\n" : "") + changes.diffStartingWith(areas);
+		return mask.apply(Prompts.brokenTests(broken, codes, texts, log, diff.isBlank() && changes.note() == null && ids.diff().isBlank()
+				? "Uygulama kodu değişmedi." : Prompts.shorten(diff, DIFF_LIMIT)));
 	}
 }

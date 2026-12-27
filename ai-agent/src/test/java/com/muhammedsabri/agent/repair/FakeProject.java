@@ -3,6 +3,7 @@ package com.muhammedsabri.agent.repair;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -59,6 +60,25 @@ public class FakeProject implements Build {
 				""");
 		write("src/main/java/com/muhammedsabri/service/impl/OrderServiceImpl.java", "class OrderServiceImpl {\n}\n");
 		write(TEST, CODE);
+	}
+
+	public String git(String... args) throws Exception {
+		List<String> command = new ArrayList<>(List.of("git", "-c", "user.name=test", "-c", "user.email=test@example.com", "-c",
+				"core.autocrlf=false", "-c", "commit.gpgsign=false"));
+		command.addAll(List.of(args));
+		Process process = new ProcessBuilder(command).directory(root.toFile()).redirectErrorStream(true).start();
+		String text = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+		if (process.waitFor() != 0) {
+			throw new IllegalStateException(text);
+		}
+		return text;
+	}
+
+	// Projenin o anki hâlini commit'ler, numarasını döndürür.
+	public String commit() throws Exception {
+		git("add", "docs", "src");
+		git("commit", "-q", "--allow-empty", "-m", "değişiklik");
+		return git("rev-parse", "HEAD");
 	}
 
 	@Override

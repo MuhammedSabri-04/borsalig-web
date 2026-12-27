@@ -27,6 +27,7 @@ import com.muhammedsabri.agent.repair.Repair;
 import com.muhammedsabri.agent.repair.RepairExam;
 import com.muhammedsabri.agent.repair.RepairPlan;
 import com.muhammedsabri.agent.repair.RuleChanges;
+import com.muhammedsabri.agent.repair.TestEdits;
 import com.muhammedsabri.agent.repair.TestIdChanges;
 import com.muhammedsabri.agent.repair.TestIdRepairer;
 import com.muhammedsabri.agent.repair.TestRepairer;
@@ -64,7 +65,7 @@ class RepairTests {
 		TestIdChanges ids = TestIdChanges.since(project, options.baseSha());
 
 		Found found = new BrokenTestFinder(project, build, ruleChanges, ids).find(options.reports(), options.evidence());
-		RepairPlan plan = RepairPlan.of(project, found, ruleChanges, ids);
+		RepairPlan plan = RepairPlan.of(project, found, ruleChanges, ids, new TestEdits(project, options.baseSha()));
 		List<Verdict> verdicts = plan.verdicts();
 		BrokenTestsReport.lines(verdicts).forEach(out::println);
 
@@ -108,10 +109,11 @@ class RepairTests {
 			out.println("Olası neden (LLM'in yorumu): " + (cause.note() == null ? cause.text() : "sorulamadı, " + cause.note()));
 		}
 
+		boolean isCodeChanged = !changes.diff().isBlank() || !ids.diff().isBlank();
 		Map<String, String> files = new LinkedHashMap<>();
 		repairs.stream().filter(Repair::isDone).forEach(each -> files
 				.put(project.relativize(each.file().file()).toString().replace('\\', '/'), each.code()));
-		output.write(files, mask.apply(BrokenTestsReport.markdown(verdicts, found, ruleChanges.note(), cause, repairs, llm)),
+		output.write(files, mask.apply(BrokenTestsReport.markdown(verdicts, found, ruleChanges.note(), isCodeChanged, cause, repairs, llm)),
 				options.summary());
 		out.println("Yazıldı: " + files.size() + " onarılmış test ve " + output);
 		warn(verdicts, cause, repairs);

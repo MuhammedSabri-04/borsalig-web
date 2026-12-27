@@ -1,4 +1,4 @@
-// P-13.11 – Kırılan testi bulma ve beş ayırma kuralının testleri
+// P-13.11 – Kırılan testi bulma ve ayırma kurallarının testleri
 package com.muhammedsabri.agent.repair;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,7 +46,7 @@ class BrokenTestFinderTest {
 		Requirements now = Requirements.of(List.of("| FR-TRD-01 | Alım | — | Komisyon binde 2 | — |", "| FR-TRD-02 | Satım | — | Aynı | B |",
 				"| FR-TRD-03 | Yeni | — | Yeni kural | — |"), "yeni");
 		TestCase test = new TestCase(Path.of("ATest.java"), "ATest", "a", "", rule == null ? Set.of() : Set.of(rule), "");
-		return new Classifier(RuleChanges.between(old, now)).stateOf(new BrokenTest(test, kind, "", "", hasPassed, Set.of()));
+		return new Classifier(RuleChanges.between(old, now), null).stateOf(new BrokenTest(test, kind, "", "", hasPassed, Set.of()));
 	}
 
 	@Test

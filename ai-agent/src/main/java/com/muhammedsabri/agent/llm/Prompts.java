@@ -262,6 +262,10 @@ public final class Prompts {
 
 			- "Kod bozulmuş": hatayı uygulamanın kodunda ara. Neden değişen kodda görünüyorsa sınıfı, metodu ve satırın ne yaptığını \
 			söyle. Testi değiştirmeyi önerme, gereksinim aynı.
+			- "Test değişmiş": testin kendisi bu değişiklikte düzenlendi ya da yeni eklendi, değişen satırları hatasının altındadır. \
+			Beklediği değer gereksinime uyuyor mu, ona bak. Uygulama kodu değişmediyse neden testtedir. \
+			Hangi satırın değiştiğini ve testi neden kırdığını yaz, orada dur. "Güncellenmeli" gibi bir öneri yazma: değişikliğin mi \
+			beklenen değerin mi yanlış olduğuna insan karar verir.
 			- "Kararsız": test tekrar edilince geçti. Saat, sıra, ortak veri ya da bekleme süresi gibi bir neden ara.
 			- Görünmüyorsa "Neden verilerden anlaşılmıyor" yaz ve ilk bakılacak yeri söyle. Görmediğin kodu görmüş gibi anlatma.
 			- Düzeltme kodu, başlık ve liste yazma.

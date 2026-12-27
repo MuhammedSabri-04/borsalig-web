@@ -33,9 +33,8 @@ public record RepairPlan(List<Verdict> verdicts, List<List<BrokenFile>> jobs, Li
 
 	private static final String SHARED = "support/E2ETest.java";
 
-	public static RepairPlan of(Path project, Found found, RuleChanges changes, TestIdChanges ids) {
-		Classifier classifier = new Classifier(changes);
-		List<Verdict> verdicts = found.tests().stream().map(each -> new Verdict(each, classifier.stateOf(each))).toList();
+	public static RepairPlan of(Path project, Found found, RuleChanges changes, TestIdChanges ids, TestEdits edits) {
+		List<Verdict> verdicts = found.tests().stream().map(new Classifier(changes, edits)::verdictOf).toList();
 		Map<Path, List<Verdict>> byFile = verdicts.stream()
 				.collect(Collectors.groupingBy(each -> each.broken().test().file(), LinkedHashMap::new, Collectors.toList()));
 		List<BrokenFile> notCompiled = new ArrayList<>();
