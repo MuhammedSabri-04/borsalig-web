@@ -22,7 +22,7 @@ public final class WrittenTestsReport {
 					.append("Birleştirmeden önce beklenen değerlerin gereksinimde yazdığını kontrol et.\n\n")
 					.append("| Test | Tür | Kapattığı boşluk | Sınav |\n|---|---|---|---|\n");
 			passed.forEach(each -> ReportWriter.row(page, each.className(), isApi(each) ? "API" : "Unit",
-					each.gap().closedBy(each.attempts().getLast()), each.attempts().getLast().message()));
+					each.gap().closedBy(each.attempts().getLast()) + (each.note() == null ? "" : ", " + each.note()), each.attempts().getLast().message()));
 			page.append('\n');
 			if (passed.stream().anyMatch(WrittenTestsReport::isApi)) {
 				page.append("API testinin boşluğunu LLM önerdi. Sınav denetimlerin çalıştığını gösterir, doğru durumu denediğini ")

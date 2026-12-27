@@ -2,13 +2,21 @@
 package com.muhammedsabri.agent.testwriter;
 
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 // className: paketiyle birlikte. isChanged: dosya son yeşil commit'ten bu yana değişti.
 public record CodeGap(String className, String method, List<Mutant> mutants, boolean isChanged) implements Gap {
 
 	public String simpleName() {
 		return className.substring(className.lastIndexOf('.') + 1);
+	}
+
+	// numbers: çıkarılacak bozmaların sırası, 0'dan başlar.
+	public CodeGap without(Set<Integer> numbers) {
+		return new CodeGap(className, method, IntStream.range(0, mutants.size()).filter(i -> !numbers.contains(i))
+				.mapToObj(mutants::get).toList(), isChanged);
 	}
 
 	// Bozmalardan en az birinin satırına hiçbir test uğramıyor.

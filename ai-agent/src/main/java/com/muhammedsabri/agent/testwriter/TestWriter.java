@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BiFunction;
@@ -53,7 +54,7 @@ public class TestWriter {
 	private static final String UNIT_TESTS = "src/test/java/com/muhammedsabri/unit/service";
 	private static final String SUPPORT = "src/test/java/com/muhammedsabri/support";
 	private static final List<String> API_BASES = List.of("TradingIntegrationTest.java", "AuthIntegrationTest.java", "TestData.java");
-	private static final Pattern API_TEST = Pattern.compile("extends (Trading|Auth)IntegrationTest\\b");
+	static final Pattern API_TEST = Pattern.compile("extends (Trading|Auth)IntegrationTest\\b");
 
 	private static final Pattern CODE_BLOCK = Pattern.compile("```(?:java)?\\s*\\R(.*?)```", Pattern.DOTALL);
 
@@ -71,6 +72,7 @@ public class TestWriter {
 	private final Requirements requirements;
 	private final TestCatalog tests;
 	private final LlmGateway llm;
+	private final WiderTests widerTests;
 	private final BiFunction<String, Gap, ExamResult> exam;
 
 	public TestWriter(Path project, Requirements requirements, TestCatalog tests, LlmGateway llm,
@@ -80,10 +82,30 @@ public class TestWriter {
 		this.requirements = requirements;
 		this.tests = tests;
 		this.llm = llm;
+		this.widerTests = new WiderTests(sources, requirements, tests, llm);
 		this.exam = exam;
 	}
 
 	public WrittenTest write(Gap gap) {
+		if (!(gap instanceof CodeGap inCode)) {
+			return writeFor(gap, null);
+		}
+		Map<Integer, String> caught;
+		try {
+			caught = widerTests.catching(inCode);
+		} catch (LlmLimitReached | LlmUnavailable | RequestFailed e) {
+			return writeFor(gap, "integration testleriyle karşılaştırılamadı: " + e.getMessage());
+		}
+		CodeGap left = inCode.without(caught.keySet());
+		if (left.mutants().isEmpty()) {
+			return new WrittenTest(gap, freeName(gap), null, List.of(), "Zaten deneniyor: "
+					+ caught.values().stream().distinct().collect(Collectors.joining(", ")), true);
+		}
+		return writeFor(left, null);
+	}
+
+	// warning: geçen testin yanına yazılacak not, yoksa null.
+	private WrittenTest writeFor(Gap gap, String warning) {
 		String name = freeName(gap);
 		String rules = gap instanceof RuleGap ? Prompts.API_TEST_WRITER : Prompts.TEST_WRITER;
 		String question = switch (gap) {
@@ -113,7 +135,7 @@ public class TestWriter {
 			attempts.add(result);
 			if (result.isPassed()) {
 				return new WrittenTest(gap, name, "// P-13.9 – AI ajanı yazdı: " + oneLine(gap.closedBy(result)) + "\n" + code, attempts,
-						null, false);
+						warning, false);
 			}
 			lastCode = code;
 			lastTry = Prompts.failedTest(code, result.message(), advice(result));
@@ -173,9 +195,7 @@ public class TestWriter {
 	private String question(CodeGap gap, String name) {
 		Path file = fileOf(gap.className());
 		List<String> lines = read(file).lines().toList();
-		String mutants = gap.mutants().stream()
-				.map(mutant -> "- " + lines.get(mutant.line() - 1).strip() + "   → " + mutant.change().replaceAll("[\\w/]+/(\\w+)", "$1"))
-				.collect(Collectors.joining("\n"));
+		String mutants = gap.mutants().stream().map(mutant -> "- " + mutant.describe(lines)).collect(Collectors.joining("\n"));
 		Path example = exampleFor(gap);
 		return Prompts.gap(name, "Metot: " + gap.method() + "\n" + mutants, Prompts.shorten(withoutImports(file), CLASS_LIMIT),
 				typesIn(projectImports(file)), requirementsOf(gap), example.getFileName().toString(),

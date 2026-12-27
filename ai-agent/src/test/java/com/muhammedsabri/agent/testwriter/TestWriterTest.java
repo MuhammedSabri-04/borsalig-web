@@ -26,8 +26,10 @@ import com.muhammedsabri.agent.analysis.TestCatalog;
 import com.muhammedsabri.agent.explore.Requirements;
 import com.muhammedsabri.agent.llm.Prompts;
 import com.muhammedsabri.agent.llm.ScriptedLlm;
+import com.muhammedsabri.agent.report.WrittenTestsReport;
 import com.muhammedsabri.agent.testwriter.ExamResult.Outcome;
 
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 
@@ -35,6 +37,7 @@ class TestWriterTest {
 
 	private static final String CODE = "package com.muhammedsabri.ai;\nclass SectorServiceImplSaveTest { }";
 	private static final Mutant MUTANT = new Mutant(7, "removed call to com/muhammedsabri/model/Sector::setName", false);
+	private static final Mutant OTHER = new Mutant(8, "replaced return value with null", false);
 	private static final CodeGap GAP = new CodeGap("com.muhammedsabri.service.impl.SectorServiceImpl", "save", List.of(MUTANT),
 			false);
 	private static final ExamResult PASSED = new ExamResult(Outcome.PASSED, "", List.of(MUTANT));
@@ -70,7 +73,7 @@ class TestWriterTest {
 				class UzunServiceImplTest { @InjectMocks Object benzerOrnek; String uzun = "%s"; }
 				""".formatted("x".repeat(50)));
 		write("src/test/java/com/muhammedsabri/unit/service/KisaServiceImplTest.java", "class KisaServiceImplTest { @InjectMocks Object kisaOrnek; }");
-		write("src/test/java/com/muhammedsabri/unit/service/MocksuzServiceImplTest.java", "mock yok");
+		write("src/test/java/com/muhammedsabri/unit/service/MocksuzServiceImplTest.java", "class MocksuzServiceImplTest { }");
 		write("src/main/java/com/muhammedsabri/controller/impl/SectorControllerImpl.java", """
 				package com.muhammedsabri.controller.impl;
 				import com.muhammedsabri.dto.DtoSectorIU;
@@ -90,17 +93,21 @@ class TestWriterTest {
 					private void gizliYardimci() { }
 				}
 				""");
+		write("src/test/java/com/muhammedsabri/integration/ShortTest.java", "class ShortTest extends AuthIntegrationTest { @Test void a() { } }");
+	}
+
+	private void writeSectorApiTest() throws IOException {
 		write("src/test/java/com/muhammedsabri/integration/SectorControllerTest.java", """
 				class SectorControllerTest extends TradingIntegrationTest {
 					@Test @DisplayName("FR-MKT-09 sektör eklenir") void adds() { mevcutTestinKodu(); }
 				}
 				""");
-		write("src/test/java/com/muhammedsabri/integration/ShortTest.java", "class ShortTest extends AuthIntegrationTest { @Test void a() { } }");
 	}
 
 	@Test
 	@DisplayName("NFR-CI-09 kural boşluğunda LLM mevcut testleri, adresleri ve temel sınıfın yardımcılarını görür")
-	void givesApiContext() {
+	void givesApiContext() throws Exception {
+		writeSectorApiTest();
 		ScriptedLlm llm = new ScriptedLlm()
 				.calls(ScriptedLlm.call("write_test", Map.of("code", CODE.replace("SectorServiceImplSaveTest", "FrMkt09ApiTest"))));
 		// Metindeki satır sonu ve ters bölü, yorumun arkasına kod ekletemez.
@@ -129,6 +136,7 @@ class TestWriterTest {
 	@Test
 	@DisplayName("NFR-CI-09 örnek API testi: gereksinimi en çok deneyen, yoksa aynı alandan, o da yoksa en kısası")
 	void choosesApiExample() throws Exception {
+		writeSectorApiTest();
 		assertEquals("SectorControllerTest.java", apiExample("FR-MKT-09"));
 		// Hiç denenmeyen gereksinim: aynı alanın testi, daha kısa olan ShortTest'ten önce gelir.
 		write("src/test/java/com/muhammedsabri/integration/OrderControllerTest.java",
@@ -188,9 +196,50 @@ class TestWriterTest {
 	}
 
 	@Test
+	@DisplayName("NFR-CI-09 bozmaların hepsini integration testi yakalıyorsa test yazılmaz, nedeni o testin adıdır")
+	void skipsGapCaughtByWiderTest() throws Exception {
+		writeSectorApiTest();
+		ScriptedLlm llm = new ScriptedLlm().calls(caught(1), caught(2));
+		WrittenTest test = write(new CodeGap(GAP.className(), "save", List.of(MUTANT, OTHER), false), llm);
+		assertTrue(test.isSkipped());
+		assertEquals("Zaten deneniyor: SectorControllerTest#adds", test.note());
+		assertEquals(2, ((CodeGap) test.gap()).mutants().size(), "Raporda boşluğun tamamı görünmeli");
+		assertEquals(1, llm.questions().size(), "Test istenmemeli");
+	}
+
+	@Test
+	@DisplayName("NFR-CI-09 bozmaların bir kısmı yakalanıyorsa test sadece kalanlar için istenir ve sınanır")
+	void writesOnlyForWhatIsLeft() throws Exception {
+		writeSectorApiTest();
+		ScriptedLlm llm = new ScriptedLlm().calls(caught(1)).calls(ScriptedLlm.call("write_test", Map.of("code", CODE)));
+		WrittenTest test = write(new CodeGap(GAP.className(), "save", List.of(MUTANT, OTHER), true), llm, PASSED);
+		assertTrue(test.isPassed());
+		assertEquals(new CodeGap(GAP.className(), "save", List.of(OTHER), true), test.gap());
+		assertFalse(question(llm, 1).contains("Sector::setName"), question(llm, 1));
+		assertTrue(question(llm, 1).contains("replaced return value with null"), question(llm, 1));
+	}
+
+	@Test
+	@DisplayName("NFR-CI-09 integration testleriyle karşılaştırılamazsa test yine yazılır, bu yanında söylenir")
+	void writesWithWarningWhenComparisonFails() throws Exception {
+		writeSectorApiTest();
+		WrittenTest test = write(new ScriptedLlm().says("bilmem").calls(ScriptedLlm.call("write_test", Map.of("code", CODE))), PASSED);
+		assertTrue(test.isPassed());
+		assertEquals(GAP, test.gap());
+		assertEquals("integration testleriyle karşılaştırılamadı: LLM sonucu araçla bildirmedi", test.note());
+		String report = WrittenTestsReport.markdown(List.of(test), ScriptedLlm.gateway(1, new ScriptedLlm()));
+		assertTrue(report.contains("fark edilmeyen 1 bozmayı yakalar, integration testleriyle karşılaştırılamadı: LLM"), report);
+	}
+
+	private static ToolExecutionRequest caught(int mutation) {
+		return ScriptedLlm.call("report_caught", Map.of("caught", List.of(
+				Map.of("mutation", mutation, "test", "SectorControllerTest#adds", "check", "mevcutTestinKodu()"))));
+	}
+
+	@Test
 	@DisplayName("NFR-CI-09 sınıfın kendi testi varsa örnek odur")
 	void prefersOwnTestAsExample() throws Exception {
-		write("src/test/java/com/muhammedsabri/unit/service/SectorServiceImplTest.java", "@InjectMocks kendi testi " + "x".repeat(99));
+		write("src/test/java/com/muhammedsabri/unit/service/SectorServiceImplTest.java", "class SectorServiceImplTest { @InjectMocks Object a; } // kendi testi " + "x".repeat(99));
 		ScriptedLlm llm = new ScriptedLlm().calls(ScriptedLlm.call("write_test", Map.of("code", CODE)));
 		write(llm, PASSED);
 		assertTrue(question(llm, 0).contains("kendi testi"));
@@ -313,8 +362,8 @@ class TestWriterTest {
 	@Test
 	@DisplayName("NFR-CI-09 aynı metot için daha önce eklenen testin adı kullanılmaz")
 	void choosesFreeName() throws Exception {
-		write("src/test/java/com/muhammedsabri/ai/SectorServiceImplSaveTest.java", "eski");
-		write("src/test/java/com/muhammedsabri/ai/SectorServiceImplSave2Test.java", "eski");
+		write("src/test/java/com/muhammedsabri/ai/SectorServiceImplSaveTest.java", "class SectorServiceImplSaveTest { }");
+		write("src/test/java/com/muhammedsabri/ai/SectorServiceImplSave2Test.java", "class SectorServiceImplSave2Test { }");
 		assertEquals("SectorServiceImplSave3Test", write(new ScriptedLlm()).className());
 	}
 
@@ -329,7 +378,7 @@ class TestWriterTest {
 	private TestWriter writer(List<ExamResult> results, ScriptedLlm... models) {
 		Deque<ExamResult> left = new ArrayDeque<>(results);
 		return new TestWriter(project, Requirements.read(project.resolve("docs/requirements.md")),
-				TestCatalog.read(project.resolve("src/test/java/com/muhammedsabri/integration")), ScriptedLlm.gateway(20, models),
+				TestCatalog.read(project.resolve("src/test/java")), ScriptedLlm.gateway(20, models),
 				(code, gap) -> {
 					examined.add(code);
 					return left.remove();

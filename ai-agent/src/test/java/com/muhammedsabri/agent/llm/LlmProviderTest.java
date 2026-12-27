@@ -87,6 +87,30 @@ class LlmProviderTest {
 	}
 
 	@Test
+	@DisplayName("NFR-CI-07 GEMINI_RPM Gemini'nin istek ve token sınırını aynı oranda küçültür, Groq'unki değişmez")
+	void sharesGeminiLimit() {
+		Map<String, String> env = new HashMap<>(KEYS);
+		assertEquals(15, LlmProvider.from(env).getFirst().requestsPerMinute());
+		int requests = 0;
+		int tokens = 0;
+		for (String share : List.of("10", "5")) {
+			env.put("GEMINI_RPM", share);
+			LlmProvider gemini = LlmProvider.from(env).getFirst();
+			assertEquals(Integer.parseInt(share), gemini.requestsPerMinute());
+			requests += gemini.requestsPerMinute();
+			tokens += gemini.tokensPerMinute();
+			assertEquals(10, LlmProvider.from(env).getLast().requestsPerMinute());
+			assertEquals(8_000, LlmProvider.from(env).getLast().tokensPerMinute());
+		}
+		assertEquals(15, requests);
+		assertTrue(tokens > 249_000 && tokens <= 250_000, "İki pay birlikte sınırı aşmamalı: " + tokens);
+		for (String wrong : List.of("0", "16", "-5", "on", "5.5")) {
+			env.put("GEMINI_RPM", wrong);
+			assertTrue(assertThrows(AgentException.class, () -> LlmProvider.from(env)).getMessage().startsWith("GEMINI_RPM"));
+		}
+	}
+
+	@Test
 	@DisplayName("NFR-CI-07 gerçek istemciler kendiliğinden tekrar denemez: her deneme bizim sınırımızdan sayılır")
 	void libraryDoesNotRetry() throws Exception {
 		try (FakeServer server = new FakeServer(call -> new Reply(503, "{\"error\":{\"message\":\"yogun\"}}"))) {

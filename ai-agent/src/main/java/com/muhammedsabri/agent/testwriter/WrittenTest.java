@@ -3,7 +3,8 @@ package com.muhammedsabri.agent.testwriter;
 
 import java.util.List;
 
-// code: sınavı geçen test, geçen yoksa null. attempts: bütün denemeler, sırayla. note: test neden yazılamadı, yazıldıysa null.
+// code: sınavı geçen test, geçen yoksa null. attempts: bütün denemeler, sırayla. note: test neden yazılamadı; yazıldıysa okuyanın
+// bilmesi gereken bir şey, yoksa null.
 // isSkipped: LLM boşluğu önemsiz ya da zaten denenmiş buldu, note gerekçesidir.
 public record WrittenTest(Gap gap, String className, String code, List<ExamResult> attempts, String note, boolean isSkipped) {
 

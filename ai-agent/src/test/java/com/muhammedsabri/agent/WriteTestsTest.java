@@ -59,9 +59,9 @@ class WriteTestsTest {
 	}
 
 	@Test
-	@DisplayName("NFR-CI-09 kod ve kural boşlukları sırayla denenir, geçen testler ve rapor klasöre yazılır, proje değişmez")
+	@DisplayName("NFR-CI-09 önce kural, sonra kod boşlukları denenir, geçen testler ve rapor klasöre yazılır, proje değişmez")
 	void writesPassingTests() throws Exception {
-		ScriptedLlm llm = new ScriptedLlm().says("eksik test önerisi yok").calls(unit("ASaveTest")).calls(api("FrMkt02ApiTest", "status().isOk()"))
+		ScriptedLlm llm = new ScriptedLlm().says("eksik test önerisi yok").calls(api("FrMkt02ApiTest", "status().isOk()")).calls(unit("ASaveTest"))
 				.calls(ScriptedLlm.call("skip_gap", Map.of("reason", "Sadece @Slf4j ile log yazıyor"))).calls(unit("CSaveTest"));
 
 		run(llm, "--summary=" + project.resolve("ozet.md"));
@@ -76,6 +76,8 @@ class WriteTestsTest {
 		assertTrue(printed().contains("Boşluklar: 4 sınıfta fark edilmeyen bozma, 1 gereksinimde denenmeyen durum" + System.lineSeparator()), printed());
 		assertTrue(printed().contains("  PASSED: 3 kez geçti, 1 bozmanın 1 tanesini yakaladı"), printed());
 		assertTrue(printed().contains("  Gerek görülmedi: Sadece @Slf4j"), printed());
+		assertTrue(printed().indexOf("Deneniyor: FR-MKT-02") < printed().indexOf("Deneniyor: A#save"), printed());
+		assertFalse(printed().contains("::warning"), "Şüphe yokken uyarı çıkmamalı");
 		assertFalse(printed().contains("D#save"), "Bir çalışmada en fazla 3 test yazılır");
 		String report = Files.readString(project.resolve("target/ai-tests/report.md"));
 		assertTrue(report.contains("| ASaveTest | Unit | A#save içinde fark edilmeyen 1 bozmayı yakalar | 3 kez geçti, 1 bozmanın 1 tanesini yakaladı |"), report);
@@ -90,15 +92,20 @@ class WriteTestsTest {
 	}
 
 	@Test
-	@DisplayName("NFR-CI-09 sağlam kodda tutmayan beklenti raporda şüphe olarak yazılır, test verilmez")
+	@DisplayName("NFR-CI-09 sağlam kodda tutmayan beklenti raporda şüphe, GitHub'da uyarı olur; test verilmez")
 	void reportsSuspicion() throws Exception {
-		ScriptedLlm llm = new ScriptedLlm().says("yok").calls(unit("ASaveTest")).calls(unit("ASaveTest"));
-		healthy = "<testcase name='a'><failure type='org.opentest4j.AssertionFailedError' message='beklenen 409, gelen 200'/></testcase>";
+		ScriptedLlm llm = new ScriptedLlm().says("yok").calls(ScriptedLlm.call("skip_gap", Map.of("reason", "deneniyor")))
+				.calls(unit("ASaveTest")).calls(unit("ASaveTest"));
+		healthy = "<testcase name='a'><failure type='org.opentest4j.AssertionFailedError' message='%100 beklenen 409, gelen 200'/></testcase>";
 		run(llm);
 		String report = Files.readString(project.resolve("target/ai-tests/report.md"));
 		assertTrue(report.contains("Bu çalışmada sınavı geçen test yok."), report);
 		assertTrue(report.contains("### 🟡 Şüpheler"), report);
-		assertTrue(report.contains("| a: org.opentest4j.AssertionFailedError beklenen 409, gelen 200 |"), report);
+		assertTrue(report.contains("| a: org.opentest4j.AssertionFailedError %100 beklenen 409, gelen 200 |"), report);
+		List<String> warnings = printed().lines().filter(line -> line.startsWith("::warning")).toList();
+		assertEquals(1, warnings.size(), printed());
+		assertTrue(warnings.getFirst().startsWith("::warning title=Test yazarı şüphesi::A#save"), warnings.toString());
+		assertTrue(warnings.getFirst().endsWith("AssertionFailedError %25100 beklenen 409, gelen 200"), warnings.toString());
 		assertFalse(report.contains("API testinin boşluğunu"), report);
 		assertFalse(Files.exists(project.resolve("target/ai-tests/src")));
 	}

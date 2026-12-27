@@ -23,6 +23,9 @@ public final class LlmProvider {
 
 	private static final String GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta";
 	private static final String GROQ_URL = "https://api.groq.com/openai/v1";
+	// Hesabın sınırı (AI Studio sayfasından).
+	private static final int GEMINI_RPM = 15;
+	private static final int GEMINI_TPM = 250_000;
 	private static final Duration CHAT_TIMEOUT = Duration.ofSeconds(20);
 	private static final Duration CAREFUL_TIMEOUT = Duration.ofSeconds(40);
 
@@ -68,10 +71,22 @@ public final class LlmProvider {
 	private static LlmProvider gemini(Map<String, String> env, String url) {
 		String key = key(env, "GEMINI_API_KEY");
 		String model = env.getOrDefault("GEMINI_MODEL", "gemini-3.5-flash-lite");
+		int requests = geminiShare(env.get("GEMINI_RPM"));
 		return new LlmProvider("Gemini", "GEMINI_API_KEY", key, model,
 				gemini(url, key, model, GeminiThinkingLevel.MEDIUM, CHAT_TIMEOUT),
-				gemini(url, key, model, GeminiThinkingLevel.HIGH, CAREFUL_TIMEOUT), modelList(url, "x-goog-api-key", key), 15,
-				250_000);
+				gemini(url, key, model, GeminiThinkingLevel.HIGH, CAREFUL_TIMEOUT), modelList(url, "x-goog-api-key", key),
+				requests, GEMINI_TPM / GEMINI_RPM * requests);
+	}
+
+	// Pipeline'da test ajanı ve test yazarı aynı anahtarı aynı anda kullanır, dakikadaki sınırı bölüşürler (K23).
+	private static int geminiShare(String value) {
+		if (value == null || value.isBlank()) {
+			return GEMINI_RPM;
+		}
+		if (!value.matches("[1-9]|1[0-5]")) {
+			throw new AgentException("GEMINI_RPM 1 ile " + GEMINI_RPM + " arasında olmalı: " + value);
+		}
+		return Integer.parseInt(value);
 	}
 
 	// Kütüphane düşünme düzeyini istek bazında değiştirmiyor, bu yüzden her düzey ayrı nesnedir.

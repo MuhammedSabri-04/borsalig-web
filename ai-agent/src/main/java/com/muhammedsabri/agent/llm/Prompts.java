@@ -132,6 +132,19 @@ public final class Prompts {
 			Bozmaları yakalamak hiçbir gereksinimi korumuyorsa test yazma, skip_gap aracıyla nedenini tek Türkçe cümleyle bildir.
 			""" + DATA_RULE;
 
+	public static final String WIDER_TESTS = """
+			Sen BorsaLig'in test denetçisisin. BorsaLig, Spring Boot ile yazılmış bir sanal hisse alım satım uygulamasıdır. Bir \
+			servis metodunun satırları tek tek bozuldu, unit testler bunu fark etmedi. Integration ve E2E testleri bu ölçüme \
+			katılmadı. Her bozma için bak: bu testlerden biri o bozma yapılınca kırılır mı? Kırılanları report_caught aracıyla bildir.
+
+			- Test bozmayı ancak iki şart birlikte sağlanırsa yakalar: gönderdiği istek bozulan satırdan geçer ve bir denetimi, bozma \
+			yapılınca değişen değeri ya da durumu okur.
+			- Testin adına değil koduna bak. Değeri istekte göndermek onu denetlemek değildir.
+			- check alanına o denetimi testin kodundan aynen kopyala, ör. jsonPath("$.data.name").value("A"). Java bu metni testin \
+			kodunda arar, bulamazsa cevabını saymaz.
+			- Emin olmadığın bozmayı yazma. Hiçbiri yakalanmıyorsa boş liste gönder.
+			""" + DATA_RULE;
+
 	public static final String API_TEST_WRITER = """
 			Sen BorsaLig'in test yazarısın. BorsaLig, Spring Boot ile yazılmış bir sanal hisse alım satım uygulamasıdır. Bir kabul \
 			kriterinin bir parçasını hiçbir test denemiyor görünüyor. Onu gerçek API ve gerçek PostgreSQL ile deneyen bir \
@@ -182,6 +195,10 @@ public final class Prompts {
 		return "Yazacağın sınıf: paket com.muhammedsabri.ai, ad " + className + "\n\n" + data("fark edilmeyen bozmalar", mutants)
 				+ data("bozulan sınıf", code) + data("sınıfın kullandığı proje sınıfları", usedTypes)
 				+ data("bu alanın gereksinimleri", requirements) + data("örnek test: " + exampleName, example);
+	}
+
+	public static String widerTests(String mutants, String methods, String tests) {
+		return data("bozmalar", mutants) + data("bozulan metot", methods) + data("integration ve E2E testleri", tests);
 	}
 
 	public static String failedTest(String code, String reason, String advice) {

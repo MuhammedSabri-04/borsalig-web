@@ -1,10 +1,13 @@
 name: CI/CD Pipeline
+run-name: ${{ github.event_name == 'workflow_dispatch' && 'Test yazarı (elle başlatıldı)' || '' }}
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  # Actions sayfasındaki "Run workflow" düğmesi. Sadece test yazarını (5b) çalıştırır, diğer aşamalar atlanır.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,6 +16,7 @@ permissions:
 jobs:
   build:
     name: 1 - Build
+    if: github.event_name != 'workflow_dispatch'    # atlanınca ona bağlı aşamalar da atlanır
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -160,13 +164,15 @@ jobs:
   # Canlıya çıkacak jar burada gerçek bir PostgreSQL ile, ci profiliyle açılır ve AI ajanı onu API'sinden dener.
   # Canlı veritabanıyla bağlantısı yoktur.
   ai-agent-test:
-    name: 5 - AI Agent Test
+    name: 5a - AI Agent Test
     needs: e2e-test
     runs-on: ubuntu-latest
     timeout-minutes: 6              # ajan kendisi 2 dakikada durur, bu sınır takılırsa diye
     permissions:
       contents: read
       actions: read               # son yeşil çalışmayı GitHub'a sormak için
+    outputs:
+      deploy: ${{ steps.son-yesil.outputs.deploy }}
     services:
       # GitHub bu container'ı adımlardan önce açar, sağlıklı olmasını bekler ve aşama bitince siler. Her çalışma boş başlar.
       postgres:
@@ -236,23 +242,36 @@ jobs:
           echo "::error::Uygulama $NEDEN, logunun sonu aşağıda"
           tail -n 60 app.log
           exit 1
-      # Ajan, testlerden en son geçen koddan beri değişen yerlere öncelik verir.
-      - name: Son yeşil çalışmanın commit'ini bul
+      # Ajan, testlerden en son geçen koddan beri değişen yerlere öncelik verir. Sadece testler değiştiyse canlıya gidecek yeni
+      # bir şey yoktur, Deploy atlanır. Emin olunamazsa deploy yapılır.
+      - name: Son yeşil çalışmanın commit'ini bul, deploy gerekli mi bak
         id: son-yesil
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pipeline.yml/runs?branch=main&event=push&status=success&per_page=1" \
             --jq '.workflow_runs[0].head_sha // empty' || true)
-          # Cevap gelmediyse veya commit bu geçmişte yoksa bir önceki commit'le karşılaştırılır.
-          git cat-file -e "${SHA:-yok}^{commit}" 2>/dev/null || SHA=$(git rev-parse HEAD~1)
+          DEPLOY=true
+          if git cat-file -e "${SHA:-yok}^{commit}" 2>/dev/null; then
+            DEGISEN=$(git diff --no-renames --name-only "$SHA" HEAD)
+            TEST_DISI=$(git diff --no-renames --name-only "$SHA" HEAD -- . ':(exclude)src/test')
+            if [ -n "$DEGISEN" ] && [ -z "$TEST_DISI" ]; then DEPLOY=false; fi
+          else
+            # Cevap gelmedi veya commit bu geçmişte yok: ajan bir önceki commit'le karşılaştırır.
+            SHA=$(git rev-parse HEAD~1)
+          fi
           echo "Karşılaştırılan commit: $(git log -1 --format='%h %s' "$SHA")"
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "deploy=$DEPLOY" >> "$GITHUB_OUTPUT"
+          if [ "$DEPLOY" = false ] && [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "⏭️ Deploy atlanacak: son yeşil çalışmadan ($(git rev-parse --short "$SHA")) beri sadece src/test/ değişti, uygulama aynı." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       # Çıkış kodu aşamanın sonucudur: 0 temiz, 1 kesin hata bulundu, 2 ajan çalışamadı. 1 ve 2'de Deploy başlamaz.
       - name: AI test ajanı
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}      # anahtarları sadece bu adım görür
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_RPM: 10             # hesabın sınırı dakikada 15 istek, kalan 5'i test yazarının (5b)
           BASE_SHA: ${{ steps.son-yesil.outputs.sha }}
         # summary: ajanın yazdığı özet bu çalışmanın GitHub sayfasında görünür.
         run: |
@@ -268,12 +287,206 @@ jobs:
             app.log
           if-no-files-found: ignore    # uygulama hiç başlamadıysa dosya olmaz
 
-  # Sadece main'e push'ta çalışır, PR'da atlanır.
+  # Test yazarı (5b): eksik testleri bulur, yazar, sınar. AI Agent Test (5a) ile aynı anda çalışır, Deploy ikisini de bekler.
+  # Hatası deploy'u durdurmaz ve çalışmayı kırmızı yapmaz (continue-on-error). PR çalışmasında yoktur.
+  yazar-kontrol:
+    name: 5b - Test yazarı gerekli mi?
+    needs: e2e-test
+    # Elle başlatmada E2E atlanmıştır. !cancelled() yazılmasa GitHub bu işi de atlardı.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push' && needs.e2e-test.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read               # yeşil çalışmaların listesi
+      pull-requests: read         # açık ajan PR'ı var mı
+    outputs:
+      calis: ${{ steps.karar.outputs.calis }}
+      taban: ${{ steps.karar.outputs.taban }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Karar ver
+        id: karar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Ajanın PR'ı dalının adından tanınır. Fork'tan gelen aynı adlı dal sayılmaz.
+          # GitHub cevap vermezse iş burada kırılır: "PR yok" sanıp ikincisini açmaktan iyidir.
+          ACIK=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq 'map(select((.head.ref | startswith("ai-test/")) and .head.repo.full_name == .base.repo.full_name)) | .[0].html_url // empty')
+
+          # Taban: bu commit'ten önceki son yeşil commit. Bulunamazsa bir önceki commit.
+          YESILLER=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pipeline.yml/runs?branch=main&event=push&status=success&per_page=20" \
+            --jq '.workflow_runs[].head_sha')
+          TABAN=""
+          for ADAY in $YESILLER; do
+            if [ "$ADAY" != "$GITHUB_SHA" ] && git merge-base --is-ancestor "$ADAY" HEAD 2>/dev/null; then
+              TABAN=$ADAY
+              break
+            fi
+          done
+          TABAN=${TABAN:-$(git rev-parse HEAD~1)}
+
+          # Ajanın PR'ı sadece test ekler. Onu birleştirmek burada "değişmedi" sayılır, yeni bir PR'a yol açmaz.
+          DEGISEN=$(git diff --name-only "$TABAN" HEAD -- src/main docs/requirements.md)
+
+          if [ -n "$ACIK" ]; then
+            CALIS=false
+            NEDEN="Açık bir ajan PR'ı var, önce onu birleştir veya kapat: $ACIK"
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            CALIS=true
+            NEDEN="Elle başlatıldı"
+          elif [ -n "$DEGISEN" ]; then
+            CALIS=true
+            NEDEN="Son yeşil çalışmadan beri uygulama kodu veya gereksinimler değişti"
+          else
+            CALIS=false
+            NEDEN="Son yeşil çalışmadan beri src/main ve docs/requirements.md değişmedi"
+          fi
+
+          {
+            echo "calis=$CALIS"
+            echo "taban=$TABAN"
+          } >> "$GITHUB_OUTPUT"
+          echo "Taban: $(git log -1 --format='%h %s' "$TABAN")"
+          echo "Değişen dosyalar: ${DEGISEN:-yok}"
+          if [ "$CALIS" = true ]; then SONUC="▶️ Test yazarı başlıyor."; else SONUC="⏭️ Test yazarı başlamadı."; fi
+          echo "$SONUC $NEDEN" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # LLM'in yazdığı kod bu işte çalışır. Bu yüzden repoya yazma izni yoktur, GitHub token'ı diskte durmaz ve LLM anahtarlarını
+  # sadece ajanın adımı görür. Ajan da testleri anahtarların bulunmadığı ayrı bir süreçte çalıştırır.
+  test-yazari:
+    name: 5b - Test Yazarı
+    needs: yazar-kontrol
+    if: ${{ !cancelled() && needs.yazar-kontrol.outputs.calis == 'true' }}
+    runs-on: ubuntu-latest            # Docker kurulu gelir: API testinin sınavı Testcontainers kullanır
+    timeout-minutes: 8                # Deploy bu işi bekler, takılırsa burada kesilir
+    continue-on-error: true
+    permissions:
+      contents: read
+    outputs:
+      sayi: ${{ steps.say.outputs.sayi }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-read-only: true       # canlıya giden jar da bu önbellekle derlenir, bu iş oraya bir şey bırakamaz
+      - name: Ajanı derle
+        run: ./mvnw -B -f ai-agent/pom.xml package -DskipTests
+      # PIT servis sınıflarını 480 yerinden tek tek bozar ve unit testleri çalıştırır. Hiçbir testin fark etmediği bozma, eksik
+      # bir testi gösterir. LLM kullanmaz.
+      - name: Mutasyon testi (PIT)
+        run: ./mvnw -B -Pmutasyon test-compile org.pitest:pitest-maven:mutationCoverage
+      # Boşlukları seçer, LLM'e test yazdırır, her testi sınavdan geçirir. Sonuç target/ai-tests klasörüne yazılır.
+      # Çıkış kodu: 0 bitti (hiç test yazılamasa da), 2 ajan çalışamadı. Şüpheyi sarı uyarı olarak yazar, deploy'u durdurmaz.
+      - name: AI test yazarı
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}      # anahtarları sadece bu adım görür
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_RPM: 5               # dakikada 15 isteğin kalan 10'u 5a'nın, ikisi aynı anda çalışır
+          TABAN: ${{ needs.yazar-kontrol.outputs.taban }}
+        run: |
+          java -jar ai-agent/target/ai-agent.jar write-tests --base-sha="$TABAN" --max-seconds=180 --summary="$GITHUB_STEP_SUMMARY"
+      - name: Testleri ve raporu sakla (PR'ı açan iş indirecek)
+        uses: actions/upload-artifact@v7
+        with:
+          name: ai-testleri
+          path: target/ai-tests
+          if-no-files-found: error    # rapor her zaman yazılır
+      - name: Yazılan testleri say
+        id: say
+        run: |
+          SAYI=$(find target/ai-tests -name '*.java' | wc -l)
+          echo "sayi=$SAYI" >> "$GITHUB_OUTPUT"
+          echo "Sınavı geçen test sınıfı: $SAYI"
+
+  # Bu işin repoya yazma izni vardır. Bu yüzden LLM anahtarı yoktur ve indirdiği kodu çalıştırmaz: Java bile kurulmaz.
+  # main'e yazmaz, ayrı bir dala yazar. Testleri main'e PR'ı birleştiren kullanıcı alır.
+  test-pr:
+    name: PR aç (ajanın testleri)
+    needs: [ai-agent-test, test-yazari]
+    # 5a kesin hata bulduysa PR açılmaz: test bozuk koda göre yazılmış olabilir. Hiç test yoksa PR da yoktur.
+    if: ${{ !cancelled() && needs.test-yazari.outputs.sayi > 0 && (github.event_name == 'workflow_dispatch' || needs.ai-agent-test.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    concurrency: ai-test-pr           # iki çalışma aynı anda PR açmasın
+    permissions:
+      contents: write                 # dalı göndermek için
+      pull-requests: write            # PR açmak için
+    env:
+      KLASOR: src/test/java/com/muhammedsabri/ai
+    steps:
+      - uses: actions/checkout@v7
+      # Reponun dışına indirilir. Denetlenmemiş bir dosya workflow'un ya da uygulama kodunun üstüne yazılamaz.
+      - uses: actions/download-artifact@v8
+        with:
+          name: ai-testleri
+          path: ${{ runner.temp }}/ai-testleri
+      - name: Gelen dosyaları denetle
+        run: |
+          GELEN="$RUNNER_TEMP/ai-testleri"
+          dur() { echo "::error::$1: $(printf '%q' "$2")"; exit 1; }
+          mkdir -p "$KLASOR"
+          while IFS= read -r -d '' YOL; do
+            if [ -L "$GELEN/$YOL" ]; then dur "Kısayol kabul edilmez" "$YOL"; fi
+            if [ "$YOL" = report.md ]; then continue; fi
+            if [[ ! "$YOL" =~ ^"$KLASOR"/[A-Za-z0-9]+\.java$ ]]; then dur "Sadece $KLASOR altındaki .java dosyaları kabul edilir" "$YOL"; fi
+            if [ -e "$YOL" ]; then dur "Bu test zaten var, üstüne yazılmaz" "$YOL"; fi
+            cp "$GELEN/$YOL" "$YOL"
+            echo "Kabul edildi: $YOL"
+          done < <(cd "$GELEN" && find . -mindepth 1 ! -type d -printf '%P\0')
+      - name: Dalı gönder, PR'ı aç
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DAL="ai-test/$GITHUB_RUN_ID"
+          # Test yazılırken başka bir çalışma PR açmış olabilir. Aynı anda en fazla bir ajan PR'ı durur.
+          ACIK=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq 'map(select((.head.ref | startswith("ai-test/")) and .head.repo.full_name == .base.repo.full_name)) | .[0].html_url // empty')
+          if [ -n "$ACIK" ]; then
+            echo "⏭️ PR açılmadı, açık bir ajan PR'ı var: $ACIK" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$DAL"
+          git add "$KLASOR"
+          SAYI=$(git diff --cached --name-only | wc -l)
+          git commit -m "AI ajanı: $SAYI yeni test"
+          git push --force origin "$DAL"      # iş yeniden çalıştırılırsa aynı dalı kullanır
+          {
+            echo "**Yapılacaklar**"
+            echo "1. **Files changed** sekmesinde testleri oku: beklenen değerler gereksinimde yazıyor mu?"
+            echo "2. Uygunsa birleştir. Testler \`main\`'de bir kez çalışır, sadece test değiştiği için canlıya deploy yapılmaz."
+            echo "3. İstemiyorsan PR'ı kapat, açık durdukça ajan yenisini yazmaz."
+            echo
+            cat "$RUNNER_TEMP/ai-testleri/report.md"
+          } > "$RUNNER_TEMP/pr.md"
+          if ! ADRES=$(gh pr create --base main --head "$DAL" --title "AI ajanı: $SAYI yeni test" --body-file "$RUNNER_TEMP/pr.md"); then
+            echo "::error::PR açılamadı. Settings > Actions > General sayfasında 'Allow GitHub Actions to create and approve pull requests' seçili mi? Seçtikten sonra sadece bu işi yeniden çalıştırmak yeter (sol listede işin yanındaki ok)."
+            exit 1
+          fi
+          echo "🧪 PR açıldı: $ADRES" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Sadece main'e push'ta çalışır, PR'da atlanır. 5b'yi bekler ama sonucuna bakmaz.
+  # !cancelled() GitHub'ın "öncekiler geçti mi" denetimini kaldırır, bu yüzden 5a'nın sonucu açıkça sorulur: önceki bir aşama
+  # kırıldıysa 5a atlanır ve sonucu "success" olmaz.
   # İmajı GHCR'a yükler, Render'a yayınlatır, canlıdaki commit'in test edilen commit olduğunu doğrular.
   deploy:
     name: 6 - Deploy
-    needs: ai-agent-test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [ai-agent-test, test-yazari]
+    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.ai-agent-test.result == 'success' && needs.ai-agent-test.outputs.deploy != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     concurrency: canli-deploy    # iki deploy aynı anda çalışmaz

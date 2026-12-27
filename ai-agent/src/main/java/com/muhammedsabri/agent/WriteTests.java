@@ -18,6 +18,7 @@ import com.muhammedsabri.agent.explore.ChangedCode;
 import com.muhammedsabri.agent.explore.Requirements;
 import com.muhammedsabri.agent.llm.LlmGateway;
 import com.muhammedsabri.agent.llm.LlmProvider;
+import com.muhammedsabri.agent.llm.Prompts;
 import com.muhammedsabri.agent.report.WrittenTestsReport;
 import com.muhammedsabri.agent.testwriter.Build;
 import com.muhammedsabri.agent.testwriter.CodeGap;
@@ -37,6 +38,7 @@ class WriteTests {
 	private static final int ASKED = 6;
 	// Kural boşlukları tek sorudan gelir, anlık bir yoğunluk hepsini yok saydırmasın.
 	private static final int FIND_ATTEMPTS = 3;
+	private static final int WARNING_LIMIT = 600;
 	private static final String TESTS = "src/test/java";
 	private static final String REPORT = "report.md";
 
@@ -71,7 +73,7 @@ class WriteTests {
 		TestExam exam = new TestExam(project, requirements, build);
 		TestWriter writer = new TestWriter(project, requirements, tests, llm, exam::take);
 		List<WrittenTest> results = new ArrayList<>();
-		for (Gap gap : alternating(inCode, inRules)) {
+		for (Gap gap : inOrder(inRules, inCode)) {
 			if (results.size() == ASKED || results.stream().filter(each -> !each.isSkipped()).count() == WRITTEN) {
 				break;
 			}
@@ -81,25 +83,25 @@ class WriteTests {
 			print(result);
 		}
 		write(results, mask.apply(WrittenTestsReport.markdown(results, llm)));
+		results.forEach(this::warn);
 	}
 
-	// Kod boşluğu kanıtlıdır, bu yüzden önce o gelir. Sırayla alınır ki iki tür de her çalışmada pay alsın.
-	private static List<Gap> alternating(List<CodeGap> inCode, List<RuleGap> inRules) {
-		List<Gap> gaps = new ArrayList<>();
-		for (int i = 0; i < Math.max(inCode.size(), inRules.size()); i++) {
-			if (i < inCode.size()) {
-				gaps.add(inCode.get(i));
-			}
-			if (i < inRules.size()) {
-				gaps.add(inRules.get(i));
-			}
-		}
+	// GitHub bu satırı çalışmanın sayfasında sarı uyarı olarak gösterir. Şüphe, PR açılmasa da görülsün.
+	private void warn(WrittenTest result) {
+		result.suspicions().forEach(each -> out.println("::warning title=Test yazarı şüphesi::" + Prompts.shorten(mask.apply(
+				result.gap() + " | " + each), WARNING_LIMIT).replace("%", "%25").replace("\r", "").replace("\n", " ")));
+	}
+
+	// Hiçbir testin denemediği davranış önce gelir. PIT sadece unit testleri çalıştırır, integration'da denenen yeri de boş sayar.
+	private static List<Gap> inOrder(List<RuleGap> inRules, List<CodeGap> inCode) {
+		List<Gap> gaps = new ArrayList<>(inRules);
+		gaps.addAll(inCode);
 		return gaps;
 	}
 
 	private void print(WrittenTest result) {
 		result.attempts().forEach(each -> out.println("  " + each.outcome() + ": " + each.message().replace("\n", " / ")));
-		out.println("  " + (result.isPassed() ? "Geçti: " + result.className() : result.isSkipped() ? "Gerek görülmedi: " + result.note()
+		out.println("  " + (result.isPassed() ? "Geçti: " + result.className() + (result.note() == null ? "" : " (" + result.note() + ")") : result.isSkipped() ? "Gerek görülmedi: " + result.note()
 				: "Yazılamadı: " + result.note()));
 	}
 
