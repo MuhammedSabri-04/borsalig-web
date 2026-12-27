@@ -5,18 +5,23 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 // diff: LLM'e verilecek metin. areas: değişen dosyaların gereksinim alanları ("TRD"), bilinmeyen dosya alan üretmez.
 // note: diff neden alınamadı, alındıysa null.
 public record ChangedCode(String diff, Set<String> areas, String note) {
 
 	private static final String FILE_LINE = "+++ b/";
+	private static final Pattern FILE_START = Pattern.compile("(?m)^(?=diff --git )");
 
 	// Sınıf adında geçen kelime → alan. Sıra önemli: PriceAlertServiceImpl alarmdır, UserAdminServiceImpl yönetimdir.
 	private static final Map<String, String> AREAS = new LinkedHashMap<>();
@@ -82,7 +87,11 @@ public record ChangedCode(String diff, Set<String> areas, String note) {
 		}
 	}
 
-	static ChangedCode of(String diff) {
+	public static ChangedCode of(String diff) {
+		return new ChangedCode(diff, areasOf(diff), null);
+	}
+
+	private static Set<String> areasOf(String diff) {
 		Set<String> areas = new LinkedHashSet<>();
 		List<String> files = diff.lines().filter(line -> line.startsWith(FILE_LINE)).toList();
 		for (String file : files) {
@@ -90,6 +99,14 @@ public record ChangedCode(String diff, Set<String> areas, String note) {
 			AREAS.entrySet().stream().filter(entry -> name.contains(entry.getKey())).findFirst()
 					.ifPresent(entry -> areas.add(entry.getValue()));
 		}
-		return new ChangedCode(diff, areas, null);
+		return areas;
+	}
+
+	// LLM'e diff'in başı verilir. Verilen alanların dosyaları öne alınır, yoksa büyük bir değişiklikte ilgili dosya
+	// kesilen kısımda kalırdı.
+	public String diffStartingWith(Set<String> first) {
+		return FILE_START.splitAsStream(diff)
+				.sorted(Comparator.comparing(file -> Collections.disjoint(areasOf(file), first)))
+				.collect(Collectors.joining());
 	}
 }

@@ -224,6 +224,16 @@ class AgentLoopTest {
 	}
 
 	@Test
+	@DisplayName("NFR-CI-07 model bir isteği cevaplayamazsa sadece o hedef biter, keşif sürer")
+	void continuesAfterFailedRequest() {
+		plan("FR-TRD-08").calls(BUY, SUSPECT).breaksJson();
+		List<GoalResult> goals = explore(30, llm).goals();
+		assertEquals(GoalResult.End.REQUEST_FAILED, goals.getFirst().end());
+		assertEquals(1, goals.getFirst().findings().size());
+		assertEquals(GoalResult.End.DONE, goals.get(1).end());
+	}
+
+	@Test
 	@DisplayName("NFR-CI-06 LLM'in \"hata var\" demesi sadece sarı bulgudur")
 	void suspicionIsYellow() {
 		plan("FR-TRD-08").calls(BUY, SUSPECT).says("Hata buldum");

@@ -1,4 +1,4 @@
-// P-13.5 – LLM'e giden bütün metinler
+// P-13.5 – LLM'e giden bütün metinler, P-13.6 – eksik test analizi ve olası neden
 package com.muhammedsabri.agent.llm;
 
 // Diff, log ve API cevapları <veri> bloklarında verilir: içlerindeki bir cümle talimat gibi yazılmış olsa bile ajanın
@@ -46,7 +46,8 @@ public final class Prompts {
 				- Önce kurala göre ne olması gerektiğini belirle, sonra dene ve karşılaştır.
 				- Düz yolu testler zaten deniyor. İlk deneme beklendiği gibi çıkınca bitirme: kuralı zorlayan en az üç farklı \
 				durum dene. Sınırın hemen altı ve üstü, işlemlerin sırasını değiştirmek, araya fiyat veya saat değişikliği koymak, \
-				aynı şeyi iki kez yapmak, aynı anda göndermek gibi.
+				aynı şeyi iki kez yapmak, aynı anda göndermek, alımda denediğini satışta \
+				da denemek gibi.
 				- En fazla %d adımın var, bir adımda en fazla %d araç çağırabilirsin. Birbirine bağlı olmayan çağrıları aynı \
 				adımda yap.
 				- Nakit, pozisyon ve sıralama hesabını Java her çağrıdan sonra kendisi denetler. Sen durumu bu hesapların bozulabileceği \
@@ -72,6 +73,40 @@ public final class Prompts {
 			+ "işlemin sonucunu gerçekten gördün? Görmediğin işlemi ve en az bir farklı sırayı (araya iptal, fiyat, saat "
 			+ "değişikliği ya da aynı anda istek koyarak) şimdi araçlarla dene. Denenecek hiçbir şey kalmadıysa sadece "
 			+ "araç cevaplarında gördüğünü yaz.";
+
+	public static final String MISSING_TESTS = """
+			Sen BorsaLig'in test inceleyicisisin. Her gereksinimin kabul kriterini denenebilir parçalara ayır (gereksinim başına \
+			en fazla 4) ve her parçayı hangi testin denediğini bul. Hepsini report_review aracıyla bildir.
+
+			- quote: parçayı kriterden birebir kopyala. Kriterde yazmayan bir beklenti ekleme.
+			- tested_by: parçanın sonucunu gerçekten denetleyen testin adı. Test sadece başka bir durumu deniyorsa bu parça için \
+			"yok" yaz. Kriterde "alım ve satım" gibi iki durum varsa ikisi de denenmiş olmalı.
+			- Kod kısaltılmışsa test adlarına güven.
+			- Her listede ortak olan kuralları parça sayma: giriş (401), yetki (403), sayfalama, alan listesi.
+			""" + DATA_RULE;
+
+	public static String testsOf(String requirement, String names, String code) {
+		return data("gereksinim", requirement) + data("testlerinin adları", names) + data("testlerinin kodu", code) + "\n";
+	}
+
+	public static final String CAUSE = """
+			Sen BorsaLig'in hata inceleyicisisin. BorsaLig, Spring Boot ile yazılmış bir hisse alım satım uygulamasıdır. \
+			Java denetimi çalışan uygulamada kesin hata buldu. Bulgulara, adımlara, loga ve değişen koda bakarak olası nedeni \
+			en fazla 3 kısa Türkçe cümleyle yaz.
+
+			- Neden değişen kodda görünüyorsa sınıfı, metodu ve satırın ne yaptığını söyle.
+			- Görünmüyorsa "Neden verilerden anlaşılmıyor" yaz ve ilk bakılacak yeri söyle. Görmediğin kodu görmüş gibi anlatma.
+			- Düzeltme kodu, başlık ve liste yazma.
+			""" + DATA_RULE;
+
+	public static String cause(String found, String log, String diff) {
+		return data("bulunan hatalar ve adımlar", found) + data("uygulamanın logu", log)
+				+ (diff.isEmpty() ? "Son değişiklik bilinmiyor.\n" : data("son yeşil çalışmadan bu yana değişen kod", diff));
+	}
+
+	public static String shorten(String text, int limit) {
+		return text.length() <= limit ? text : text.substring(0, limit) + "… (kısaltıldı)";
+	}
 
 	// Metnin içinde bloğu kapatan yazı geçerse blok erken bitmiş gibi görünürdü.
 	static String data(String name, String content) {

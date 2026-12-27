@@ -16,6 +16,7 @@ import com.muhammedsabri.agent.llm.LlmLimitReached;
 import com.muhammedsabri.agent.llm.LlmUnavailable;
 import com.muhammedsabri.agent.llm.Prompts;
 import com.muhammedsabri.agent.llm.ProviderSwitched;
+import com.muhammedsabri.agent.llm.RequestFailed;
 import com.muhammedsabri.agent.referee.Finding;
 import com.muhammedsabri.agent.referee.Referee;
 import com.muhammedsabri.agent.scenario.EndpointTable;
@@ -108,6 +109,9 @@ public class AgentLoop {
 			AiMessage answer;
 			try {
 				answer = llm.chat(messages, tools.specifications()).aiMessage();
+			} catch (RequestFailed e) {
+				end = End.REQUEST_FAILED;
+				break;
 			} catch (LlmLimitReached | LlmUnavailable e) {
 				if (turns == 0) {
 					throw e;

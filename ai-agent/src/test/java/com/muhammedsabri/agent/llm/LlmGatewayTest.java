@@ -113,11 +113,10 @@ class LlmGatewayTest {
 		assertEquals(List.of(), time.sleeps);
 	}
 
-	@ParameterizedTest
-	@CsvSource({ "404", "413" })
-	@DisplayName("NFR-CI-07 her denemede aynı cevabı alacak hata tekrar denenmez")
-	void doesNotRepeatHopelessRequest(int status) {
-		gemini.fail(status, "olmaz");
+	@Test
+	@DisplayName("NFR-CI-07 kapanmış model tekrar denenmez, hemen yedeğe geçilir")
+	void doesNotRepeatHopelessRequest() {
+		gemini.fail(404, "olmaz");
 		assertThrows(ProviderSwitched.class, () -> answer(gateway(30, 120)));
 		assertEquals(1, gemini.calls);
 	}
@@ -160,6 +159,71 @@ class LlmGatewayTest {
 		time.now += 120_000;
 		assertThrows(LlmLimitReached.class, () -> answer(gateway));
 		assertEquals(1, gemini.calls);
+	}
+
+	@Test
+	@DisplayName("NFR-CI-07 / AC-13.8 ayrılan istek ve süreye keşif dokunmaz, pay serbest kalınca kullanılır")
+	void keepsReserve() {
+		LlmGateway gateway = gateway(3, 100);
+		gateway.reserve(1, Duration.ofSeconds(15));
+		answer(gateway);
+		answer(gateway);
+		assertThrows(LlmLimitReached.class, () -> answer(gateway));
+		gateway.reserve(0, Duration.ZERO);
+		answer(gateway);
+		assertEquals(3, gemini.calls);
+
+		LlmGateway late = gateway(3, 100);
+		late.reserve(0, Duration.ofSeconds(15));
+		time.now += 86_000;
+		assertThrows(LlmLimitReached.class, () -> answer(late));
+		late.reserve(0, Duration.ZERO);
+		answer(late);
+	}
+
+	@Test
+	@DisplayName("NFR-CI-07 tek soruda model düşerse aynı soru yedeğe sorulur")
+	void asksBackup() {
+		ScriptedLlm first = new ScriptedLlm().goesDown();
+		ScriptedLlm backup = new ScriptedLlm().says("cevap");
+		assertEquals("cevap", ScriptedLlm.gateway(5, first, backup).ask("sistem", "soru").text());
+		assertEquals(first.questions(), backup.questions());
+		assertEquals(2, backup.questions().getFirst().size());
+	}
+
+	@Test
+	@DisplayName("NFR-CI-07 bozuk JSON ve büyük istek modeli bıraktırmaz, sonraki soru aynı modele gider")
+	void keepsModelAfterBadRequest() {
+		ScriptedLlm groq = new ScriptedLlm().breaksJson().says("cevap");
+		LlmGateway gateway = ScriptedLlm.gateway(5, groq);
+		assertThrows(RequestFailed.class, () -> gateway.ask("sistem", "soru"));
+		assertEquals("cevap", gateway.ask("sistem", "soru").text());
+		assertEquals(List.of(), gateway.events());
+
+		gemini.failures.add(new LangChain4jException(new HttpException(413, "Request too large")));
+		LlmGateway large = gateway(30, 200);
+		assertThrows(RequestFailed.class, () -> answer(large));
+		answer(large);
+		assertEquals(2, gemini.calls);
+	}
+
+	@Test
+	@DisplayName("NFR-CI-07 yan iş tek kez denenir, hatası modeli bıraktırmaz; geçersiz anahtar yine ajanı durdurur")
+	void sideJobKeepsModel() {
+		gemini.fail(503, "yoğun");
+		LlmGateway gateway = gateway(30, 120);
+		assertTrue(assertThrows(RequestFailed.class, () -> gateway.askOnce("sistem", "soru")).getMessage().contains("503"));
+		assertEquals(1, gemini.calls);
+		answer(gateway);
+		assertEquals(2, gemini.calls);
+		assertEquals(0, groq.calls);
+		assertEquals(2, gateway.usage().getFirst().calls());
+		gemini.fail(400, "API_KEY_INVALID");
+		assertThrows(AgentException.class, () -> gateway.askOnce("sistem", "soru"));
+
+		LlmGateway limited = gateway(1, 120);
+		limited.askOnce("sistem", "soru");
+		assertThrows(LlmLimitReached.class, () -> limited.askOnce("sistem", "soru"));
 	}
 
 	@Test

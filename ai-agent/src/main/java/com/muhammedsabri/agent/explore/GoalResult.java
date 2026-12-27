@@ -18,6 +18,7 @@ public record GoalResult(Goal goal, End end, String conclusion, List<Finding> fi
 		RED("hata bulundu"),
 		TURN_LIMIT("adım sınırı doldu"),
 		LLM_LIMIT("süre veya istek sınırı doldu"),
+		REQUEST_FAILED("model bu isteği cevaplayamadı"),
 		LLM_UNAVAILABLE("LLM'e ulaşılamadı");
 
 		private final String text;
@@ -37,10 +38,11 @@ public record GoalResult(Goal goal, End end, String conclusion, List<Finding> fi
 		return findings.stream().anyMatch(Finding::isRed);
 	}
 
+	// Yorum tek satırda yazılır: "::" ile başlayan bir satırı GitHub komut sanır.
 	@Override
 	public String toString() {
 		return "%s %s: %s [%s, %d adım, %d istek, %.1f sn]%s".formatted(isRed() ? "✗" : findings.isEmpty() ? "✓" : "?",
 				goal.requirement(), goal.attempt(), end, turns, steps.size(), millis / 1000.0,
-				conclusion.isEmpty() ? "" : "\n  Ajanın yorumu: " + conclusion);
+				conclusion.isEmpty() ? "" : "\n  Ajanın yorumu: " + conclusion.replaceAll("\\s+", " "));
 	}
 }

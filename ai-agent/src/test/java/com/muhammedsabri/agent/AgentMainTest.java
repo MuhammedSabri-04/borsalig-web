@@ -1,4 +1,4 @@
-// P-13.1 – Çıkış kodlarının ve parametrelerin testleri, P-13.2 – hatada 1 kodu, P-13.5 – LLM'siz keşif
+// P-13.1 – Çıkış kodlarının ve parametrelerin testleri, P-13.2 – hatada 1 kodu, P-13.5 – LLM'siz keşif, P-13.6 – rapor
 package com.muhammedsabri.agent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -9,16 +9,20 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import com.muhammedsabri.agent.api.FakeBorsalig;
+import com.muhammedsabri.agent.api.Json;
 import com.muhammedsabri.agent.llm.LlmProvider;
 import com.muhammedsabri.agent.llm.ScriptedLlm;
 import com.muhammedsabri.agent.scenario.BuyAndSellScenario;
@@ -32,6 +36,9 @@ class AgentMainTest {
 	private static final String TESTS = "--tests-dir=src/test/java/com/muhammedsabri/agent/analysis";
 
 	private final ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+	@TempDir
+	private Path dir;
 
 	@ParameterizedTest
 	@CsvSource(delimiter = '|', value = {
@@ -92,7 +99,8 @@ class AgentMainTest {
 	void returnsScenarioVerdict() throws Exception {
 		try (FakeServer server = new FakeServer(new FakeBorsalig())) {
 			int code = new AgentMain(Map.of("TEST_USER_PASSWORD", "sifre"), new PrintStream(output, true, StandardCharsets.UTF_8),
-					List.of(new BuyAndSellScenario()), List::of).run(new String[] { "--target=" + server.url(), REQUIREMENTS, TESTS });
+					List.of(new BuyAndSellScenario()), List::of)
+					.run(args("--target=" + server.url(), REQUIREMENTS, TESTS));
 			// Sahte uygulama emri kabul eder ama nakdi değiştirmez.
 			assertEquals(1, code, printed());
 			assertTrue(printed().contains("✗ Alım ve satım"), printed());
@@ -109,7 +117,8 @@ class AgentMainTest {
 		try (FakeServer server = new FakeServer(new FakeBorsalig());
 				FakeServer llm = new FakeServer(call -> new FakeServer.Reply(400, "{\"reason\":\"API_KEY_INVALID\"}"))) {
 			int code = new AgentMain(env, new PrintStream(output, true, StandardCharsets.UTF_8), List.of(new BuyAndSellScenario()),
-					() -> LlmProvider.from(env, llm.url(), llm.url())).run(new String[] { "--target=" + server.url(), REQUIREMENTS, TESTS });
+					() -> LlmProvider.from(env, llm.url(), llm.url()))
+					.run(args("--target=" + server.url(), REQUIREMENTS, TESTS));
 			assertEquals(2, code, printed());
 			assertTrue(printed().contains("GEMINI_API_KEY geçersiz"), printed());
 			assertFalse(printed().contains("gizli") || printed().contains("Alım ve satım"), printed());
@@ -126,9 +135,11 @@ class AgentMainTest {
 				FakeServer llm = new FakeServer(call -> new FakeServer.Reply(call.path().equals("/models") ? 200 : 404, "{}"))) {
 			int code = new AgentMain(env, new PrintStream(output, true, StandardCharsets.UTF_8), List.of(),
 					() -> LlmProvider.from(env, llm.url(), llm.url()))
-					.run(new String[] { "--target=" + server.url(), REQUIREMENTS, TESTS });
+					.run(args("--target=" + server.url(), REQUIREMENTS, TESTS));
 			assertEquals(0, code, printed());
-			assertTrue(printed().contains("AI keşfi yapılamadı: Gemini") && printed().contains("; Groq"), printed());
+			assertTrue(printed().lines().anyMatch(line -> line.startsWith("::warning title=AI test ajanı::AI keşfi yapılamadı: Gemini")
+					&& line.contains("; Groq")), printed());
+			assertTrue(summary().startsWith("> ⚠️ **AI keşfi yapılamadı:** Gemini"), summary());
 		}
 	}
 
@@ -140,18 +151,53 @@ class AgentMainTest {
 				Map.of("requirement", "FR-TRD-01", "expected", "422", "actual", "200"));
 		FakeBorsalig borsalig = new FakeBorsalig();
 		try (FakeServer server = new FakeServer(borsalig)) {
-			assertEquals(0, runWithLlm(server, new ScriptedLlm().says("hedef yok").calls(read, suspect).says("Hata var!")), printed());
+			assertEquals(0, runWithLlm(server, new ScriptedLlm().says("eksik test yok").says("hedef yok").calls(read, suspect).says("Hata var!")), printed());
 			assertTrue(printed().contains("[YELLOW] FR-TRD-01 – beklenen: 422, görülen: 200"), printed());
 			assertTrue(printed().contains("get_portfolio {\"user\":\"yatirimci1\"} → 200"), printed());
 			borsalig.cash = "-5.00";
 			assertEquals(1, runWithLlm(server, new ScriptedLlm().says("Her şey doğru")), printed());
+			assertTrue(printed().contains("Olası neden (LLM'in yorumu): "), printed());
 		}
 	}
 
 	private int runWithLlm(FakeServer server, ScriptedLlm llm) {
 		return new AgentMain(Map.of("TEST_USER_PASSWORD", "sifre"), new PrintStream(output, true, StandardCharsets.UTF_8),
 				List.of(), () -> List.of(ScriptedLlm.provider("Model", llm, server.url())))
-				.run(new String[] { "--target=" + server.url(), REQUIREMENTS, TESTS });
+				.run(args("--target=" + server.url(), REQUIREMENTS, TESTS));
+	}
+
+	@Test
+	@DisplayName("NFR-CI-08 kesin hatada rapor bulguyu, eksik testleri ve LLM'in nedenini içerir")
+	void writesReport() throws Exception {
+		FakeBorsalig borsalig = new FakeBorsalig();
+		borsalig.cash = "-5.00";
+		// Sırayla: eksik testler, hedefler, olası neden. Başlangıç bozuk olduğu için hedeflerde LLM'e sorulmaz.
+		ScriptedLlm llm = new ScriptedLlm().says("yok").says("yok").says("Nakit eksiye düşmüş");
+		try (FakeServer server = new FakeServer(borsalig)) {
+			assertEquals(1, runWithLlm(server, llm), printed());
+		}
+		assertTrue(summary().startsWith("## ❌ ") && summary().contains("kesin hata bulundu, deploy durduruldu"), summary());
+		assertTrue(summary().contains("kanıt değildir):** Nakit eksiye düşmüş"), summary());
+		assertTrue(summary().contains("### Eksik testler"), summary());
+		assertEquals(1, Json.parse(Files.readString(dir.resolve("ai-report.json"))).path("exitCode").asInt());
+		assertTrue(printed().contains("Rapor yazıldı: "), printed());
+	}
+
+	@Test
+	@DisplayName("NFR-CI-08 ajan yarıda kalsa da rapor yazılır; rapor yazılamazsa temiz çalışma 2, hatalı çalışma 1 koduyla çıkar")
+	void reportsFailure() throws Exception {
+		FakeBorsalig borsalig = new FakeBorsalig();
+		try (FakeServer server = new FakeServer(borsalig)) {
+			assertEquals(2, run(Map.of(), "--target=" + server.url(), REQUIREMENTS, TESTS));
+			assertTrue(summary().contains("**Neden bitiremedi:** TEST_USER_PASSWORD ortam değişkeni eksik"), summary());
+			String[] unwritable = { "--target=" + server.url(), REQUIREMENTS, TESTS, "--report=" + dir.resolve("yok/rapor.json") };
+			assertEquals(2, new AgentMain(Map.of("TEST_USER_PASSWORD", "sifre"), new PrintStream(output, true,
+					StandardCharsets.UTF_8), List.of(), List::of).run(unwritable), printed());
+			assertTrue(printed().contains("Rapor yazılamadı"), printed());
+			borsalig.cash = "-5.00";
+			assertEquals(1, new AgentMain(Map.of("TEST_USER_PASSWORD", "sifre"), new PrintStream(output, true,
+					StandardCharsets.UTF_8), List.of(), List::of).run(unwritable), printed());
+		}
 	}
 
 	@Test
@@ -179,7 +225,16 @@ class AgentMainTest {
 	}
 
 	private int run(Map<String, String> env, String... args) {
-		return new AgentMain(env, new PrintStream(output, true, StandardCharsets.UTF_8), List.of(), List::of).run(args);
+		return new AgentMain(env, new PrintStream(output, true, StandardCharsets.UTF_8), List.of(), List::of).run(args(args));
+	}
+
+	private String[] args(String... args) {
+		return Stream.concat(Stream.of(args), Stream.of("--report=" + dir.resolve("ai-report.json"),
+				"--summary=" + dir.resolve("ozet.md"))).toArray(String[]::new);
+	}
+
+	private String summary() throws Exception {
+		return Files.readString(dir.resolve("ozet.md"));
 	}
 
 	private String printed() {

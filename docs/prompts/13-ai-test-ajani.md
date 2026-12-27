@@ -171,6 +171,9 @@ com.muhammedsabri.agent.llm:
 - Geçiş: Gemini düşerse ProviderSwitched fırlatılır: yarım kalan hedef Groq'la baştan başlar, biten hedefler korunur
   (bir modelin konuşması diğerine devredilmez). İkisi de yoksa LlmUnavailable, keşif atlanır. İstek veya süre sınırı
   dolarsa LlmLimitReached: bu bir kesinti değildir, keşif normal biter.
+- Sadece o isteğe özgü hata modeli bıraktırmaz (P-13.6'da eklendi): 413 ve Groq'un "tool_use_failed" cevabı (model bozuk
+  JSON üretti). RequestFailed fırlatılır, o iş atlanır, model sonraki işlerde kullanılır: hedef o ana kadarki sonucuyla
+  biter, hedef planını Java tamamlar, analiz yerine nedeni yazar.
 - Model adları GEMINI_MODEL ve GROQ_MODEL ortam değişkeninden gelir. Varsayılanlar 27 Ara'da hesapların model listesinden,
   aynı araç çağrısı denenerek seçildi: gemini-3.5-flash-lite (kapanış tarihi yok; 2.5-flash-lite yeni hesaplara kapalı)
   ve openai/gpt-oss-120b (gpt-oss-20b kullanıcı adını uydurdu, qwen3.8-27b kuralı ihlal etmeyen bir değer denedi).
@@ -238,15 +241,29 @@ başlar; erken biten hedef bir kez geri çevrilir; iki model de yoksa çıkış 
 - analysis/MissingTests: (1) numarası hiçbir testte geçmeyen gereksinimler, (2) numarası olmayan testler, (3) LLM ile: en az
   testi olan 8 gereksinimin kabul kriteri ile testlerinin kodu karşılaştırılır, denenmeyen durumlar listelenir. (3) tek
   LLM isteğidir. Hepsi YELLOW, deploy'u durdurmaz.
+  (1)'de "Doğrulama" sütunu sadece pipeline veya kod incelemesi diyen NFR'ler sayılmaz, onların testi olmaz.
+  (3)'te değişen kodun alanı öne geçer, testi hiç olmayanlar sorulmaz (zaten (1)'dedir). LLM kriteri parçalara
+  ayırır, her parçayı birebir alıntılar ve onu deneyen testin adını ya da "yok" yazar: sadece "eksik var mı" diye sorulunca
+  bakmadan "yok" diyebiliyor. "yok" yazılanlar öneri olur, alıntısı kriterde bulunmayanı Java eler. Uygulamaya ihtiyacı yoktur, sabit senaryolar çalışırken
+  aynı anda sorulur. Sadece ana modele, daha uzun düşünme düzeyiyle (HIGH) ve bir kez sorulur. Normal düzeyde model var olan
+  denetime "yok" diyor, silinmiş olanı da kaçırıyordu. Cevap gelmezse model bırakılmaz ve yedeğe sorulmaz: yedeğin küçük
+  token sınırı keşfe kalır.
 - analysis/LogAnalyst: RED varsa app.log'un o adımın zamanındaki satırları LLM'e verilir, olası neden 3 cümleyle istenir.
   LLM yoksa ilgili log satırları olduğu gibi rapora konur.
+  Hesap hatasında uygulama loga bir şey yazmaz, bu yüzden bulgular, son 10 adım ve değişen kod da verilir. Bütün RED'ler tek
+  soruda sorulur. Yığın izinden sadece projenin satırları kalır, token maskelenir. Keşif bu soruya 1 istek ve 15 sn bırakır.
 - report/ReportWriter: ai-report.json (bulgular, bütün adımlar, kullanılan model, istek ve token sayısı, süreler) ve
   --summary dosyasına Türkçe Markdown: en üstte sonuç cümlesi, sonra kırmızılar, sarılar, sabit senaryo tablosu, denenen
   hedefler ve adımları, eksik testler. LLM kullanılamadıysa "AI keşfi yapılamadı" ve nedeni en üstte yazar; ayrıca
   ::warning satırı basılır (NFR-CI-07, 08).
+  Ajan yarıda kalırsa (çıkış 2) rapor yine yazılır: neden ve o ana kadarki sonuçlar. LLM'in sözleri "yorum" diye
+  etiketlenir, kanıt araç çağrılarıdır. Şifre, token, LLM anahtarı ve
+  hata cevabındaki bilgisayar adı (hostName) rapora yazılmadan ve LLM'e gitmeden önce maskelenir.
+- api/Step: isteğin atıldığı gerçek zaman (at) eklenir. Uygulamanın saati değişse de log satırları gerçek saatle yazılır.
 
 Testler: numarasız test bulunur; LLM'siz raporda uyarı en üsttedir; RED varken sonuç cümlesi "deploy durduruldu" der;
-Markdown'daki tablo hücresine gelen | ve satır sonu tabloyu bozmaz.
+Markdown'daki tablo hücresine gelen | ve satır sonu tabloyu bozmaz; uydurma alıntı elenir; sadece o adımın log satırları
+alınır; yarıda kalan çalışmanın raporu yazılır; raporda sır yoktur.
 ```
 
 ### P-13.7 – Pipeline'ın 5. aşaması #birlikte
@@ -421,9 +438,9 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 | Komut | Sonuç |
 |---|---|
-| `./mvnw -f ai-agent/pom.xml test` | 26 Ara: P-13.1 41/41, P-13.2 96/96, P-13.3 122/122, `package` ile birlikte yaklaşık 10 sn. 27 Ara: P-13.4 157/157, P-13.5 231/231 (`package` ile 30–40 sn) |
+| `./mvnw -f ai-agent/pom.xml test` | 26 Ara: P-13.1 41/41, P-13.2 96/96, P-13.3 122/122, `package` ile birlikte yaklaşık 10 sn. 27 Ara: P-13.4 157/157, P-13.5 231/231 (`package` ile 30–40 sn), P-13.6 257/257 |
 | `./mvnw -f ai-agent/pom.xml package` | 26 Ara: başarılı, `ai-agent.jar` 7,6 MB |
-| `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | 26 Ara (P-13.1): temiz başlangıç hazırlandı, çıkış 0; yanlış şifrede ve localhost dışı adreste çıkış 2 (AC-13.1). P-13.2: başlangıç denetiminde bulgu yok, çıkış 0. P-13.3: 10 senaryo yeşil, çıkış 0, 21–24 sn; bozuk kopyaların hepsinde çıkış 1. P-13.4 (27 Ara): iki anahtar geçerli, 10 senaryo yeşil, 19 sn, çıkış 0; geçersiz LLM anahtarında çıkış 2. P-13.5 (27 Ara): sağlam uygulamada çıkış 0, iptal hatalı kopyada çıkış 1; keşifle birlikte en fazla 123 sn |
+| `ci` profiliyle açılan jar'a karşı `java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 …` | 26 Ara (P-13.1): temiz başlangıç hazırlandı, çıkış 0; yanlış şifrede ve localhost dışı adreste çıkış 2 (AC-13.1). P-13.2: başlangıç denetiminde bulgu yok, çıkış 0. P-13.3: 10 senaryo yeşil, çıkış 0, 21–24 sn; bozuk kopyaların hepsinde çıkış 1. P-13.4 (27 Ara): iki anahtar geçerli, 10 senaryo yeşil, 19 sn, çıkış 0; geçersiz LLM anahtarında çıkış 2. P-13.5 (27 Ara): sağlam uygulamada çıkış 0, iptal hatalı kopyada çıkış 1; keşifle birlikte en fazla 123 sn. P-13.6 (27 Ara): sağlam uygulamada çıkış 0 (104 sn), iptal hatalı ve 500 veren kopyada çıkış 1 (107–121 sn), rapor üçünde de yazıldı; giriş yapılamayınca çıkış 2 ve raporda nedeni |
 | `./mvnw test "-DexcludedGroups=integration,e2e"` | |
 | `./mvnw test "-Dgroups=integration"` | |
 | `./mvnw -Pmutasyon test-compile org.pitest:pitest-maven:mutationCoverage` | |
@@ -437,4 +454,5 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 | 26 Ara | P-13.2 | Claude Opus 5.6 (Claude Code) | `referee/` paketi: `Referee`, `Finding`, durumu okuyan `SnapshotReader`, kurallar `PortfolioRules` (INV-01…03), `LeagueRules` (INV-04, 05), `TradingRules` (INV-06). 55 yeni test. Testlerin gücü PIT ile ölçüldü (geçici kopya, `referee` paketi): 193 bozmadan ilk koşuda 167'si, eksik testler eklenince 186'sı yakalandı; kalan 7'nin ikisi için test sonradan yazıldı, beşi yalnızca mesaj metni. Gerçek uygulamada 42 adımlık akış: sağlam jar'da bulgu yok; satış komisyonu, sıralama yönü ve kapanış saati bozulmuş kopyada INV-01, INV-05 ve INV-06 bulundu. Denetim başına ortalama 0,36 sn (3 yatırımcı, 6 portföy) | Prompt'a yanlış alarm kuralları eklendi | 84f12f8 |
 | 26 Ara | P-13.3 | Claude Opus 5.6 (Claude Code) | `scenario/` paketi: 10 senaryo, istek ve denetim için `Stage`, hatayı bir kez daha deneyen `ScenarioRunner`, 66 satırlık `EndpointTable`, `Swagger`. İstemciye aynı anda istek (`sendTogether`) eklendi. 26 yeni test. Gerçek uygulamada 10/10 yeşil, aynı veritabanında iki kez: 1.150 istek, 21 ve 24 sn, uygulama logunda ERROR yok. Bozuk kopyalar: komisyon oranı → 1, 3, 4, 6, 7; portföy sahipliği → 8; sıralama yönü → 6, 7. Kalanlar için yedi ayrı bozma (bakiye kontrolü, çakışma cevabı, kuyruk işleme, başlamış lige katılma, lig bitince iptal, rapor yetkisi, NUL kuralı) → 2, 3, 4, 5, 7, 9, 10. Bütün hatalar ikinci denemede tekrarlandı | Prompt'a "Ortak kurallar" eklendi. Senaryo 10 ajanın kendi hatasını buldu: 5.000 karakterlik şifrede maskeleme ifadesi yığını taşırıyordu, önce testi yazıldı sonra düzeltildi | 47b3150 |
 | 27 Ara | P-13.4 | Claude Opus 5.6 (Claude Code) | `llm/` paketi: `LlmGateway` (deneme, geçiş, sınırlar), `LlmProvider` (iki sağlayıcı ve anahtar kontrolü), `Pacer` (dakikalık istek ve token), `LlmFailure`, `Time`; `AgentMain` iki anahtarı baştan kontrol eder. 35 yeni test. PIT (`llm` paketi, geçici kopya): 113 bozmadan önce 101'i, eksik testler eklenince 105'i yakalandı. Gerçek denemeler: iki modelle iki turlu araç konuşması (cevaplar 0,2–0,9 sn), adı bilerek bozulan Gemini modelinden Groq'a geçiş, ajanın tamamı gerçek uygulamada 19 sn ve çıkış 0, geçersiz Gemini anahtarında çıkış 2. Çıktılarda anahtar yok | Model listesi görülünce prompt'a model adları, token sınırı ve düşünce imzası eklendi | 46b9c20 |
-| 27 Ara | P-13.5 | Claude Opus 5.6 (Claude Code) | `explore/` paketi: `AgentLoop`, 12 araçlı `Tools`, `GoalPlanner`, `ChangedCode` (git diff), `Requirements`, `ToolCall`; `analysis/TestCatalog` (JavaParser) ve `llm/Prompts`. 74 yeni test. PIT (`explore`, `analysis`, `Replay`; geçici kopya): 347 bozmadan önce 301'i, eksik testler eklenince 319'u yakalandı. Gerçek modelle: iptalde blokajı çözmeyen kopyada hata üç çalışmanın üçünde de ilk hedefte bulundu (6–9 sn, INV-01, kırmızı, tekrarlandı); hedefe eşit fiyatta çalmayan alarmı LLM sarı bildirdi (aynı hatayı sabit senaryo da kırmızı yakaladı). Sağlam uygulamada dört çalışmada (biri sadece Groq'la) yanlış alarm yok. LLM'siz rastgele yaklaşık 400 işlemde de hakem yanlış alarm vermedi. Toplam süre 1–2 dk | İlk sürüm iptal hatasını iki çalışmada da kaçırdı: model yüzeysel hedef seçti, denemediğini "doğrulandı" diye anlattı. Prompt'a ayrı hedef alanları, düşünme düzeyi, geri çevirme, diff'in hedefe verilmesi, aday elemesi ve çağrı kaydı eklendi | |
+| 27 Ara | P-13.5 | Claude Opus 5.6 (Claude Code) | `explore/` paketi: `AgentLoop`, 12 araçlı `Tools`, `GoalPlanner`, `ChangedCode` (git diff), `Requirements`, `ToolCall`; `analysis/TestCatalog` (JavaParser) ve `llm/Prompts`. 74 yeni test. PIT (`explore`, `analysis`, `Replay`; geçici kopya): 347 bozmadan önce 301'i, eksik testler eklenince 319'u yakalandı. Gerçek modelle: iptalde blokajı çözmeyen kopyada hata üç çalışmanın üçünde de ilk hedefte bulundu (6–9 sn, INV-01, kırmızı, tekrarlandı); hedefe eşit fiyatta çalmayan alarmı LLM sarı bildirdi (aynı hatayı sabit senaryo da kırmızı yakaladı). Sağlam uygulamada dört çalışmada (biri sadece Groq'la) yanlış alarm yok. LLM'siz rastgele yaklaşık 400 işlemde de hakem yanlış alarm vermedi. Toplam süre 1–2 dk | İlk sürüm iptal hatasını iki çalışmada da kaçırdı: model yüzeysel hedef seçti, denemediğini "doğrulandı" diye anlattı. Prompt'a ayrı hedef alanları, düşünme düzeyi, geri çevirme, diff'in hedefe verilmesi, aday elemesi ve çağrı kaydı eklendi | 84ef1cd |
+| 27 Ara | P-13.6 | Claude Opus 5.6 (Claude Code) | `analysis/MissingTests` ve `LogAnalyst`, `report/Report` ve `ReportWriter`, `api/Mask`, `llm/RequestFailed`; `LlmGateway`'e pay ayırma, tek soru ve yan iş sorusu; adımlara gerçek zaman. 26 yeni test. PIT (`report`, `analysis`, `Mask`, `LlmGateway`, `LlmFailure`; geçici kopya): 269 bozmadan önce 248'i, eksik testler eklenince 259'u yakalandı. Gerçek modelle: iki ayrı hatada (iptalde çözülmeyen blokaj, bekleyen satışın iptalinde 500) LLM bozuk satırı doğru gösterdi; sağlam uygulamada Gemini ile yanlış alarm yok, Groq ile bir haksız sarı şüphe çıktı (ajanın kendi bıraktığı garip adlı sektörler); modele bu kayıtlar anlatıldı, Groq ile yeniden denenmedi; şifre, token ve anahtar hiçbir çıktıda yok | 500 hatasını ilk çalışmada kaçırdı, "alımda denediğini satışta da dene" kuralı eklenince buldu. Eksik test analizi ilk hâlinde hep "eksik yok" diyordu: testlerin kopyasından üç denetim silinerek ölçüldü, Java'nın açıklamasız öneriyi elediği ve modelin düşünmeden cevap verdiği görüldü, ikisi düzeltildi. Yedek modelde bozuk JSON keşfi bitiriyordu, `RequestFailed` eklendi. Bilgisayar adı (`hostName`) maskelendi | |

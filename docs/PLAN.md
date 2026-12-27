@@ -364,7 +364,7 @@ Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satm
 - [x] On sabit senaryo (P-13.3)
 - [x] LLM bağlantısı: Gemini → Groq → LLM'siz (P-13.4)
 - [x] Ajan döngüsü ve 12 araç (P-13.5)
-- [ ] Eksik test analizi, log yorumu, rapor (P-13.6)
+- [x] Eksik test analizi, log yorumu, rapor (P-13.6)
 - [ ] Pipeline'ın 5. aşaması #birlikte (P-13.7)
 - [ ] Pipeline süresi #birlikte (P-13.8)
 - [ ] Mutasyon testi ve test yazarı (P-13.9)

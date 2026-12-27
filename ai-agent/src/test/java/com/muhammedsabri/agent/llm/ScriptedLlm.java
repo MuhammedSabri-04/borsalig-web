@@ -45,6 +45,14 @@ public class ScriptedLlm implements ChatModel {
 		return this;
 	}
 
+	// Groq'un, model bozuk JSON üretince verdiği cevap. Üç kez denenir.
+	public ScriptedLlm breaksJson() {
+		for (int i = 0; i < 3; i++) {
+			answers.add(new LangChain4jException(new HttpException(400, "{\"error\":{\"code\":\"tool_use_failed\"}}")));
+		}
+		return this;
+	}
+
 	public static ToolExecutionRequest call(String tool, Map<String, ?> arguments) {
 		return ToolExecutionRequest.builder().id("cagri").name(tool).arguments(Json.write(arguments)).build();
 	}
@@ -81,6 +89,20 @@ public class ScriptedLlm implements ChatModel {
 		for (ScriptedLlm model : models) {
 			providers.add(provider("Model" + (providers.size() + 1), model, null));
 		}
-		return new LlmGateway(providers, maxCalls, Duration.ofSeconds(60));
+		return new LlmGateway(providers, maxCalls, Duration.ofSeconds(60), new Time() {
+
+			private long skipped;
+
+			@Override
+			public long millis() {
+				return Time.SYSTEM.millis() + skipped;
+			}
+
+			// Denemeler arasındaki saniyeler testte beklenmez.
+			@Override
+			public void sleep(long millis) {
+				skipped += millis;
+			}
+		});
 	}
 }

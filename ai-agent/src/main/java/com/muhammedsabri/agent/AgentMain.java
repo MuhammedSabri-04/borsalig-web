@@ -1,16 +1,22 @@
-// P-13.1 – Ajanın giriş noktası ve çıkış kodları, P-13.2 – başlangıç durumunun denetimi, P-13.3 – sabit senaryolar, P-13.4 – LLM anahtarları, P-13.5 – keşif
+// P-13.1 – Ajanın giriş noktası ve çıkış kodları, P-13.2 – başlangıç durumunun denetimi, P-13.3 – sabit senaryolar, P-13.4 – LLM anahtarları, P-13.5 – keşif, P-13.6 – eksik testler, olası neden ve rapor
 package com.muhammedsabri.agent;
 
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.Supplier;
 
+import com.muhammedsabri.agent.analysis.LogAnalyst;
+import com.muhammedsabri.agent.analysis.LogAnalyst.Diagnosis;
+import com.muhammedsabri.agent.analysis.MissingTests;
 import com.muhammedsabri.agent.analysis.TestCatalog;
 import com.muhammedsabri.agent.api.BorsaligClient;
+import com.muhammedsabri.agent.api.Mask;
 import com.muhammedsabri.agent.api.World;
 import com.muhammedsabri.agent.explore.AgentLoop;
 import com.muhammedsabri.agent.explore.ChangedCode;
@@ -22,6 +28,8 @@ import com.muhammedsabri.agent.llm.LlmGateway;
 import com.muhammedsabri.agent.llm.LlmProvider;
 import com.muhammedsabri.agent.referee.Finding;
 import com.muhammedsabri.agent.referee.Referee;
+import com.muhammedsabri.agent.report.Report;
+import com.muhammedsabri.agent.report.ReportWriter;
 import com.muhammedsabri.agent.scenario.FixedScenario;
 import com.muhammedsabri.agent.scenario.ScenarioResult;
 import com.muhammedsabri.agent.scenario.ScenarioRunner;
@@ -34,6 +42,7 @@ public class AgentMain {
 	static final int FAILED = 2;
 
 	private static final int INVESTORS = 2;
+	private static final Duration DIAGNOSIS_TIME = Duration.ofSeconds(15);
 
 	private final Map<String, String> env;
 	private final PrintStream out;
@@ -57,64 +66,132 @@ public class AgentMain {
 	}
 
 	int run(String[] args) {
+		Report report = new Report();
+		AgentOptions options = null;
+		int code;
 		try {
-			return test(AgentOptions.parse(args));
+			options = AgentOptions.parse(args);
+			code = test(options, report);
 		} catch (AgentException e) {
 			out.println("Ajan çalışamadı: " + e.getMessage());
-			return FAILED;
+			report.failed(e.getMessage());
+			code = FAILED;
 		} catch (Throwable e) {
 			// Yakalanmasaydı JVM 1 koduyla çıkardı, yani ajanın kendi hatası "uygulamada hata bulundu" sanılırdı.
 			out.println("Ajan çöktü:");
 			e.printStackTrace(out);
-			return FAILED;
+			report.failed("Ajan çöktü: " + e);
+			code = FAILED;
+		}
+		return options == null ? code : write(report, code, options);
+	}
+
+	// Yazılamayan rapor sessizce geçilmez: sonucu kimse göremezdi (NFR-CI-08).
+	private int write(Report report, int code, AgentOptions options) {
+		try {
+			new ReportWriter(new Mask(env)).write(report, code, options.report(), options.summary());
+			out.println("Rapor yazıldı: " + options.report());
+			return code;
+		} catch (IOException | RuntimeException e) {
+			out.println("Rapor yazılamadı: " + e);
+			return code == CLEAN ? FAILED : code;
 		}
 	}
 
-	private int test(AgentOptions options) {
+	private int test(AgentOptions options, Report report) {
 		long start = System.nanoTime();
 		new BorsaligClient(options.target()).requireUp();
 		String password = requiredEnv("TEST_USER_PASSWORD");
 		// Yanlış dosya yolu senaryolardan sonra değil, baştan görülsün.
 		Requirements requirements = Requirements.read(options.requirements());
 		TestCatalog tests = TestCatalog.read(options.testsDir());
-		// İki anahtar da baştan denenir: yedeğin bozuk olduğu ona ihtiyaç duyulunca ortaya çıkmasın (K15).
+		ChangedCode changes = ChangedCode.since(Path.of("."), options.baseSha());
+		List<LlmProvider> llmProviders = verifiedProviders();
+		LlmGateway llm = new LlmGateway(llmProviders, options.maxLlmCalls(),
+				Duration.ofSeconds(options.maxSeconds()).minusNanos(System.nanoTime() - start));
+		report.started(changes, llm);
+		// Sadece dosyalara bakar. Sabit senaryolar LLM kullanmaz, bu yüzden aynı anda sorulur ve keşfin süresinden yemez.
+		CompletableFuture<MissingTests> missingTests = CompletableFuture
+				.supplyAsync(() -> MissingTests.find(requirements, tests, changes, llm));
+
+		World world = World.start(options.target(), password, INVESTORS);
+		out.println("Uygulama hazır: saat, fiyatlar ve " + world.investors().size() + " yeni yatırımcı ayarlandı.");
+		List<Finding> atStart = new Referee(world).audit();
+		atStart.forEach(out::println);
+		report.addStart(atStart);
+		new ScenarioRunner(options.target(), password).run(scenarios, result -> {
+			print(result);
+			report.add(result);
+		});
+		report.missingTests(resultOf(missingTests));
+		print(report.missingTests());
+
+		explore(options, password, new GoalPlanner(requirements, tests, changes), requirements, changes, llm, report);
+		if (report.hasRed()) {
+			LogAnalyst analyst = new LogAnalyst(options.log(), changes, new Mask(env));
+			report.diagnosis(analyst.explain(report.redCases(), llm));
+			print(report.diagnosis());
+		}
+		// Sadece kesin hata (RED) deploy'u durdurur, şüphe (YELLOW) rapora yazılır (K14).
+		return report.hasRed() ? VIOLATION : CLEAN;
+	}
+
+	// İki anahtar da baştan denenir: yedeğin bozuk olduğu ona ihtiyaç duyulunca ortaya çıkmasın (K15).
+	private List<LlmProvider> verifiedProviders() {
 		List<LlmProvider> llmProviders = providers.get();
 		for (LlmProvider provider : llmProviders) {
 			out.println(provider + ": " + provider.keyName()
 					+ (provider.verifyKey() ? " geçerli." : " kontrol edilemedi, sağlayıcı şu an cevap vermiyor."));
 		}
-		World world = World.start(options.target(), password, INVESTORS);
-		out.println("Uygulama hazır: saat, fiyatlar ve " + world.investors().size() + " yeni yatırımcı ayarlandı.");
-		List<Finding> findings = new ArrayList<>(new Referee(world).audit());
-		findings.forEach(out::println);
-		for (ScenarioResult result : new ScenarioRunner(options.target(), password).run(scenarios, this::print)) {
-			findings.addAll(result.findings());
+		return llmProviders;
+	}
+
+	// Anahtar o arada geçersiz olduysa asıl hata görünsün.
+	private static MissingTests resultOf(CompletableFuture<MissingTests> missingTests) {
+		try {
+			return missingTests.join();
+		} catch (CompletionException e) {
+			throw e.getCause() instanceof RuntimeException cause ? cause : e;
 		}
-		Duration left = Duration.ofSeconds(options.maxSeconds()).minusNanos(System.nanoTime() - start);
-		LlmGateway llm = new LlmGateway(llmProviders, options.maxLlmCalls(), left);
-		findings.addAll(explore(options, password, requirements, tests, llm).findings());
-		// Sadece kesin hata (RED) deploy'u durdurur, şüphe (YELLOW) rapora yazılır (K14).
-		return findings.stream().anyMatch(Finding::isRed) ? VIOLATION : CLEAN;
 	}
 
 	// LLM'e ulaşılamaması çıkış kodunu değiştirmez: o gün kararı sabit senaryolar verir (K15).
-	private Exploration explore(AgentOptions options, String password, Requirements requirements, TestCatalog tests,
-			LlmGateway llm) {
-		ChangedCode changes = ChangedCode.since(Path.of("."), options.baseSha());
+	private void explore(AgentOptions options, String password, GoalPlanner planner, Requirements requirements,
+			ChangedCode changes, LlmGateway llm, Report report) {
 		out.println("Keşif başlıyor, değişen kod: "
 				+ (changes.note() != null ? changes.note() : changes.diff().isEmpty() ? "yok" : changes.areas()));
-		Exploration exploration = new AgentLoop(options.target(), password, requirements, llm)
-				.run(new GoalPlanner(requirements, tests, changes), this::print);
+		// Keşif her şeyi harcasaydı bulduğu hatanın nedeni sorulamazdı.
+		llm.reserve(1, DIAGNOSIS_TIME);
+		Exploration exploration = new AgentLoop(options.target(), password, requirements, llm).run(planner, result -> {
+			print(result);
+			report.add(result);
+		});
+		llm.reserve(0, Duration.ZERO);
+		report.exploration(exploration);
 		if (exploration.stopped() != null) {
 			out.println("Keşif durdu: " + exploration.stopped());
 		}
 		if (exploration.unavailable() != null) {
-			out.println("AI keşfi yapılamadı: " + exploration.unavailable());
+			// GitHub bu biçimdeki satırı çalışmanın sayfasında uyarı olarak gösterir (NFR-CI-07).
+			out.println("::warning title=AI test ajanı::AI keşfi yapılamadı: "
+					+ exploration.unavailable().replace("%", "%25").replaceAll("\\s+", " "));
 		}
 		exploration.untried().forEach(goal -> out.println("- Denenmedi " + goal.requirement() + ": " + goal.attempt()));
 		llm.events().forEach(event -> out.println("Bırakılan model: " + event));
 		llm.usage().stream().filter(usage -> usage.calls() > 0).forEach(out::println);
-		return exploration;
+	}
+
+	private void print(MissingTests missing) {
+		out.println("Eksik testler: " + missing.untested().size() + " gereksinimin testi yok, " + missing.unnumbered().size()
+				+ " testin numarası yok, "
+				+ (missing.note() == null ? missing.gaps().size() + " öneri" : "öneri sorulamadı: " + missing.note()));
+		missing.gaps().forEach(gap -> out.println("  " + gap.requirement() + ": " + (gap.missing().isEmpty() ? gap.quote() : gap.missing())));
+	}
+
+	private void print(Diagnosis diagnosis) {
+		out.println("Olası neden (LLM'in yorumu): "
+				+ (diagnosis.note() == null ? diagnosis.cause() : "sorulamadı, " + diagnosis.note()));
+		diagnosis.log().forEach(line -> out.println("  log: " + line));
 	}
 
 	private void print(GoalResult result) {

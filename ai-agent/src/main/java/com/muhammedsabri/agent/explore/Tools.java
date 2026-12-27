@@ -276,7 +276,10 @@ class Tools {
 		StringJoiner instruments = new StringJoiner(", ");
 		world.instrumentIds().forEach((symbol, id) -> instruments
 				.add(symbol + " (id " + id + ") " + World.startPrice(symbol).toPlainString()));
-		return text.add("Varlıklar ve fiyatları: " + instruments).toString();
+		text.add("Varlıklar ve fiyatları: " + instruments);
+		// Bozuk istek senaryosu "-1" adlı sektör gibi kayıtlar bırakır, model bunları hata sanmıştı.
+		return text.add("Listelerde önceki denemelerden kalan garip adlı sektör, lig ve varlıklar olabilir, hata değildir")
+				.toString();
 	}
 
 	// Cevabın kısa hâli

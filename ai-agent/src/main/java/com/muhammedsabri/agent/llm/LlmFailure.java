@@ -36,6 +36,11 @@ record LlmFailure(int status, String text, long waitMillis) {
 		return status != 404 && status != 413;
 	}
 
+	// Hata modelde değil istekte ya da modelin o seferki cevabında.
+	boolean isOnlyThisRequest() {
+		return status == 413 || text != null && text.contains("tool_use_failed");
+	}
+
 	private static long waitIn(String body) {
 		if (body == null) {
 			return -1;

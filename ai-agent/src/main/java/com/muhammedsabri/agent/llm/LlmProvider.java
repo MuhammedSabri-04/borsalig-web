@@ -24,23 +24,31 @@ public final class LlmProvider {
 	private static final String GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta";
 	private static final String GROQ_URL = "https://api.groq.com/openai/v1";
 	private static final Duration CHAT_TIMEOUT = Duration.ofSeconds(20);
+	private static final Duration CAREFUL_TIMEOUT = Duration.ofSeconds(40);
 
 	private final String name;
 	private final String keyName;
 	private final String key;
 	private final String model;
 	private final ChatModel chat;
+	private final ChatModel careful;
 	private final HttpRequest modelList;
 	private final int requestsPerMinute;
 	private final int tokensPerMinute;
 
 	LlmProvider(String name, String keyName, String key, String model, ChatModel chat, HttpRequest modelList,
 			int requestsPerMinute, int tokensPerMinute) {
+		this(name, keyName, key, model, chat, chat, modelList, requestsPerMinute, tokensPerMinute);
+	}
+
+	private LlmProvider(String name, String keyName, String key, String model, ChatModel chat, ChatModel careful,
+			HttpRequest modelList, int requestsPerMinute, int tokensPerMinute) {
 		this.name = name;
 		this.keyName = keyName;
 		this.key = key;
 		this.model = model;
 		this.chat = chat;
+		this.careful = careful;
 		this.modelList = modelList;
 		this.requestsPerMinute = requestsPerMinute;
 		this.tokensPerMinute = tokensPerMinute;
@@ -60,14 +68,20 @@ public final class LlmProvider {
 	private static LlmProvider gemini(Map<String, String> env, String url) {
 		String key = key(env, "GEMINI_API_KEY");
 		String model = env.getOrDefault("GEMINI_MODEL", "gemini-3.5-flash-lite");
+		return new LlmProvider("Gemini", "GEMINI_API_KEY", key, model,
+				gemini(url, key, model, GeminiThinkingLevel.MEDIUM, CHAT_TIMEOUT),
+				gemini(url, key, model, GeminiThinkingLevel.HIGH, CAREFUL_TIMEOUT), modelList(url, "x-goog-api-key", key), 15,
+				250_000);
+	}
+
+	// Kütüphane düşünme düzeyini istek bazında değiştirmiyor, bu yüzden her düzey ayrı nesnedir.
+	private static ChatModel gemini(String url, String key, String model, GeminiThinkingLevel level, Duration timeout) {
 		// maxRetries(0): denemeleri LlmGateway sayar. Kütüphane de deneseydi istek sınırı habersiz aşılırdı.
 		// Düşünce imzası açık: Gemini 3 araç çağrısıyla gelen imzayı sonraki istekte geri ister.
 		// Düşünme düzeyi: varsayılanında model yüzeysel hedefler seçip ilk doğru cevapta duruyordu (P-13.5).
-		ChatModel chat = GoogleAiGeminiChatModel.builder().baseUrl(url).apiKey(key).modelName(model).timeout(CHAT_TIMEOUT)
+		return GoogleAiGeminiChatModel.builder().baseUrl(url).apiKey(key).modelName(model).timeout(timeout)
 				.maxRetries(0).returnThinking(true).sendThinking(true)
-				.thinkingConfig(GeminiThinkingConfig.builder().thinkingLevel(GeminiThinkingLevel.MEDIUM).build()).build();
-		return new LlmProvider("Gemini", "GEMINI_API_KEY", key, model, chat, modelList(url, "x-goog-api-key", key), 15,
-				250_000);
+				.thinkingConfig(GeminiThinkingConfig.builder().thinkingLevel(level).build()).build();
 	}
 
 	private static LlmProvider groq(Map<String, String> env, String url) {
@@ -141,6 +155,11 @@ public final class LlmProvider {
 
 	ChatModel chat() {
 		return chat;
+	}
+
+	// Aynı modelin daha uzun düşünen ayarı. Yedekte böyle bir ayar yok, chat() ile aynıdır.
+	ChatModel careful() {
+		return careful;
 	}
 
 	int requestsPerMinute() {

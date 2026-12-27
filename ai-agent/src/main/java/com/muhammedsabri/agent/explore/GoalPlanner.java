@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -13,14 +14,11 @@ import com.muhammedsabri.agent.analysis.TestCatalog;
 import com.muhammedsabri.agent.api.Json;
 import com.muhammedsabri.agent.llm.LlmGateway;
 import com.muhammedsabri.agent.llm.Prompts;
-import com.muhammedsabri.agent.llm.ProviderSwitched;
+import com.muhammedsabri.agent.llm.RequestFailed;
 import com.muhammedsabri.agent.scenario.ScenarioRunner;
 
 import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
-import dev.langchain4j.data.message.ChatMessage;
-import dev.langchain4j.data.message.SystemMessage;
-import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.request.json.JsonArraySchema;
 import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
 
@@ -63,13 +61,10 @@ public class GoalPlanner {
 	}
 
 	List<Goal> plan(LlmGateway llm) {
-		List<ChatMessage> messages = List.of(SystemMessage.from(Prompts.PLANNER), UserMessage.from(question()));
-		while (true) {
-			try {
-				return complete(read(llm.chat(messages, List.of(PROPOSE)).aiMessage().toolExecutionRequests()));
-			} catch (ProviderSwitched e) {
-				// Aynı soru yedek modele sorulur.
-			}
+		try {
+			return complete(read(llm.ask(Prompts.PLANNER, question(), PROPOSE).toolExecutionRequests()));
+		} catch (RequestFailed e) {
+			return complete(List.of());
 		}
 	}
 
@@ -82,7 +77,7 @@ public class GoalPlanner {
 		StringBuilder tried = new StringBuilder();
 		ScenarioRunner.ALL.forEach(each -> tried.append(each.name()).append(' ').append(each.rules()).append('\n'));
 		return Prompts.plan(titles.toString(), least.toString(), tried.toString(),
-				shorten(changes.diff(), DIFF_LIMIT));
+				Prompts.shorten(changes.diff(), DIFF_LIMIT));
 	}
 
 	private List<Requirement> leastTested() {
@@ -105,7 +100,7 @@ public class GoalPlanner {
 				String attempt = Stream.of("setup", "actions", "risk").map(field -> text(node.path(field)))
 						.filter(text -> !text.isEmpty()).collect(Collectors.joining(" → "));
 				if (requirement != null && isCandidate(requirement) && !contains(goals, requirement)) {
-					goals.add(new Goal(requirement, attempt.isEmpty() ? DEFAULT_ATTEMPT : shorten(attempt, ATTEMPT_LIMIT), true));
+					goals.add(new Goal(requirement, attempt.isEmpty() ? DEFAULT_ATTEMPT : Prompts.shorten(attempt, ATTEMPT_LIMIT), true));
 				}
 			}
 		}
@@ -138,11 +133,9 @@ public class GoalPlanner {
 
 	// Hedef değişen kodun alanındaysa LLM'e verilecek kısa diff, değilse boş metin.
 	String changeFor(Goal goal) {
-		return isAboutChange(goal) ? shorten(changes.diff(), GOAL_DIFF_LIMIT) : "";
-	}
-
-	private static String shorten(String text, int limit) {
-		return text.length() <= limit ? text : text.substring(0, limit) + "… (kısaltıldı)";
+		return isAboutChange(goal)
+				? Prompts.shorten(changes.diffStartingWith(Set.of(goal.requirement().area())), GOAL_DIFF_LIMIT)
+				: "";
 	}
 
 	private boolean isAboutChange(Goal goal) {

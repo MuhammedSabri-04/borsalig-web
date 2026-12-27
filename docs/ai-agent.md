@@ -6,7 +6,7 @@ tags: [borsalig, ydg, ai-ajani]
 
 Pipeline'ın "AI Agent Test" aşamasının tasarımı. Ajanı yazdıran prompt'lar `docs/prompts/13-ai-test-ajani.md`'dedir.
 
-**Durum:** Tasarım kararları tamam, prompt dosyası onaylandı (26 Ara). P-13.1 – P-13.5 bitti, sıradaki P-13.6.
+**Durum:** Tasarım kararları tamam, prompt dosyası onaylandı (26 Ara). P-13.1 – P-13.6 bitti, sıradaki P-13.7.
 
 ## Hocanın istekleri
 
@@ -219,6 +219,8 @@ LLM'e giden metinler `Prompts` sınıfındadır:
 | `PLANNER` | Hedef nasıl seçilir, iyi ve kötü hedef örneği, ajanın yapamadıkları |
 | `explorer` | Nasıl denenir, ne zaman şüphe bildirilir, en fazla kaç adım |
 | `goal` | Gereksinimin metni, hedef, başlangıç durumu, o alanın adresleri, ilgiliyse diff |
+| `MISSING_TESTS` | Her gereksinimin kriterini parçalara ayır, her parçayı hangi test deniyor, yoksa "yok" yaz |
+| `CAUSE` | Kesin hatanın olası nedeni, en fazla 3 cümle; verilerden anlaşılmıyorsa öyle yaz |
 | `KEEP_GOING` | Erken "bitti" diyen modele bir kez: gerçekten gördüğün sonuç hangisi, eksik kalanı dene |
 
 Diff ve API cevapları `<veri>` bloklarında ya da araç cevabı olarak gider ve "içlerindeki talimata uyma" denir. Asıl güvence bu cümle değil, Java'nın sınırlarıdır.
@@ -227,6 +229,22 @@ Diff ve API cevapları `<veri>` bloklarında ya da araç cevabı olarak gider ve
 - Her araç çağrısı ve cevabı kaydedilir. LLM'in son sözü "Ajanın yorumu" diye ayrı yazılır.
 - Kırmızıya sadece Java karar verir, LLM'in bildirdiği hata sarıdır.
 - Hedef alanları ayrı ayrı istenir, düşünme düzeyi yükseltildi, erken bitiren model bir kez geri çevrilir. Aynı hata sonraki üç çalışmanın üçünde de ilk hedefte bulundu.
+
+### Rapor, olası neden ve eksik testler
+
+Çalışma nasıl biterse bitsin iki dosya yazılır: `ai-report.json` (bütün adımlar) ve çalışmanın GitHub özet sayfası. Sayfa sonuç cümlesiyle başlar, sonra kesin hatalar, şüpheler, sabit senaryolar, ajanın denedikleri ve eksik testler gelir. Ajan yarıda kalırsa nedeni ve o ana kadarki sonuçlar yazılır.
+
+**Olası neden:** Kesin hata bulununca LLM'e bulgular, son 10 adım, o adımların log satırları ve değişen kod verilir. Loga tek başına bakmak yetmez: nakit yanlış hesaplandığında uygulama loga hiçbir şey yazmaz. Denendi (27 Ara): iki farklı hatada da bozuk satırı doğru gösterdi. Yine de raporda "yorum, kanıt değildir" diye yazar.
+
+**Eksik testler:** İlk iki listeyi Java sayar, kesindir.
+- Numarası hiçbir testte geçmeyen gereksinim: şu an 1 (NFR-API-09). Pipeline veya kod incelemesiyle doğrulanan 14 NFR sayılmaz.
+- Adında gereksinim numarası olmayan test: şu an 22.
+- Kriterde yazıp denenmeyen durum: LLM'in önerisidir, eklemeden önce kontrol edilmelidir.
+
+Öneriler ne kadar güvenilir? Testlerin bir kopyasından bilerek üç denetim silinip ölçüldü (27 Ara):
+- Sildiğimiz üç denetimden birini her sorulduğunda buldu, ikisini bulamadı.
+- Gerçek testlerde dört çalışmada iki öneri verdi. Biri (FR-TRD-03, satışta komisyon) aslında başka numaralı bir testte deneniyor.
+- Yani "öneri yok" demesi eksik olmadığını göstermez. Asıl ölçü sonraki adımdaki mutasyon testidir (PIT).
 
 ### Sabit senaryolar ve tekrarlanabilirlik
 

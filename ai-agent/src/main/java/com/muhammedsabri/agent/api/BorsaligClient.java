@@ -12,6 +12,7 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -105,6 +106,7 @@ public class BorsaligClient {
 	}
 
 	private Step send(Request request, Integer together) {
+		Instant at = Instant.now();
 		long start = System.nanoTime();
 		HttpResponse<String> response = exchange(request, tokenOf(request.user()));
 		if (tokenRejected(request, response)) {
@@ -115,7 +117,7 @@ public class BorsaligClient {
 				throw new AgentException("Yeni alınan token da 401 aldı: " + request);
 			}
 		}
-		return record(request, response, (System.nanoTime() - start) / 1_000_000, together);
+		return record(request, response, at, (System.nanoTime() - start) / 1_000_000, together);
 	}
 
 	// İstekleri aynı anda gönderir (INV-02: aynı hisse iki kez satılmasın). Sonuçlar verilen sıradadır.
@@ -206,12 +208,13 @@ public class BorsaligClient {
 		}
 	}
 
-	private synchronized Step record(Request request, HttpResponse<String> response, long millis, Integer together) {
+	private synchronized Step record(Request request, HttpResponse<String> response, Instant at, long millis,
+			Integer together) {
 		String text = mask(response.body());
 		JsonNode json = Json.parse(text);
 		String shortText = text.length() <= RESPONSE_LIMIT ? text : text.substring(0, RESPONSE_LIMIT) + "…";
 		Step step = new Step(steps.size() + 1, request.user(), request.method(), request.path(), mask(request.body()),
-				response.statusCode(), shortText, millis, together, json, request);
+				response.statusCode(), shortText, at.toString(), millis, together, json, request);
 		steps.add(step);
 		return step;
 	}

@@ -79,6 +79,13 @@ class GoalPlannerTest {
 	}
 
 	@Test
+	@DisplayName("NFR-CI-07 model hedef listesini bozuk yazarsa hedefleri Java seçer")
+	void choosesGoalsWhenModelFails() {
+		llm.breaksJson();
+		assertEquals(List.of("FR-ALR-01", "FR-ALR-02", "FR-ALR-03"), numbers(plan(ChangedCode.none("yok"))));
+	}
+
+	@Test
 	@DisplayName("NFR-CI-06 en fazla 5 hedef alınır")
 	void limitsGoals() {
 		propose("FR-TRD-01", "FR-TRD-02", "FR-TRD-03", "FR-TRD-04", "FR-TRD-05", "FR-TRD-06", "FR-TRD-07");
@@ -105,6 +112,17 @@ class GoalPlannerTest {
 		String change = planner.changeFor(new Goal(requirements.find("FR-TRD-01"), "", true));
 		assertTrue(change.startsWith("+++ b/src/main") && change.length() < 2_100, change.length() + " karakter");
 		assertEquals("", planner.changeFor(new Goal(requirements.find("FR-LGE-01"), "", true)));
+	}
+
+	@Test
+	@DisplayName("NFR-CI-06 büyük değişiklikte hedefe kendi alanının dosyası gider, kısaltmada kaybolmaz")
+	void putsRelatedFileFirst() {
+		String league = "diff --git a/l b/l\n+++ b/src/main/java/LeagueServiceImpl.java\n+" + "x".repeat(5_000) + "\n";
+		String order = "diff --git a/o b/o\n+++ b/src/main/java/OrderServiceImpl.java\n+emir satırı\n";
+		GoalPlanner planner = new GoalPlanner(requirements, tests, ChangedCode.of(league + order));
+		assertTrue(planner.changeFor(new Goal(requirements.find("FR-TRD-08"), "dene", true)).startsWith(order));
+		assertTrue(planner.changeFor(new Goal(requirements.find("FR-LGE-06"), "dene", true)).startsWith(league.substring(0, 1_000)));
+		assertEquals(league + order, ChangedCode.of(league + order).diffStartingWith(Set.of("WCH")));
 	}
 
 	@Test

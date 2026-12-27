@@ -1,4 +1,4 @@
-// P-13.5 – Projedeki testler ve denedikleri gereksinimler
+// P-13.5 – Projedeki testler ve denedikleri gereksinimler, P-13.6 – test metodunun kodu
 package com.muhammedsabri.agent.analysis;
 
 import java.io.IOException;
@@ -75,14 +75,19 @@ public class TestCatalog {
 			rules.add(matcher.group());
 		}
 		String className = method.findAncestor(TypeDeclaration.class).map(type -> type.getNameAsString()).orElse("");
-		return new TestCase(file, className, method.getNameAsString(), displayName.toString(), rules);
+		return new TestCase(file, className, method.getNameAsString(), displayName.toString(), rules, method.toString());
 	}
 
 	public List<TestCase> tests() {
 		return tests;
 	}
 
+	// Adında bu numara geçen testler.
+	public List<TestCase> of(String rule) {
+		return tests.stream().filter(test -> test.rules().contains(rule)).toList();
+	}
+
 	public int count(String rule) {
-		return (int) tests.stream().filter(test -> test.rules().contains(rule)).count();
+		return of(rule).size();
 	}
 }
