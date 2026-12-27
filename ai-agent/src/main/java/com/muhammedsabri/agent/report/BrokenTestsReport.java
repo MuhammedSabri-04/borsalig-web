@@ -43,6 +43,10 @@ public final class BrokenTestsReport {
 		if (!found.others().isEmpty()) {
 			page.append("Bunlar da kırıldı, ayrılmadı: ").append(ReportWriter.text(String.join(", ", found.others()))).append("\n\n");
 		}
+		if (!found.untried().isEmpty()) {
+			page.append("Aynı gereksinimin bu testleri denenmedi (sınır aşıldı ya da sayfalar derlenmemiş): ")
+					.append(ReportWriter.text(String.join(", ", found.untried()))).append("\n\n");
+		}
 		cause(page, cause);
 		repairs(page, repairs);
 		if (llm != null) {

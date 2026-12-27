@@ -16,8 +16,9 @@ import com.muhammedsabri.agent.llm.LlmLimitReached;
 import com.muhammedsabri.agent.llm.LlmUnavailable;
 import com.muhammedsabri.agent.llm.Prompts;
 import com.muhammedsabri.agent.llm.RequestFailed;
+import com.muhammedsabri.agent.repair.BrokenFile.Type;
 
-public record CauseFinder(Requirements requirements, ChangedCode changes, Mask mask) {
+public record CauseFinder(Requirements requirements, ChangedCode changes, TestIdChanges ids, Mask mask) {
 
 	// text: LLM'in tahmini, sorulamadıysa boş. note: neden sorulamadığı, sorulduysa null.
 	public record Cause(String text, String note) {
@@ -54,8 +55,10 @@ public record CauseFinder(Requirements requirements, ChangedCode changes, Mask m
 				.map(each -> each + ": " + each.criterion()).collect(Collectors.joining("\n"));
 		String codes = tests.stream().map(each -> Prompts.shorten(each.test().code(), CODE_LIMIT)).collect(Collectors.joining("\n\n"));
 		String log = tests.stream().map(BrokenTest::log).filter(each -> !each.isEmpty()).distinct().collect(Collectors.joining("\n\n"));
+		boolean isPage = suspects.stream().anyMatch(each -> each.file().type() == Type.E2E)
+				|| tests.stream().anyMatch(each -> BrokenFile.typeOf(each.test().file()) == Type.E2E);
 		Set<String> areas = rules.stream().map(rule -> rule.replaceAll("^N?FR-|-\\d+$", "")).collect(Collectors.toSet());
 		return mask.apply(Prompts.brokenTests(broken, codes, texts, log,
-				Prompts.shorten(changes.diffStartingWith(areas), DIFF_LIMIT)));
+				Prompts.shorten((isPage ? ids.diff() + "\n" : "") + changes.diffStartingWith(areas), DIFF_LIMIT)));
 	}
 }

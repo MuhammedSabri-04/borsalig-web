@@ -1,4 +1,4 @@
-// P-13.11 – Kırılan testleri bulur ve tekrar çalıştırır
+// P-13.11 – Kırılan testleri bulur ve tekrar çalıştırır, P-13.12 – E2E testlerini ve aynı numaralı diğer testleri de
 package com.muhammedsabri.agent.repair;
 
 import java.io.IOException;
@@ -6,12 +6,14 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -33,8 +35,9 @@ import com.muhammedsabri.agent.testwriter.Xml;
 
 public class BrokenTestFinder {
 
-	// tests: ayrılacak testler. others: sınırı aştığı için sadece adı yazılacaklar. errors: derleme hataları, derlendiyse boş.
-	public record Found(List<BrokenTest> tests, List<String> others, List<CompileError> errors) {
+	// tests: ayrılacak testler. others: sınırı aştığı için sadece adı yazılacaklar. untried: gereksinimi değişen ama denenmeyenler.
+	// errors: derleme hataları, derlendiyse boş.
+	public record Found(List<BrokenTest> tests, List<String> others, List<String> untried, List<CompileError> errors) {
 
 		List<CompileError> errorsOf(Path project, Path file) {
 			return errors.stream().filter(error -> project.resolve(error.file()).equals(file)).toList();
@@ -42,77 +45,169 @@ public class BrokenTestFinder {
 	}
 
 	static final String TESTS = "src/test/java";
+	private static final String PAGES = "target/classes/static/index.html";
 	private static final int LIMIT = 20;
+	// Kırık bir E2E testi her çalışmada 10 saniye bekler.
+	private static final int E2E_LIMIT = 5;
 	private static final int REPEATS = 3;
 	private static final Duration TIME_LIMIT = Duration.ofMinutes(5);
 	private static final int MESSAGE_LIMIT = 600;
 	private static final int LOG_LINES = 15;
 	private static final int LINE_LIMIT = 300;
 	private static final String OUR_CODE = "at com.muhammedsabri.";
+	// Selenium'un hatasında: [data-testid='order-submit'] ya da sadece başı verilmişse [data-testid^='order-row-']
+	private static final Pattern MISSING = Pattern.compile("\\[data-testid\\^?='([^']+)'");
+	private static final int EVIDENCE_LIMIT = 1_500;
 	private static final String NO_DOCKER = "Could not find a valid Docker environment";
 
 	private final Path project;
 	private final Build build;
+	private final RuleChanges rules;
+	private final TestIdChanges ids;
 
-	public BrokenTestFinder(Path project, Build build) {
+	public BrokenTestFinder(Path project, Build build, RuleChanges rules, TestIdChanges ids) {
 		this.project = project.toAbsolutePath().normalize();
 		this.build = build;
+		this.rules = rules;
+		this.ids = ids;
 	}
 
-	public Found find(Path reports) {
-		// Tekrarlar aynı klasöre yazar, raporlar bu yüzden önce okunur.
-		List<Element> broken = brokenIn(reports);
+	// evidence: kırılan E2E testlerinin adres ve konsol kayıtları.
+	public Found find(Path reports, Path evidence) {
+		// Tekrarlar aynı klasörlere yazar, raporlar ve kayıtlar bu yüzden önce okunur.
+		List<Element> cases = casesIn(reports);
 		Result compile = build.run(TIME_LIMIT, "test-compile");
 		if (compile.exitCode() == 0) {
-			return repeated(failed(broken));
+			TestCatalog catalog = TestCatalog.read(project.resolve(TESTS));
+			List<BrokenTest> broken = failed(catalog, cases, evidence);
+			return repeated(broken, notRun(catalog, broken, cases));
 		}
 		List<CompileError> errors = CompileError.in(compile.output());
 		if (errors.isEmpty()) {
 			throw new AgentException("Proje derlenemedi: " + TestRun.errors(compile));
 		}
-		return new Found(notCompiled(errors), List.of(), errors);
+		return new Found(notCompiled(errors), List.of(), List.of(), errors);
 	}
 
-	private static List<Element> brokenIn(Path reports) {
+	private static List<Element> casesIn(Path reports) {
 		if (!Files.isDirectory(reports)) {
 			return List.of();
 		}
 		try (Stream<Path> files = Files.walk(reports)) {
 			return files.filter(file -> file.getFileName().toString().matches("TEST-.*\\.xml")).sorted()
-					.flatMap(file -> TestRun.testCases(Xml.read(file)).stream()).filter(TestRun::isBroken).toList();
+					.flatMap(file -> TestRun.testCases(Xml.read(file)).stream()).toList();
 		} catch (IOException e) {
 			throw new AgentException("Test raporları okunamadı: " + reports, e);
 		}
 	}
 
-	private List<BrokenTest> failed(List<Element> broken) {
-		TestCatalog catalog = TestCatalog.read(project.resolve(TESTS));
+	private List<BrokenTest> failed(TestCatalog catalog, List<Element> cases, Path evidence) {
 		Map<TestCase, BrokenTest> tests = new LinkedHashMap<>();
-		for (Element each : broken) {
+		for (Element each : cases.stream().filter(TestRun::isBroken).toList()) {
 			String method = TestRun.methodOf(each);
 			// Sınıf hiç başlayamadıysa (@BeforeAll) raporda metot adı yoktur, bütün testleri kırılmıştır.
 			catalog.tests().stream().filter(test -> classNameOf(test.file()).equals(each.getAttribute("classname")))
 					.filter(test -> test.method().equals(method) || method.isEmpty())
-					.forEach(test -> tests.putIfAbsent(test, new BrokenTest(test, Kind.FAILED, failureOf(each), logOf(each), false)));
+					.forEach(test -> tests.putIfAbsent(test, broken(test, each, evidence, false)));
 		}
 		return List.copyOf(tests.values());
 	}
 
-	private Found repeated(List<BrokenTest> broken) {
-		Found found = limited(broken);
-		if (found.tests().isEmpty()) {
-			return found;
+	private BrokenTest broken(TestCase test, Element testCase, Path evidence, boolean hasPassed) {
+		String failure = failureOf(testCase);
+		if (!isE2e(test)) {
+			return new BrokenTest(test, Kind.FAILED, failure, logOf(testCase), hasPassed, Set.of());
 		}
-		Set<TestCase> left = found.tests().stream().map(BrokenTest::test).collect(Collectors.toCollection(LinkedHashSet::new));
-		for (int i = 0; i < REPEATS && !left.isEmpty(); i++) {
-			left.removeAll(passing(left));
-		}
-		return new Found(found.tests().stream().map(each -> new BrokenTest(each.test(), each.kind(), each.failure(), each.log(),
-				!left.contains(each.test()))).toList(), found.others(), List.of());
+		Set<String> missing = missingIn(failure);
+		// assertTrue(exists("…")) kırılınca hatada kimlik yazmaz, testin kodundakilere bakılır.
+		Set<String> oldIds = missing.isEmpty() ? ids.renamedIn(test.code()).keySet() : missing.stream()
+				.filter(id -> !ids.candidates(id).isEmpty()).collect(Collectors.toCollection(LinkedHashSet::new));
+		// Başta durur: Selenium'un hatası uzundur, raporda sonu kesilir.
+		String notes = (missing.isEmpty() ? oldIds : missing).stream().map(ids::describe).collect(Collectors.joining("\n"));
+		Path page = evidence.resolve(test.className() + "-" + test.method() + ".txt");
+		return new BrokenTest(test, Kind.FAILED, (notes.isEmpty() ? "" : notes + "\n") + failure,
+				Files.exists(page) ? Prompts.shorten(read(page), EVIDENCE_LIMIT) : logOf(testCase), hasPassed, oldIds);
 	}
 
-	// Bu çalışmada geçenler.
-	private Set<TestCase> passing(Set<TestCase> tests) {
+	private static Set<String> missingIn(String failure) {
+		return MISSING.matcher(failure).results().map(each -> each.group(1)).collect(Collectors.toCollection(LinkedHashSet::new));
+	}
+
+	// Aradığı kimlik kodda artık yok, tekrar çalıştırmak bunu değiştirmez.
+	private boolean isCertain(BrokenTest broken) {
+		return !broken.oldIds().isEmpty() || isE2e(broken.test()) && missingIn(broken.failure()).stream().anyMatch(ids::isDeleted);
+	}
+
+	private static boolean isE2e(TestCase test) {
+		return BrokenFile.typeOf(test.file()) == BrokenFile.Type.E2E;
+	}
+
+	// Kırılan aşamadan sonrakiler hiç çalışmadı. Gereksinimi değişen testlerin hepsi tek PR'da onarılsın diye onlar da denenir.
+	private List<TestCase> notRun(TestCatalog catalog, List<BrokenTest> broken, List<Element> cases) {
+		Set<String> changed = broken.stream().flatMap(each -> each.test().rules().stream()).filter(rules.before()::containsKey)
+				.collect(Collectors.toSet());
+		Set<String> run = cases.stream().map(each -> each.getAttribute("classname") + "#" + TestRun.methodOf(each))
+				.collect(Collectors.toSet());
+		Set<TestCase> known = broken.stream().map(BrokenTest::test).collect(Collectors.toSet());
+		return catalog.tests().stream().filter(test -> !Collections.disjoint(test.rules(), changed))
+				.filter(test -> !known.contains(test) && !run.contains(classNameOf(test.file()) + "#" + test.method())).toList();
+	}
+
+	private Found repeated(List<BrokenTest> broken, List<TestCase> notRun) {
+		List<BrokenTest> tests = new ArrayList<>();
+		List<String> others = new ArrayList<>();
+		List<String> untried = new ArrayList<>();
+		Set<TestCase> left = new LinkedHashSet<>();
+		for (BrokenTest each : broken) {
+			if (isCertain(each)) {
+				tests.add(each);
+			} else if (canRepeat(each.test(), left)) {
+				tests.add(each);
+				left.add(each.test());
+			} else {
+				others.add(each.name());
+			}
+		}
+		for (TestCase each : notRun) {
+			if ((!isE2e(each) || hasPages()) && canRepeat(each, left)) {
+				left.add(each);
+			} else {
+				untried.add(each.className() + "#" + each.method());
+			}
+		}
+		if (!hasPages() && Stream.concat(left.stream(), tests.stream().map(BrokenTest::test)).anyMatch(BrokenTestFinder::isE2e)) {
+			throw new AgentException("Sayfalar derlenmemiş, E2E testleri çalıştırılamaz: " + PAGES + " yok");
+		}
+
+		Set<TestCase> passed = new HashSet<>();
+		Map<TestCase, Element> failures = new LinkedHashMap<>();
+		for (int i = 0; i < REPEATS && !left.isEmpty(); i++) {
+			run(left).forEach((test, cases) -> {
+				cases.stream().filter(TestRun::isBroken).findFirst().ifPresent(each -> failures.putIfAbsent(test, each));
+				if (hasPassed(cases)) {
+					passed.add(test);
+					left.remove(test);
+				}
+			});
+		}
+		List<BrokenTest> all = new ArrayList<>(tests.stream().map(each -> new BrokenTest(each.test(), each.kind(), each.failure(),
+				each.log(), passed.contains(each.test()), each.oldIds())).toList());
+		// İlk kez denenenlerden sadece kırılanlar.
+		notRun.stream().filter(failures::containsKey).forEach(test -> all
+				.add(broken(test, failures.get(test), project.resolve("target/e2e"), passed.contains(test))));
+		return new Found(all, others, untried, List.of());
+	}
+
+	private boolean hasPages() {
+		return Files.exists(project.resolve(PAGES));
+	}
+
+	private static boolean canRepeat(TestCase test, Set<TestCase> chosen) {
+		return chosen.size() < LIMIT && (!isE2e(test) || chosen.stream().filter(BrokenTestFinder::isE2e).count() < E2E_LIMIT);
+	}
+
+	// Testlerin bu çalışmadaki sonuçları, parametreli testte birden çok. Raporu olmayan test yer almaz.
+	private Map<TestCase, List<Element>> run(Set<TestCase> tests) {
 		Map<String, List<TestCase>> byClass = tests.stream()
 				.collect(Collectors.groupingBy(test -> classNameOf(test.file()), LinkedHashMap::new, Collectors.toList()));
 		String selector = byClass.entrySet().stream().map(each -> selector(each.getKey(), each.getValue()))
@@ -129,33 +224,28 @@ public class BrokenTestFinder {
 		if (result.isFinished() && runs.stream().noneMatch(TestRun::hasReport)) {
 			throw new AgentException("Kırılan testler yeniden çalıştırılamadı: " + TestRun.errors(result));
 		}
-		Set<TestCase> passing = new HashSet<>();
+		Map<TestCase, List<Element>> results = new LinkedHashMap<>();
 		for (TestRun run : runs) {
 			if (run.hasReport()) {
 				List<Element> cases = TestRun.testCases(Xml.read(run.reportFile()));
 				if (cases.stream().anyMatch(each -> each.getTextContent().contains(NO_DOCKER))) {
 					throw new AgentException("Docker'a ulaşılamıyor, testler çalıştırılamadı");
 				}
-				byClass.get(run.className()).stream().filter(test -> hasPassed(test, cases)).forEach(passing::add);
+				byClass.get(run.className()).forEach(test -> results.put(test,
+						cases.stream().filter(each -> TestRun.methodOf(each).equals(test.method())).toList()));
 			}
 		}
-		return passing;
+		return results;
 	}
 
 	// Parametreli testte bütün satırlar geçmelidir.
-	private static boolean hasPassed(TestCase test, List<Element> cases) {
-		List<Element> own = cases.stream().filter(each -> TestRun.methodOf(each).equals(test.method())).toList();
-		return !own.isEmpty() && own.stream()
+	private static boolean hasPassed(List<Element> cases) {
+		return !cases.isEmpty() && cases.stream()
 				.noneMatch(each -> TestRun.isBroken(each) || each.getElementsByTagName("skipped").getLength() > 0);
 	}
 
 	static String selector(String className, List<TestCase> tests) {
 		return className + "#" + tests.stream().map(TestCase::method).distinct().collect(Collectors.joining("+"));
-	}
-
-	private static Found limited(List<BrokenTest> all) {
-		return new Found(List.copyOf(all.subList(0, Math.min(LIMIT, all.size()))),
-				all.stream().skip(LIMIT).map(BrokenTest::name).toList(), List.of());
 	}
 
 	// src/main derlenmiyorsa testlerin durumu bilinemez, sadece o hatalar yazılır.
@@ -167,10 +257,10 @@ public class BrokenTestFinder {
 		byFile.forEach((name, own) -> {
 			Path file = project.resolve(name);
 			if (isMain) {
-				broken.add(new BrokenTest(withoutMethod(file), Kind.MAIN_NOT_COMPILED, join(own), "", false));
+				broken.add(new BrokenTest(withoutMethod(file), Kind.MAIN_NOT_COMPILED, join(own), "", false, Set.of()));
 			} else {
 				testsWith(file, own).forEach((test, message) -> broken
-						.add(new BrokenTest(test, Kind.TEST_NOT_COMPILED, message, "", false)));
+						.add(new BrokenTest(test, Kind.TEST_NOT_COMPILED, message, "", false, Set.of())));
 			}
 		});
 		return broken;

@@ -51,16 +51,20 @@ public class TestRepairer {
 	private final Requirements requirements;
 	private final RuleChanges ruleChanges;
 	private final ChangedCode changes;
+	private final TestIdChanges ids;
 	private final ProjectSources sources;
+	private final ProjectSources testSources;
 	private final LlmGateway llm;
 	private final Function<Map<BrokenFile, String>, RepairResult> exam;
 
-	public TestRepairer(Path project, Requirements requirements, RuleChanges ruleChanges, ChangedCode changes, LlmGateway llm,
-			Function<Map<BrokenFile, String>, RepairResult> exam) {
+	public TestRepairer(Path project, Requirements requirements, RuleChanges ruleChanges, ChangedCode changes, TestIdChanges ids,
+			LlmGateway llm, Function<Map<BrokenFile, String>, RepairResult> exam) {
 		this.requirements = requirements;
 		this.ruleChanges = ruleChanges;
 		this.changes = changes;
+		this.ids = ids;
 		this.sources = new ProjectSources(project.resolve("src/main/java"));
+		this.testSources = new ProjectSources(project.resolve(BrokenTestFinder.TESTS));
 		this.llm = llm;
 		this.exam = exam;
 	}
@@ -176,8 +180,10 @@ public class TestRepairer {
 		// Kodun verdiği sonuç yazılmaz: LLM beklentiyi gereksinimden değil ondan çıkarırdı.
 		String tests = file.rewritten().stream().map(each -> each.test().method() + ": " + each.test().displayName())
 				.collect(Collectors.joining("\n"));
-		return Prompts.repair(file.name(), file.code(), rules, tests, errors,
-				Prompts.shorten(changes.diffStartingWith(areasOf(file)), DIFF_LIMIT), sources.typesIn(CompileError.typesIn(file.errors())));
+		String diff = (file.type() == BrokenFile.Type.E2E ? ids.diff() + "\n" : "") + changes.diffStartingWith(areasOf(file));
+		return Prompts.repair(file.name(), file.code(), rules, tests, errors, Prompts.shorten(diff, DIFF_LIMIT),
+				sources.typesIn(CompileError.typesIn(file.errors())),
+				file.rewritten().isEmpty() ? "" : testSources.typesIn(testSources.baseClassesOf(file.code())));
 	}
 
 	private static Set<String> areasOf(BrokenFile file) {

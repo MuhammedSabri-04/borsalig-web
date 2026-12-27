@@ -44,7 +44,7 @@ class RepairExamTest {
 
 	private RepairResult take(State state) {
 		Path file = project.root.resolve(FakeProject.TEST);
-		BrokenTest broken = new BrokenTest(new TestCase(file, "OrderServiceImplTest", "buys", "", Set.of(), ""), Kind.FAILED, "", "", false);
+		BrokenTest broken = new BrokenTest(new TestCase(file, "OrderServiceImplTest", "buys", "", Set.of(), ""), Kind.FAILED, "", "", false, Set.of());
 		return new RepairExam(project.root, project).take(
 				Map.of(BrokenFile.of(project.root, file, List.of(new Verdict(broken, state)), List.of()), REPAIRED));
 	}

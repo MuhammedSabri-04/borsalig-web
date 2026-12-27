@@ -27,7 +27,11 @@ class WrongValuesTest {
 			assertThat(cash).isEqualByComparingTo("5");            | assertThat(cash).isNotEqualByComparingTo("5");
 			assertThat(rows).as("ad").hasSize(n);                  | assertThat(rows).as("ad").hasSize((n) + 1);
 			Assertions.assertThat(a.b()).isNull();                 | Assertions.assertThat(a.b()).isNotNull();
-			assertThat(names).containsExactly("a", "b");           | assertThat(names).doesNotContain("a", "b");
+			assertThat(optional).contains(42L);                    | assertThat(optional).isEqualTo("ajanın bilerek yanlış yazdığı değer");
+			waitForText("order-status", "Bekliyor");               | waitForText("order-status", "ajanın bilerek yanlış yazdığı değer");
+			waitForPage("/giris");                                 | waitForPage("/ajanin-yanlis-yazdigi-deger");
+			find("login-email");                                   | find("/ajanin-yanlis-yazdigi-deger");
+			assertThat(names).containsExactly("a", "b");           | assertThat(names).isEqualTo("ajanın bilerek yanlış yazdığı değer");
 			""")
 	@DisplayName("NFR-CI-09 her denetim türünün beklediği değer yanlış yapılır")
 	void changesExpectation(String check, String wrong) {

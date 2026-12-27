@@ -131,10 +131,15 @@ public class ExpectationGuard {
 				boolean isKept = now.getFieldByName(variable.getNameAsString()).filter(own -> allSame(field.getAnnotations(),
 						own.getAnnotations()) && own.getVariables().stream().anyMatch(each -> same(variable, each))).isPresent();
 				if (!isKept) {
-					problems.add("Alan değiştirilemez: " + variable);
+					problems.add("Alan değiştirilemez: " + variable + hint());
 				}
 			});
 		}
+	}
+
+	// Ortak değeri, gereksinimi değişmeyen testler de kullanıyor olabilir.
+	private String hint() {
+		return rewritten.isEmpty() ? "" : ". Ona dokunma, yeni değeri şu testlerin içinde denetle: " + String.join(", ", new TreeSet<>(rewritten));
 	}
 
 	private void compareMethod(CallableDeclaration<?> old, CallableDeclaration<?> now) {
@@ -152,7 +157,7 @@ public class ExpectationGuard {
 				next++;
 			}
 			if (next == kept.size()) {
-				problems.add(name + ": beklenti silindi, yeri ya da içeriği değişti: " + expectation);
+				problems.add(name + ": beklenti silindi, yeri ya da içeriği değişti: " + expectation + (isTest(old) ? "" : hint()));
 				break;
 			}
 			next++;
@@ -243,7 +248,7 @@ public class ExpectationGuard {
 
 	private static boolean isCheck(String name) {
 		return name.startsWith("assert") || name.startsWith("verify") || name.startsWith("andExpect") || name.equals("until")
-				|| name.equals("fail");
+				|| name.equals("fail") || name.startsWith("waitFor");
 	}
 
 	// Testin akışını değiştiren yapılar, sırasıyla. "if (false)" içine alınan bir beklenti yerinde durur ama hiç çalışmazdı.

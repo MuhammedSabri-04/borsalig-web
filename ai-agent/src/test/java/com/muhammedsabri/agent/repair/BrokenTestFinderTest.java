@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 
@@ -36,7 +37,8 @@ class BrokenTestFinderTest {
 	}
 
 	private Found find() {
-		return new BrokenTestFinder(project.root, project).find(project.root.resolve("target/surefire-reports"));
+		return new BrokenTestFinder(project.root, project, new RuleChanges(Map.of(), null), TestIdChanges.of(""))
+				.find(project.root.resolve("target/surefire-reports"), project.root.resolve("target/e2e"));
 	}
 
 	private static State state(Kind kind, boolean hasPassed, String rule) {
@@ -44,7 +46,7 @@ class BrokenTestFinderTest {
 		Requirements now = Requirements.of(List.of("| FR-TRD-01 | Alım | — | Komisyon binde 2 | — |", "| FR-TRD-02 | Satım | — | Aynı | B |",
 				"| FR-TRD-03 | Yeni | — | Yeni kural | — |"), "yeni");
 		TestCase test = new TestCase(Path.of("ATest.java"), "ATest", "a", "", rule == null ? Set.of() : Set.of(rule), "");
-		return new Classifier(RuleChanges.between(old, now)).stateOf(new BrokenTest(test, kind, "", "", hasPassed));
+		return new Classifier(RuleChanges.between(old, now)).stateOf(new BrokenTest(test, kind, "", "", hasPassed, Set.of()));
 	}
 
 	@Test

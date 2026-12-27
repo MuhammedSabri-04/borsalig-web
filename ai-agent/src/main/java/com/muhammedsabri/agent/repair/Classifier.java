@@ -16,6 +16,6 @@ public record Classifier(RuleChanges changes) {
 		if (changes.isChanged(broken.test().rules())) {
 			return State.RULE_CHANGED;
 		}
-		return broken.kind() == Kind.TEST_NOT_COMPILED ? State.TEST_OUTDATED : State.CODE_BROKEN;
+		return broken.kind() == Kind.TEST_NOT_COMPILED || !broken.oldIds().isEmpty() ? State.TEST_OUTDATED : State.CODE_BROKEN;
 	}
 }

@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -27,18 +29,40 @@ public record TestRun(Path project, Build build, String className, String select
 	// Hepsinde geçtiyse null. firstGoal: "test" önce derler, "surefire:test" derlenmişi çalıştırır.
 	public ExamResult healthy(int runs, String firstGoal) throws IOException {
 		for (int run = 1; run <= runs; run++) {
-			ExamResult problem = problemOf(run(run == 1 ? firstGoal : "surefire:test"), run);
-			if (problem != null) {
-				return problem;
+			Map<TestRun, ExamResult> problem = together(List.of(this), run == 1 ? firstGoal : "surefire:test", run);
+			if (!problem.isEmpty()) {
+				return problem.get(this);
 			}
 		}
 		return null;
 	}
 
+	// Birkaç sınıf tek Maven çalışmasında denenir, sadece sorunlu olanlar döner. run: kaçıncı tekrar.
+	public static Map<TestRun, ExamResult> together(List<TestRun> all, String goal, int run) throws IOException {
+		Result result = runAll(all, goal);
+		Map<TestRun, ExamResult> problems = new LinkedHashMap<>();
+		for (TestRun each : all) {
+			ExamResult problem = each.problemOf(result, run);
+			if (problem != null) {
+				problems.put(each, problem);
+			}
+		}
+		if (problems.isEmpty() && result.exitCode() != 0) {
+			throw new AgentException("Maven hata verdi ama kırılan test yok: " + errors(result));
+		}
+		return problems;
+	}
+
 	Result run(String goal) throws IOException {
+		return runAll(List.of(this), goal);
+	}
+
+	private static Result runAll(List<TestRun> all, String goal) throws IOException {
 		// Eski rapor kalsaydı hiç çalışmayan test geçmiş görünürdü.
-		Files.deleteIfExists(reportFile());
-		return build.run(LIMIT, goal, "-Dtest=" + selector);
+		for (TestRun each : all) {
+			Files.deleteIfExists(each.reportFile());
+		}
+		return all.getFirst().build.run(LIMIT, goal, "-Dtest=" + all.stream().map(TestRun::selector).collect(Collectors.joining(",")));
 	}
 
 	// Test geçtiyse null.
@@ -51,7 +75,8 @@ public record TestRun(Path project, Build build, String className, String select
 		}
 		Element report = report();
 		int skipped = Integer.parseInt(report.getAttribute("skipped"));
-		if (result.exitCode() == 0) {
+		// Maven başka bir sınıf yüzünden hata vermiş olabilir, bu sınıfın raporuna bakılır.
+		if (testCases(report).stream().noneMatch(TestRun::isBroken)) {
 			return skipped == 0 ? null : ExamResult.of(Outcome.UNSTABLE, "Atlanan test var: " + skipped);
 		}
 		return run == 1 ? ExamResult.of(Outcome.FAILED, "Test bozulmamış kodda kırıldı.\n" + failures(report))
@@ -136,7 +161,8 @@ public record TestRun(Path project, Build build, String className, String select
 
 	// Mockito, mesaja çağrının yerini de yazar ("at Sınıf.metot(...)"), onlar çıkarılır.
 	public static String messageOf(Element problem) {
-		return problem.getAttribute("message").strip().replaceAll("\\R\\s*at [^\\r\\n]+\\([^\\r\\n]*", "")
+		// Selenium her hatanın sonuna Chrome'un ve Java'nın sürümünü yazar.
+		return problem.getAttribute("message").replaceAll("(?s)\\RBuild info: .*", "").strip().replaceAll("\\R\\s*at [^\\r\\n]+\\([^\\r\\n]*", "")
 				.replaceAll("\\s*\\R\\s*", " ");
 	}
 

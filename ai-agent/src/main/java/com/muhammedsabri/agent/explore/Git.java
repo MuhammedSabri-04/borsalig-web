@@ -19,7 +19,7 @@ public class Git {
 	}
 
 	// Sorun varsa cümlesi, yoksa null.
-	static String problemOf(String baseSha) {
+	private static String problemOf(String baseSha) {
 		if (baseSha == null || baseSha.isBlank()) {
 			return "--base-sha verilmedi";
 		}
@@ -33,7 +33,18 @@ public class Git {
 		return problem != null ? new Output("", problem) : run(repo, "show", baseSha + ":" + file);
 	}
 
-	static Output run(Path repo, String command, String... args) {
+	// O commit'ten bu yana folders içinde değişenler. context: değişen satırın çevresinden kaç satır yazılacağı.
+	public static Output diff(Path repo, String baseSha, int context, String... folders) {
+		String problem = problemOf(baseSha);
+		if (problem != null) {
+			return new Output("", problem);
+		}
+		List<String> args = new ArrayList<>(List.of("--no-color", "--no-ext-diff", "--unified=" + context, baseSha, "HEAD", "--"));
+		args.addAll(List.of(folders));
+		return run(repo, "diff", args.toArray(String[]::new));
+	}
+
+	private static Output run(Path repo, String command, String... args) {
 		String name = "git " + command;
 		List<String> all = new ArrayList<>(List.of("git", "-c", "core.quotepath=off", command));
 		all.addAll(List.of(args));

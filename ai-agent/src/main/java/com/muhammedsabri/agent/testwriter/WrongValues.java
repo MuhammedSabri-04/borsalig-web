@@ -1,4 +1,4 @@
-// P-13.9 – API testinin beklediği değerleri bilerek yanlış yapar (NFR-CI-09)
+// P-13.9 – API testinin beklediği değerleri bilerek yanlış yapar (NFR-CI-09), P-13.12 – E2E testininkileri de
 package com.muhammedsabri.agent.testwriter;
 
 import java.util.ArrayList;
@@ -19,6 +19,7 @@ import com.github.javaparser.ast.expr.LiteralExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
+import com.github.javaparser.ast.stmt.ExpressionStmt;
 import com.muhammedsabri.agent.analysis.JavaSource;
 import com.muhammedsabri.agent.analysis.TestCatalog;
 
@@ -46,9 +47,7 @@ public record WrongValues(String code, List<String> repeats, Map<String, String>
 			Map.entry("isNegative", "isNotNegative"), Map.entry("isNotNegative", "isNegative"),
 			Map.entry("isGreaterThan", "isLessThanOrEqualTo"), Map.entry("isLessThanOrEqualTo", "isGreaterThan"),
 			Map.entry("isLessThan", "isGreaterThanOrEqualTo"), Map.entry("isGreaterThanOrEqualTo", "isLessThan"),
-			Map.entry("contains", "doesNotContain"), Map.entry("doesNotContain", "contains"),
-			Map.entry("containsExactly", "doesNotContain"), Map.entry("containsExactlyInAnyOrder", "doesNotContain"),
-			Map.entry("containsOnly", "doesNotContain"), Map.entry("startsWith", "doesNotStartWith"),
+			Map.entry("doesNotContain", "contains"), Map.entry("startsWith", "doesNotStartWith"),
 			Map.entry("endsWith", "doesNotEndWith"));
 	private static final Map<String, String> JUNIT_OPPOSITES = Map.of("assertEquals", "assertNotEquals", "assertNotEquals",
 			"assertEquals", "assertTrue", "assertFalse", "assertFalse", "assertTrue", "assertNull", "assertNotNull", "assertNotNull",
@@ -131,6 +130,13 @@ public record WrongValues(String code, List<String> repeats, Map<String, String>
 			// Karşıtı import edilmemiş olabilir.
 			return () -> call.setName(JUNIT_OPPOSITES.get(name)).setScope(new NameExpr("org.junit.jupiter.api.Assertions"));
 		}
+		// E2ETest'in beklemeleri: waitForText("order-status", "İptal"), waitForPage("/giris"), tek başına find("login-email").
+		if ((name.equals("waitForText") || name.equals("textToBe")) && call.getArguments().size() == 2) {
+			return () -> call.setArgument(1, new StringLiteralExpr(WRONG_TEXT));
+		}
+		if (name.equals("waitForPage") || name.equals("find") && call.getParentNode().orElse(null) instanceof ExpressionStmt) {
+			return () -> call.setArguments(NodeList.nodeList(new StringLiteralExpr("/ajanin-yanlis-yazdigi-deger")));
+		}
 		if (!(call.getScope().orElse(null) instanceof MethodCallExpr scope)) {
 			return null;
 		}
@@ -149,6 +155,10 @@ public record WrongValues(String code, List<String> repeats, Map<String, String>
 		if (name.equals("hasSize")) {
 			return () -> call.setArgument(0, new BinaryExpr(new EnclosedExpr(call.getArgument(0).clone()),
 					new IntegerLiteralExpr("1"), BinaryExpr.Operator.PLUS));
+		}
+		// doesNotContain her türde yok (Optional), isEqualTo var.
+		if (name.startsWith("contains")) {
+			return () -> call.setName("isEqualTo").setArguments(NodeList.nodeList(new StringLiteralExpr(WRONG_TEXT)));
 		}
 		String opposite = ASSERT_OPPOSITES.get(name);
 		return opposite == null || LAST_ONLY.contains(opposite) && isChained(call) ? null : () -> call.setName(opposite);

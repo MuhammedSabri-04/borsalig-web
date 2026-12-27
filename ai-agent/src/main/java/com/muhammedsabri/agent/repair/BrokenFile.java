@@ -1,4 +1,4 @@
-// P-13.11 – Onarılacak bir test dosyası
+// P-13.11 – Onarılacak bir test dosyası, P-13.12 – E2E testleri
 package com.muhammedsabri.agent.repair;
 
 import java.nio.file.Path;
@@ -25,6 +25,9 @@ public record BrokenFile(Path file, String className, Type type, String code, Li
 		OTHER
 	}
 
+	// Kırık bir E2E testi 10 saniye bekler, sınavda sadece onarılanlardan bu kadarı çalışır.
+	static final int E2E_LIMIT = 5;
+
 	public State state() {
 		return rewritten.isEmpty() ? State.TEST_OUTDATED : State.RULE_CHANGED;
 	}
@@ -47,9 +50,21 @@ public record BrokenFile(Path file, String className, Type type, String code, Li
 		CompilationUnit unit = JavaSource.parse(code).getResult().orElse(null);
 		List<TestCase> tests = unit == null || !JavaSource.parse(code).isSuccessful() ? List.of() : TestCatalog.testsIn(file, unit);
 		Set<String> stayBroken = methods(verdicts.stream().filter(each -> !each.state().isRepairable()).map(Verdict::broken).toList());
-		return new BrokenFile(file, BrokenTestFinder.classNameOf(project, file), tests.isEmpty() ? Type.OTHER : typeOf(unit), code,
-				with(State.TEST_OUTDATED, verdicts), with(State.RULE_CHANGED, verdicts),
-				tests.stream().map(TestCase::method).filter(method -> !stayBroken.contains(method)).distinct().toList(), errors);
+		Type type = tests.isEmpty() ? Type.OTHER : typeOf(unit);
+		Set<String> repaired = methods(verdicts.stream().filter(each -> each.state().isRepairable()).map(Verdict::broken).toList());
+		List<String> examined = tests.stream().map(TestCase::method)
+				.filter(method -> type == Type.E2E ? repaired.contains(method) : !stayBroken.contains(method)).distinct()
+				.limit(type == Type.E2E ? E2E_LIMIT : Long.MAX_VALUE).toList();
+		return new BrokenFile(file, BrokenTestFinder.classNameOf(project, file), type, code, with(State.TEST_OUTDATED, verdicts),
+				with(State.RULE_CHANGED, verdicts), examined, errors);
+	}
+
+	BrokenFile examining(List<String> methods) {
+		return new BrokenFile(file, className, type, code, outdated, rewritten, methods, errors);
+	}
+
+	static Type typeOf(Path file) {
+		return JavaSource.parse(BrokenTestFinder.read(file)).getResult().map(BrokenFile::typeOf).orElse(Type.OTHER);
 	}
 
 	private static List<BrokenTest> with(State state, List<Verdict> verdicts) {

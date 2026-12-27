@@ -208,25 +208,51 @@ public final class Prompts {
 			- Beklenen değeri yeni gereksinimden elle hesapla ve hesabı explanation alanına yaz. Kodun ne döndürdüğünü tahmin edip \
 			yazma: kod yanlışsa test bunu göstermeli.
 			- @DisplayName'deki gereksinim numarası kalır. Cümle eski kuralı anlatıyorsa yeni kurala göre düzelt.
-			- Listede olmayan testlere, sabitlere ve yardımcı metotlara dokunma: beklenen değer ortak bir sabitteyse onu değiştirme, \
-			değeri testin içine yaz. Bunları Java denetler ve reddeder.
+			- Listede olmayan testlere, sabitlere ve yardımcı metotlara dokunma. Beklenen değer ortak bir sabitteyse yeni değeri testin \
+			içine yaz. Beklenti yardımcı bir metottaysa (ör. assertResponse(...)), testte o çağrıyı kaldır ve denetlediklerini yeni \
+			değerle testin içine yaz. Bunları Java denetler ve reddeder.
 			- Test silme, ekleme, @Disabled yazma. Yeni metin testin denediği durumu hiç kapsamıyorsa cannot_repair aracıyla nedenini \
 			yaz.
 
 			""" + REPAIR_RULES + DATA_RULE;
 
-	// rules ve tests sadece gereksinimi değişen testte, errors ve types sadece derlenmeyen testte doludur.
-	public static String repair(String className, String code, String rules, String tests, String errors, String diff, String types) {
+	// rules, tests ve bases sadece gereksinimi değişen testte, errors ve types sadece derlenmeyen testte doludur.
+	public static String repair(String className, String code, String rules, String tests, String errors, String diff, String types,
+			String bases) {
 		return data("onarılacak dosya: " + className + ".java", code)
 				+ (rules.isEmpty() ? "" : data("değişen gereksinimler", rules) + data("yeni gereksinime göre düzeltilecek testler", tests))
 				+ (errors.isEmpty() ? "" : data("derleyicinin hataları", errors))
 				+ (diff.isEmpty() ? "Son değişiklik bilinmiyor.\n" : data("son yeşil çalışmadan bu yana değişen kod", diff))
-				+ (types.isEmpty() ? "" : data("hatada adı geçen sınıfların bugünkü hâli", types));
+				+ (types.isEmpty() ? "" : data("hatada adı geçen sınıfların bugünkü hâli", types))
+				+ (bases.isEmpty() ? "" : data("testin temel sınıfları, değiştirilemez", bases));
 	}
 
 	public static String failedRepair(String edits, String reason) {
 		return "\nÖnceki denemen kabul edilmedi.\n" + data("önceki değişikliklerin", edits) + data("neden kabul edilmedi", reason)
 				+ "Nedeni düzelt. Değişiklikler dosyanın ilk hâline uygulanır, hepsini yeniden gönder.";
+	}
+
+	public static final String ID_MATCHER = """
+			Sen BorsaLig'in test onarıcısısın. BorsaLig, React arayüzü olan bir sanal hisse alım satım uygulamasıdır. Arayüz değişti ve \
+			tarayıcı testlerinin aradığı bazı data-testid'ler artık yok. Java, her eski kimliğin yerine eklenmiş olabilecek adayları \
+			buldu. Eski kimliğin elemanı hangi adayla duruyor, onu söyle.
+
+			- Kararı farktan ver: aynı işi yapan eleman mı (aynı düğme, aynı yazı, aynı alan), yoksa eskisi silinip yerine başka bir şey \
+			mi konmuş?
+			- Aynı elemansa bütün eski kimlikleri match_ids aracıyla eşle. Yeni kimlik sadece o satırdaki adaylardan biri olabilir.
+			- Bir eleman bile silinmişse ya da emin değilsen no_match aracıyla nedenini yaz. Silinen düğmeyi başka bir düğmeyle eşlersen \
+			gerçek bir hata gizlenir.
+
+			""" + DATA_RULE;
+
+	public static String matchIds(String candidates, String diff, String tests, String pages) {
+		return data("eski kimlikler ve adaylar", candidates) + data("arayüzde değişen kod", diff)
+				+ (tests.isEmpty() ? "" : data("kırılan testler", tests))
+				+ (pages.isBlank() ? "" : data("test kırıldığında tarayıcının adresi ve konsolu", pages));
+	}
+
+	public static String failedMatch(String reason) {
+		return "\nÖnceki eşlemen kabul edilmedi.\n" + data("neden kabul edilmedi", reason) + "Bütün kimlikleri yeniden gönder.";
 	}
 
 	public static final String BROKEN_TESTS = """

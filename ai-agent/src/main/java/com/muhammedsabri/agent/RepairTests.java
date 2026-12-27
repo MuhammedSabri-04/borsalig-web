@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.muhammedsabri.agent.api.Mask;
 import com.muhammedsabri.agent.explore.ChangedCode;
@@ -26,6 +27,8 @@ import com.muhammedsabri.agent.repair.Repair;
 import com.muhammedsabri.agent.repair.RepairExam;
 import com.muhammedsabri.agent.repair.RepairPlan;
 import com.muhammedsabri.agent.repair.RuleChanges;
+import com.muhammedsabri.agent.repair.TestIdChanges;
+import com.muhammedsabri.agent.repair.TestIdRepairer;
 import com.muhammedsabri.agent.repair.TestRepairer;
 import com.muhammedsabri.agent.repair.Verdict;
 import com.muhammedsabri.agent.report.BrokenTestsReport;
@@ -58,9 +61,10 @@ class RepairTests {
 		Requirements requirements = Requirements.read(project.resolve(RuleChanges.FILE));
 		RuleChanges ruleChanges = RuleChanges.since(project, options.baseSha(), requirements);
 		ChangedCode changes = ChangedCode.since(project, options.baseSha());
+		TestIdChanges ids = TestIdChanges.since(project, options.baseSha());
 
-		Found found = new BrokenTestFinder(project, build).find(options.reports());
-		RepairPlan plan = RepairPlan.of(project, found, ruleChanges);
+		Found found = new BrokenTestFinder(project, build, ruleChanges, ids).find(options.reports(), options.evidence());
+		RepairPlan plan = RepairPlan.of(project, found, ruleChanges, ids);
 		List<Verdict> verdicts = plan.verdicts();
 		BrokenTestsReport.lines(verdicts).forEach(out::println);
 
@@ -74,21 +78,27 @@ class RepairTests {
 			} catch (AgentException e) {
 				out.println("LLM kullanılamadı: " + e.getMessage());
 				cause = plan.untouched().isEmpty() ? null : new Cause("", e.getMessage());
-				plan.jobs().forEach(job -> job.forEach(file -> repairs.add(Repair.failed(file, "LLM kullanılamadı: " + e.getMessage()))));
+				Stream.concat(plan.renamed().stream(), plan.jobs().stream().flatMap(List::stream))
+						.forEach(file -> repairs.add(Repair.failed(file, "LLM kullanılamadı: " + e.getMessage())));
 			}
 		}
 		if (llm != null) {
 			// Onarım bütün hakkı kullansaydı olası neden sorulamazdı.
 			llm.reserve(1, CAUSE_TIME);
-			TestRepairer repairer = new TestRepairer(project, requirements, ruleChanges, changes, llm, new RepairExam(project, build)::take);
+			RepairExam exam = new RepairExam(project, build);
+			if (!plan.renamed().isEmpty()) {
+				out.println("Kimlikleri düzeltiliyor: " + namesOf(plan.renamed()));
+				repairs.addAll(new TestIdRepairer(ids, mask, llm, exam::take).repair(plan.renamed()));
+			}
+			TestRepairer repairer = new TestRepairer(project, requirements, ruleChanges, changes, ids, llm, exam::take);
 			for (List<BrokenFile> job : plan.jobs()) {
-				out.println("Onarılıyor: " + job.stream().map(BrokenFile::name).collect(Collectors.joining(", ")));
+				out.println("Onarılıyor: " + namesOf(job));
 				repairs.addAll(repairer.repair(job));
 			}
 			llm.reserve(0, Duration.ZERO);
 			List<Repair> suspects = repairs.stream().filter(Repair::isCodeSuspect).toList();
 			if (!plan.untouched().isEmpty() || !suspects.isEmpty()) {
-				cause = new CauseFinder(requirements, changes, mask).explain(plan.untouched(), suspects, llm);
+				cause = new CauseFinder(requirements, changes, ids, mask).explain(plan.untouched(), suspects, llm);
 			}
 		}
 		repairs.stream().collect(Collectors.groupingBy(each -> (each.isDone() ? "Onarıldı, " : "Onarılamadı, ") + each.note(),
@@ -105,6 +115,10 @@ class RepairTests {
 				options.summary());
 		out.println("Yazıldı: " + files.size() + " onarılmış test ve " + output);
 		warn(verdicts, cause, repairs);
+	}
+
+	private static String namesOf(List<BrokenFile> files) {
+		return files.stream().map(BrokenFile::name).collect(Collectors.joining(", "));
 	}
 
 	// GitHub bu satırı çalışmanın sayfasında sarı uyarı olarak gösterir.

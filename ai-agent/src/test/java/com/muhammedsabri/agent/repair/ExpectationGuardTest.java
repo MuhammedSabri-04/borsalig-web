@@ -148,6 +148,10 @@ class ExpectationGuardTest {
 				Set.of(), rewritten));
 		assertRejected("en az bir beklentisi", ExpectationGuard.check(BEFORE,
 				BEFORE.replaceAll("(?s)void buys\\(\\) \\{.*?\\n\\t}", "void buys() {\n\t}"), Set.of(), rewritten));
+		// LLM ortak değeri değiştirmeye çalışırsa ne yapacağı da yazılır.
+		String hint = "yeni değeri şu testlerin içinde denetle: buys";
+		assertRejected(hint, ExpectationGuard.check(BEFORE, BEFORE.replace("CASH = \"98998\"", "CASH = \"98997\""), Set.of(), rewritten));
+		assertRejected(hint, ExpectationGuard.check(BEFORE, BEFORE.replace("isEqualTo(CASH)", "isEqualTo(\"98997\")"), Set.of(), rewritten));
 	}
 
 	@Test

@@ -52,12 +52,7 @@ public record ChangedCode(String diff, Set<String> areas, String note) {
 
 	// repo: git deposunun klasörü. baseSha verilmediyse değişiklik bilinmez, hedefler sadece testlere bakılarak seçilir.
 	public static ChangedCode since(Path repo, String baseSha) {
-		String problem = Git.problemOf(baseSha);
-		if (problem != null) {
-			return none(problem);
-		}
-		Git.Output diff = Git.run(repo, "diff", "--no-color", "--no-ext-diff", "--unified=2", baseSha, "HEAD", "--",
-				"src/main/java", "src/main/resources");
+		Git.Output diff = Git.diff(repo, baseSha, 2, "src/main/java", "src/main/resources");
 		return diff.error() == null ? of(diff.text()) : none(diff.error());
 	}
 

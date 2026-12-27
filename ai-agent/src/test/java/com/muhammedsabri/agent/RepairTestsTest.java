@@ -1,8 +1,9 @@
-// P-13.11 – repair-tests komutunun testleri: gerçek git, sahte LLM ve sahte Maven
+// P-13.11, P-13.12 – repair-tests komutunun testleri: gerçek git, sahte LLM ve sahte Maven
 package com.muhammedsabri.agent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -250,5 +251,223 @@ class RepairTestsTest {
 	void reportsNothingBroken() {
 		assertTrue(repair().contains("Kırılan test bulunamadı"));
 		assertEquals(List.of(), llm.questions());
+	}
+
+	// ---- E2E (P-13.12) ----
+
+	private static final String TRADING = "src/test/java/com/muhammedsabri/e2e/TradingE2ETest.java";
+	private static final String AUTH = "src/test/java/com/muhammedsabri/e2e/AuthE2ETest.java";
+	private static final String SHARED = "src/test/java/com/muhammedsabri/support/E2ETest.java";
+	private static final String PAGE = "frontend/src/pages/OrderForm.jsx";
+	private static final String TRADING_CLASS = "com.muhammedsabri.e2e.TradingE2ETest";
+	private static final String AUTH_CLASS = "com.muhammedsabri.e2e.AuthE2ETest";
+
+	private static final String OLD_PAGE = """
+			<Input data-testid="login-email" />
+			<p />
+			<Button data-testid="order-submit">
+			<p />
+			<b data-testid="order-total">
+			""";
+
+	private static String missing(String testId) {
+		return "Expected condition failed: waiting for element found by By.cssSelector: [data-testid=&apos;" + testId + "&apos;] to be clickable";
+	}
+
+	// Sayfası, ortak sınıfı ve iki E2E testi olan proje. page: değişiklikten sonraki sayfa.
+	private void changePage(String page) throws Exception {
+		project.write(PAGE, OLD_PAGE);
+		project.write("target/classes/static/index.html", "sayfa");
+		project.write(SHARED, """
+				package com.muhammedsabri.support;
+				public abstract class E2ETest {
+					protected void login(String email) {
+						type("login-email", email);
+					}
+				}
+				""");
+		project.write(TRADING, """
+				package com.muhammedsabri.e2e;
+				import com.muhammedsabri.support.E2ETest;
+				class TradingE2ETest extends E2ETest {
+					@Test
+					@DisplayName("FR-TRD-01 alım nakdi düşürür")
+					void alim() {
+						login("a");
+						click("order-submit");
+						assertEquals("98.998", text("order-total"));
+					}
+				}
+				""");
+		project.write(AUTH, """
+				package com.muhammedsabri.e2e;
+				class AuthE2ETest extends E2ETest {
+					@Test
+					@DisplayName("FR-AUTH-01 girişte form yok")
+					void giris() {
+						login("a");
+						assertFalse(exists("order-submit"));
+					}
+				}
+				""");
+		git("add", "frontend", "src");
+		git("commit", "-q", "-m", "sayfa");
+		baseSha = git("rev-parse", "HEAD");
+		project.write(PAGE, page);
+		git("commit", "-q", "-a", "--allow-empty", "-m", "arayüz");
+	}
+
+	// Yeni kimlik testte yazınca geçer, beklenen değer yanlış yapılınca kırılır.
+	private void passesWith(String testId) {
+		project.report(TRADING_CLASS, "alim error " + missing("order-submit"));
+		project.answer = command -> {
+			if (!command.startsWith("surefire")) {
+				return FakeProject.OK;
+			}
+			String trading = project.read(TRADING);
+			boolean isHealthy = trading.contains(testId);
+			boolean isWrong = trading.contains("Assertions.assertNotEquals") || project.read(AUTH).contains("Assertions.assertTrue");
+			Result result = project.report(TRADING_CLASS, isHealthy && !trading.contains("assertNotEquals") ? "alim"
+					: "alim error " + missing("order-submit"));
+			project.report(AUTH_CLASS, project.read(AUTH).contains("Assertions.assertTrue") ? "giris failure x" : "giris");
+			return isWrong ? FakeProject.FAILED : result;
+		};
+	}
+
+	private static ToolExecutionRequest match(String before, String after) {
+		return ScriptedLlm.call("match_ids", Map.of("matches", List.of(Map.of("old", before, "new", after)), "explanation", "Düğmenin kimliği değişti."));
+	}
+
+	@Test
+	@DisplayName("NFR-CI-10 adı değişen data-testid testlerde düzelir, kırılmayan testte de")
+	void repairsRenamedTestId() throws Exception {
+		changePage(OLD_PAGE.replace("order-submit", "order-send"));
+		passesWith("order-send");
+		project.write("target/e2e/TradingE2ETest-alim.txt", "Adres: /varliklar/3\nTarayıcı konsolu: gizli-anahtar");
+		llm.calls(match("order-submit", "order-send"));
+		String trading = project.read(TRADING);
+		String auth = project.read(AUTH);
+		String report = repair();
+		assertEquals(trading.replace("order-submit", "order-send"), project.read("cikti/" + TRADING));
+		assertEquals(auth.replace("order-submit", "order-send"), project.read("cikti/" + AUTH));
+		assertFalse(Files.exists(folder.resolve("cikti/" + SHARED)));
+		assertEquals(trading, project.read(TRADING));
+		assertEquals(auth, project.read(AUTH));
+		// Kimlik kodda artık yok, kırık test ayırma için tekrarlanmaz: ilk çalışma sınavındır.
+		assertEquals("test-compile", project.commands.get(1));
+		assertTrue(project.commands.get(2).contains("AuthE2ETest#giris") && project.commands.get(2).contains("TradingE2ETest#alim"), project.commands.toString());
+		// 3 doğru, 1 yanlış değerle: iki dosya hep birlikte çalışır.
+		assertEquals(4, project.commands.stream().filter(command -> command.startsWith("surefire")).count(), project.commands.toString());
+		assertTrue(report.contains("3 kez geçti, 2 testin beklenen değeri yanlış yapılınca hepsi kırıldı"), report);
+		assertTrue(report.contains("🔧 Test uyumsuz | TradingE2ETest: alim | order-submit kimliği arayüzde artık yok, aynı yere eklenen: order-send"), report);
+		assertTrue(report.contains("```diff\n- \"order-submit\"\n+ \"order-send\"\n```"), report);
+		assertTrue(lastQuestion().contains("order-submit → order-send"), lastQuestion());
+		assertTrue(lastQuestion().contains("Adres: /varliklar/3\nTarayıcı konsolu: ***"), lastQuestion());
+	}
+
+	@Test
+	@DisplayName("NFR-CI-10 ortak E2ETest sınıfındaki kimlik de düzelir")
+	void repairsSharedClass() throws Exception {
+		changePage(OLD_PAGE.replace("login-email", "login-mail"));
+		project.report(TRADING_CLASS, "alim error " + missing("login-email"));
+		project.answer = command -> !command.startsWith("surefire") ? FakeProject.OK
+				: project.read(TRADING).contains("assertNotEquals") || !project.read(SHARED).contains("login-mail")
+						? project.report(TRADING_CLASS, "alim error " + missing("login-email")) : project.report(TRADING_CLASS, "alim");
+		llm.calls(match("login-email", "login-mail"));
+		repair();
+		assertEquals(project.read(SHARED).replace("login-email", "login-mail"), project.read("cikti/" + SHARED));
+		assertFalse(Files.exists(folder.resolve("cikti/" + TRADING)));
+	}
+
+	@Test
+	@DisplayName("NFR-CI-10 silinen eleman kod bozulmuş sayılır, teste dokunulmaz")
+	void deletedElementIsBrokenCode() throws Exception {
+		changePage(OLD_PAGE.replace("<Button data-testid=\"order-submit\">\n", ""));
+		passesWith("yok");
+		llm.says("Emir düğmesi silinmiş.");
+		String report = repair();
+		assertFalse(Files.exists(folder.resolve("cikti/src")));
+		// Kimliğin silindiği kesin, test tekrarlanmaz.
+		assertTrue(project.commands.stream().noneMatch(command -> command.startsWith("surefire")), project.commands.toString());
+		assertTrue(report.contains("🔴 Kod bozulmuş | TradingE2ETest: alim"), report);
+		assertTrue(report.contains("order-submit kimliği bu değişiklikte silinmiş, aynı yere yenisi konmamış"), report);
+		assertTrue(lastQuestion().contains("-<Button data-testid="), lastQuestion());
+	}
+
+	@Test
+	@DisplayName("NFR-CI-10 LLM'in Java'nın bulmadığı bir kimlik önermesi kabul edilmez")
+	void rejectsUnknownTestId() throws Exception {
+		changePage(OLD_PAGE.replace("order-submit", "order-send"));
+		passesWith("order-send");
+		llm.calls(match("order-submit", "order-total")).calls(match("order-submit", "order-send"));
+		repair();
+		assertTrue(lastQuestion().contains("order-submit için sadece şunlardan biri yazılabilir: order-send"), lastQuestion());
+		assertTrue(Files.exists(folder.resolve("cikti/" + TRADING)));
+	}
+
+	@Test
+	@DisplayName("NFR-CI-10 LLM eleman silinmiş derse onarım önerilmez, kod şüpheli sayılır")
+	void acceptsNoMatch() throws Exception {
+		changePage(OLD_PAGE.replace("order-submit", "order-help"));
+		passesWith("order-help");
+		llm.calls(ScriptedLlm.call("no_match", Map.of("reason", "Emir düğmesi yerine yardım düğmesi konmuş."))).says("Düğme silinmiş.");
+		String report = repair();
+		assertFalse(Files.exists(folder.resolve("cikti/src")));
+		assertTrue(report.contains("eleman silinmiş, adı değişmemiş: Emir düğmesi yerine yardım düğmesi konmuş."), report);
+		assertTrue(output.toString(StandardCharsets.UTF_8).contains("kod bozulmuş olabilir"));
+	}
+
+	@Test
+	@DisplayName("NFR-CI-10 kimlik düzelince başka beklentisi kırılan test önerilmez")
+	void findsBugBehindRenamedTestId() throws Exception {
+		changePage(OLD_PAGE.replace("order-submit", "order-send"));
+		project.report(TRADING_CLASS, "alim error " + missing("order-submit"));
+		project.answer = command -> !command.startsWith("surefire") || project.report(AUTH_CLASS, "giris") == null ? FakeProject.OK
+				: project.report(TRADING_CLASS, "alim error to have text &quot;98.998&quot;. Current text: &quot;98.996&quot;");
+		llm.calls(match("order-submit", "order-send")).says("Komisyon iki kat.");
+		String report = repair();
+		assertFalse(Files.exists(folder.resolve("cikti/src")));
+		assertTrue(report.contains("Kimlik düzeldi ama test kırılıyor, kod bozulmuş olabilir."), report);
+		assertTrue(report.contains("Komisyon iki kat."), report);
+	}
+
+	@Test
+	@DisplayName("NFR-CI-10 gereksinimi değişen E2E testi ilk kırılan aşamayla birlikte onarılır")
+	void repairsLaterStages() throws Exception {
+		changePage(OLD_PAGE);
+		project.write("docs/requirements.md", project.read("docs/requirements.md").replace("| Alım | — | Komisyon binde 1", "| Alım | — | Komisyon binde 2"));
+		project.report(CLASS, "buys failure 97996 geldi", "sells");
+		project.answer = command -> {
+			if (command.startsWith("-Pmutasyon")) {
+				return project.mutations("buys");
+			}
+			if (!command.startsWith("surefire")) {
+				return FakeProject.OK;
+			}
+			boolean isUnit = project.read(FakeProject.TEST).contains("97996");
+			boolean isPage = project.read(TRADING).contains("\"97.996\"") && !project.read(TRADING).contains("assertNotEquals");
+			Result unit = command.contains(CLASS) ? project.report(CLASS, isUnit ? "buys" : "buys failure x", "sells") : FakeProject.OK;
+			Result page = command.contains(TRADING_CLASS) ? project.report(TRADING_CLASS, isPage ? "alim" : "alim failure y") : FakeProject.OK;
+			return unit.exitCode() + page.exitCode() == 0 ? FakeProject.OK : FakeProject.FAILED;
+		};
+		llm.calls(edit("98998", "97996")).calls(edit("98.998", "97.996"));
+		String report = repair();
+		assertTrue(isRepaired());
+		assertTrue(project.read("cikti/" + TRADING).contains("97.996"));
+		// Beklenen değer temel sınıftaki bir sabitten geliyor olabilir.
+		assertTrue(lastQuestion().contains("testin temel sınıfları") && lastQuestion().contains("abstract class E2ETest"), lastQuestion());
+		assertTrue(report.contains("2 gereksinim değişmiş"), report);
+		// FR-AUTH-01 değişmedi, onun testi denenmez.
+		assertTrue(project.commands.stream().noneMatch(command -> command.contains(AUTH_CLASS)), project.commands.toString());
+	}
+
+	@Test
+	@DisplayName("NFR-CI-10 sayfalar derlenmemişse E2E testi bozuk sayılmaz, ajan durur")
+	void needsPages() throws Exception {
+		changePage(OLD_PAGE.replace("order-submit", "order-send"));
+		passesWith("order-send");
+		Files.delete(folder.resolve("target/classes/static/index.html"));
+		String message = assertThrows(AgentException.class, this::repair).getMessage();
+		assertTrue(message.contains("Sayfalar derlenmemiş"), message);
 	}
 }

@@ -1,4 +1,4 @@
-// P-13.11 – Onarılan testin sınavı: P-13.9'daki sınavın var olan dosyaya uygulananı (NFR-CI-09, 10)
+// P-13.11 – Onarılan testin sınavı: P-13.9'daki sınavın var olan dosyaya uygulananı (NFR-CI-09, 10), P-13.12 – E2E testinde de
 package com.muhammedsabri.agent.repair;
 
 import java.io.IOException;
@@ -48,22 +48,14 @@ public class RepairExam {
 				for (Map.Entry<BrokenFile, String> each : codes.entrySet()) {
 					Files.writeString(each.getKey().file(), each.getValue());
 				}
+				// Test metodu olmayan ortak sınıf kendi başına çalışmaz, onu kullanan testlerle sınanır.
+				List<BrokenFile> examined = codes.keySet().stream().filter(each -> !each.examined().isEmpty()).toList();
+				if (examined.isEmpty()) {
+					return RepairResult.stop("çalıştırılacak test yok, sınav yapılamadı");
+				}
 				RepairResult problem = compile(codes.keySet());
-				for (BrokenFile file : codes.keySet()) {
-					problem = problem == null ? healthy(file) : problem;
-				}
-				if (problem != null) {
-					return problem;
-				}
-				List<String> proofs = new ArrayList<>();
-				for (Map.Entry<BrokenFile, String> each : codes.entrySet()) {
-					RepairResult result = breaks(each.getKey(), each.getValue());
-					if (result.step() != RepairResult.Step.PASSED) {
-						return result;
-					}
-					proofs.add(result.message());
-				}
-				return RepairResult.passed(RUNS + " kez geçti, " + String.join("; ", proofs));
+				problem = problem == null ? healthy(examined) : problem;
+				return problem == null ? breaks(examined, codes) : problem;
 			} finally {
 				restore(codes.keySet());
 			}
@@ -109,35 +101,75 @@ public class RepairExam {
 	}
 
 	// Hepsinde geçtiyse null.
-	private RepairResult healthy(BrokenFile file) throws IOException {
-		TestRun run = runOf(file, file.examined());
-		ExamResult problem = run.healthy(RUNS, "surefire:test");
-		if (problem == null) {
-			return null;
+	private RepairResult healthy(List<BrokenFile> files) throws IOException {
+		Map<TestRun, BrokenFile> runs = new LinkedHashMap<>();
+		files.forEach(file -> runs.put(runOf(file, file.examined()), file));
+		for (int i = 1; i <= RUNS; i++) {
+			// Tek Maven çalışmasında: E2E'de her çalışma uygulamayı yeniden açar.
+			Map<TestRun, ExamResult> problems = TestRun.together(List.copyOf(runs.keySet()), "surefire:test", i);
+			if (!problems.isEmpty()) {
+				List<String> suspects = new ArrayList<>();
+				Map<Path, String> retries = new LinkedHashMap<>();
+				problems.forEach((run, problem) -> {
+					if (run.hasReport() && isExpectationBroken(run.report())) {
+						// İlk satır sınavın kendi cümlesidir, kalanı kırılan testlerdir.
+						suspects.add(runs.get(run).name() + " " + problem.message().replaceFirst("^[^\\n]*\\n", ""));
+					} else {
+						retries.put(runs.get(run).file(), problem.message());
+					}
+				});
+				return suspects.isEmpty() ? RepairResult.retry(retries) : RepairResult.codeSuspect(String.join("\n", suspects));
+			}
 		}
-		// Rapordaki "failure" tutmayan beklentidir, "error" beklenmeyen bir hatadır (ör. eksik kurulmuş mock).
-		return run.hasReport() && run.report().getElementsByTagName("failure").getLength() > 0
-				// İlk satır sınavın kendi cümlesidir, kalanı kırılan testlerdir.
-				? RepairResult.codeSuspect(file.name() + " " + problem.message().replaceFirst("^[^\\n]*\\n", ""))
-				: RepairResult.retry(Map.of(file.file(), problem.message()));
+		return null;
+	}
+
+	// Rapordaki "failure" tutmayan beklentidir, "error" beklenmeyen bir hatadır (ör. eksik kurulmuş mock). Selenium yazıyı ya da sayfayı
+	// beklerken süre dolarsa "error" verir ve o andakini yazar: Current text, Current url.
+	private static boolean isExpectationBroken(Element report) {
+		if (report.getElementsByTagName("failure").getLength() > 0) {
+			return true;
+		}
+		NodeList errors = report.getElementsByTagName("error");
+		for (int i = 0; i < errors.getLength(); i++) {
+			if (((Element) errors.item(i)).getAttribute("message").matches("(?s).*Current (?:text|url): .*")) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private TestRun runOf(BrokenFile file, List<String> methods) {
 		return new TestRun(project, build, file.className(), file.className() + "#" + String.join("+", methods));
 	}
 
-	private RepairResult breaks(BrokenFile file, String code) throws IOException {
-		String target = file.type() == BrokenFile.Type.UNIT ? testedClass(file, code) : null;
-		Set<String> killers = target == null ? null : killersOf(file, target);
-		if (killers == null) {
-			return breakExpectations(file, code);
+	private RepairResult breaks(List<BrokenFile> files, Map<BrokenFile, String> codes) throws IOException {
+		List<String> proofs = new ArrayList<>();
+		List<BrokenFile> others = new ArrayList<>();
+		for (BrokenFile file : files) {
+			String target = file.type() == BrokenFile.Type.UNIT ? testedClass(file, codes.get(file)) : null;
+			Set<String> killers = target == null ? null : killersOf(file, target);
+			if (killers == null) {
+				others.add(file);
+				continue;
+			}
+			List<String> useless = file.rewrittenMethods().stream().filter(method -> !killers.contains(method)).sorted().toList();
+			if (!useless.isEmpty()) {
+				return RepairResult.retry(Map.of(file.file(), "Kod bozulunca bu testler yine geçti: " + String.join(", ", useless)));
+			}
+			if (killers.isEmpty()) {
+				return RepairResult.stop(file.name() + ": " + target + " bozulunca hiçbir test kırılmadı");
+			}
+			proofs.add(target.substring(target.lastIndexOf('.') + 1) + " bozulunca " + killers.size() + " test kırıldı");
 		}
-		List<String> useless = file.rewrittenMethods().stream().filter(method -> !killers.contains(method)).sorted().toList();
-		if (useless.isEmpty() && !killers.isEmpty()) {
-			return RepairResult.passed(target.substring(target.lastIndexOf('.') + 1) + " bozulunca " + killers.size() + " test kırıldı");
+		if (!others.isEmpty()) {
+			RepairResult result = breakExpectations(others, codes);
+			if (result.step() != RepairResult.Step.PASSED) {
+				return result;
+			}
+			proofs.add(result.message());
 		}
-		return useless.isEmpty() ? RepairResult.stop(file.name() + ": " + target + " bozulunca hiçbir test kırılmadı")
-				: RepairResult.retry(Map.of(file.file(), "Kod bozulunca bu testler yine geçti: " + String.join(", ", useless)));
+		return RepairResult.passed(RUNS + " kez geçti, " + String.join("; ", proofs));
 	}
 
 	// "MarketServiceImplSaveTest" → MarketServiceImpl. Test onu import etmiyorsa sadece adı benziyordur. Bulunamadıysa null.
@@ -173,34 +205,54 @@ public class RepairExam {
 		return killers;
 	}
 
-	// Her testin son beklentisi bilerek yanlış yapılır, hepsi kırılmalıdır.
-	private RepairResult breakExpectations(BrokenFile file, String code) throws IOException {
-		WrongValues wrong = WrongValues.last(code, file.examined());
-		List<String> unchecked = file.rewrittenMethods().stream().filter(wrong.unchecked()::contains).sorted().toList();
+	// Her testin son beklentisi bilerek yanlış yapılır, hepsi kırılmalıdır. Dosyalar tek Maven çalışmasında denenir.
+	private RepairResult breakExpectations(List<BrokenFile> files, Map<BrokenFile, String> codes) throws IOException {
+		Map<BrokenFile, WrongValues> wrong = new LinkedHashMap<>();
+		Map<Path, String> unchecked = new LinkedHashMap<>();
+		for (BrokenFile file : files) {
+			WrongValues values = WrongValues.last(codes.get(file), file.examined());
+			wrong.put(file, values);
+			List<String> methods = file.rewrittenMethods().stream().filter(values.unchecked()::contains).sorted().toList();
+			if (!methods.isEmpty()) {
+				unchecked.put(file.file(), "Sonucu testin içinde denetle, assertThat(...), status() veya jsonPath(...) kullan: "
+						+ String.join(", ", methods));
+			}
+		}
 		if (!unchecked.isEmpty()) {
-			return RepairResult.retry(Map.of(file.file(), "Sonucu testin içinde denetle, assertThat(...), status() veya jsonPath(...) kullan: "
-					+ String.join(", ", unchecked)));
+			return RepairResult.retry(unchecked);
 		}
-		if (wrong.checks().isEmpty()) {
-			return RepairResult.stop(file.name() + ": beklenen değeri yanlış yapılabilen test yok, sınav tamamlanamadı");
+		for (Map.Entry<BrokenFile, WrongValues> each : wrong.entrySet()) {
+			if (each.getValue().checks().isEmpty()) {
+				return RepairResult.stop(each.getKey().name() + ": beklenen değeri yanlış yapılabilen test yok, sınav tamamlanamadı");
+			}
+			Files.writeString(each.getKey().file(), each.getValue().code());
 		}
-		Files.writeString(file.file(), wrong.code());
+		String names = files.stream().map(BrokenFile::name).collect(Collectors.joining(", "));
 		if (build.run(TestRun.LIMIT, "test-compile").exitCode() != 0) {
-			return RepairResult.stop(file.name() + ": beklenen değerler yanlış yapılınca dosya derlenmedi, sınav tamamlanamadı");
+			return RepairResult.stop(names + ": beklenen değerler yanlış yapılınca derlenmedi, sınav tamamlanamadı");
 		}
-		TestRun run = runOf(file, List.copyOf(wrong.checks().keySet()));
-		run.healthy(1, "surefire:test");
-		if (!run.hasReport()) {
-			return RepairResult.stop(file.name() + ": yanlış değerlerle çalıştırılamadı, sınav tamamlanamadı");
+		Map<BrokenFile, TestRun> runs = new LinkedHashMap<>();
+		wrong.forEach((file, values) -> runs.put(file, runOf(file, List.copyOf(values.checks().keySet()))));
+		TestRun.together(List.copyOf(runs.values()), "surefire:test", 1);
+		Map<Path, String> useless = new LinkedHashMap<>();
+		for (Map.Entry<BrokenFile, TestRun> each : runs.entrySet()) {
+			if (!each.getValue().hasReport()) {
+				return RepairResult.stop(each.getKey().name() + ": yanlış değerlerle çalıştırılamadı, sınav tamamlanamadı");
+			}
+			Set<String> broken = TestRun.testCases(each.getValue().report()).stream().filter(TestRun::isBroken).map(TestRun::methodOf)
+					.collect(Collectors.toSet());
+			String passing = wrong.get(each.getKey()).checks().entrySet().stream().filter(check -> !broken.contains(check.getKey()))
+					.map(check -> check.getKey() + ": " + check.getValue()).collect(Collectors.joining("\n"));
+			if (!passing.isEmpty()) {
+				useless.put(each.getKey().file(), "Beklenen değer yanlış yapılınca test yine geçti:\n" + passing);
+			}
 		}
-		Set<String> broken = TestRun.testCases(run.report()).stream().filter(TestRun::isBroken).map(TestRun::methodOf)
-				.collect(Collectors.toSet());
-		List<String> useless = wrong.checks().entrySet().stream().filter(each -> !broken.contains(each.getKey()))
-				.map(each -> each.getKey() + ": " + each.getValue()).toList();
 		if (useless.isEmpty()) {
-			return RepairResult.passed(wrong.checks().size() + " testin beklenen değeri yanlış yapılınca hepsi kırıldı");
+			return RepairResult.passed(wrong.values().stream().mapToInt(each -> each.checks().size()).sum()
+					+ " testin beklenen değeri yanlış yapılınca hepsi kırıldı");
 		}
-		String message = "Beklenen değer yanlış yapılınca test yine geçti:\n" + String.join("\n", useless);
-		return file.rewritten().isEmpty() ? RepairResult.stop(message) : RepairResult.retry(Map.of(file.file(), message));
+		// Yeniden yazılmayan testin beklentisini LLM değiştiremez, yeniden sormanın faydası yoktur.
+		return files.stream().anyMatch(file -> useless.containsKey(file.file()) && file.rewritten().isEmpty())
+				? RepairResult.stop(String.join("\n", useless.values())) : RepairResult.retry(useless);
 	}
 }
