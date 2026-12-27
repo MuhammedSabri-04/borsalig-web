@@ -523,17 +523,23 @@ edilir; dosya sınav nasıl biterse bitsin eski hâline döner; ad değişikliğ
    kullanıyor olabilir), LLM yeni değeri testin içinde denetler. Testin temel sınıfları da soruya eklenir: sabitin değeri orada
    duruyorsa LLM onu başka türlü bilemez. "Current text" yazan hata beklentinin tutmadığını gösterir, LLM'e ikinci hak verilmez.
 5. Sınav: Build'in sayfalarıyla kırılan testlerden en fazla 5'i, her dosyadan en az biri, tek Maven çalışmasında birlikte 3 kez
-   geçer. Son beklentileri yanlış yapılınca hepsi kırılır. Kimlik düzeldiği hâlde test kırılıyorsa onarım önerilmez, "kod bozulmuş
-   olabilir" yazılır.
+   geçer. Kırılanı olmayan dosyada kimliği kullanan bir test seçilir, kimlik yardımcı bir metotta duruyorsa onu çağıran test. Hiçbir
+   testi çalıştırılamayan dosya raporda böyle yazılır. Son beklentileri yanlış yapılınca hepsi kırılır. Kimlik düzeldiği hâlde test
+   kırılıyorsa onarım önerilmez, "kod bozulmuş olabilir" yazılır.
 6. Olası neden sorusunda E2E testi için target/e2e'deki adres ve konsol kaydı (--evidence) ile frontend farkı da verilir. Ekran
    görüntüsü verilmez.
 7. Aynı numaralı diğer testler: gereksinim değiştiyse, o numarayı taşıyan ve raporlarda olmayan testler de çalıştırılır. Unit
    kırılınca sonraki aşamalar hiç çalışmaz, yoksa her aşama için ayrı PR gerekirdi. Bir kuralın testleri 4 dosyaya yayılabildiği için
    dosya sınırı 5'tir, süreyi --max-seconds korur. Raporda geçmiş görünen test tekrar çalışmaz.
-8. pipeline.yml: Unit, Integration ve E2E aşamaları kırılınca surefire-reports ve target/e2e'yi saklar.
-   "AI - Kırılan Test": build, unit, integration veya e2e kırılınca çalışır (failure()), en fazla 15 dakika. main'de onarım PR'ını
-   ayrı bir iş açar: LLM anahtarı yoktur, kodu çalıştırmaz, sadece var olan test dosyalarını değiştirebilir (support/'tan yalnız
-   E2ETest.java). PR çalışmalarında sadece rapor yazılır. Pipeline'ın kırmızı sonucu değişmez, deploy atlanır (NFR-CI-03).
+8. pipeline.yml: Unit, Integration ve E2E aşamaları test raporlarını (surefire XML, target/e2e/*.txt) her çalışmada 7 gün saklar.
+   Geçen testlerin raporu da gerekir: ajan geçmiş testi ikinci kez çalıştırmaz. Saklama hatası aşamayı kırmaz.
+   "AI - Kırılan Test": build, unit, integration veya e2e kırılınca çalışır (failure()), en fazla 15 dakika. Yeşil çalışmada atlanır,
+   süre eklemez. Build geçtiyse ajan ve sayfalar Build'in jar'larından alınır. Build kırıldıysa bu işin içinde derlenir; sayfalar
+   derlenemezse iş sürer ama E2E dosyası onarılmaz (sınavı yanlış nedenle kırılırdı). Taban: HEAD'in atası olan son yeşil main
+   commit'i. İşin yazma izni yoktur, LLM anahtarlarını sadece ajanın adımı görür.
+   main'de onarım PR'ını ayrı bir iş açar: LLM anahtarı yoktur, kodu çalıştırmaz, sadece var olan test dosyalarını değiştirebilir
+   (support/'tan yalnız E2ETest.java). PR çalışmalarında sadece rapor yazılır. Pipeline'ın kırmızı sonucu değişmez, deploy atlanır
+   (NFR-CI-03).
 
 Testler: birebir, türeyen ve menüden gelen kimliğin adı değişince aday bulunur; silinen, başka yerde duran ve başka yere eklenen
 kimlikte bulunmaz; LLM'in aday dışı kimliği reddedilir; kırılmayan testteki ve E2ETest'teki kimlik de değişir; kimlik düzelince
@@ -666,6 +672,19 @@ A, B ve C aynı anda, D ve E aynı anda çalıştı; tek başına daha kısa sü
 | E. Giriş düğmesinin kimliği değişti (ortak `E2ETest` sınıfı) | 11 test uyumsuz | 265 sn | `E2ETest` ve onu kullanan iki dosya birlikte düzeldi |
 
 Denemeler ikişer ikişer çalıştı, tek başına daha kısa sürer. Çıktılarda LLM anahtarı yok. PIT bu bilgisayarda çalışmadığı için unit testlerin sınavı beklentileri yanlış yaparak yapıldı.
+
+**"AI - Kırılan Test" işinin yerel denemeleri (27 Ara, P-13.12 2. adım):** Komutlar `pipeline.yml`'den alındı ve GitHub'daki gibi temiz bir klasörde çalıştırıldı. Önceki aşamalardan sadece saklanan dosyalar (jar'lar, raporlar) geldi. İlk ikisi Linux container'ında, E2E bu bilgisayarda gerçek Chrome ile. Dosya saklama/indirme ve `gh` cevabı GitHub'a özgü olduğu için burada taklit edildi, gerçeği 4. adımda denenecek.
+
+| Hangi aşama kırıldı | Ne değiştirildi | Süre | Sonuç |
+|---|---|---|---|
+| Build (testler derlenmiyor) | `checkAlerts` → `triggerAlerts` | 102 sn | İş ajanı ve sayfaları kendisi derledi (16 sn). 5 test uyumsuz, 2 dosya onarıldı |
+| Unit | FR-LGE-02'nin üst sınırı 10.000.000 → 5.000.000 | 95 sn | 2 gereksinim değişmiş, 1 dosya yeni metne göre yazıldı |
+| E2E (sadece `MarketE2ETest`) | A'daki iki kimlik değişikliği | 244 sn | 1 test uyumsuz, kimlikleri kullanan 3 dosya birlikte düzeldi ve sınandı |
+| E2E | Emir düğmesi silindi (B) | 51 sn | 5 kod bozulmuş, teste dokunulmadı |
+
+E2E denemesi ajanda bir eksik gösterdi: `LeagueE2ETest` kimliği yardımcı bir metotta kullanıyordu, bu yüzden sınava girmiyor ama raporda "3 kez geçti" yazıyordu. Artık yardımcı metodu çağıran test sınanıyor. Tablodaki süre düzeltmeden sonraki denemenindir.
+
+Yeşil çalışmaların listesine bu geçmişte olmayan bir commit de kondu: atlandı, doğru taban seçildi. Çıktılarda LLM anahtarı yok.
 
 - **AC-13.14:** Tamam. P-13.11 tablosundaki B ve D'de, P-13.12 tablosundaki B ve C'de test değişmedi, neden raporlandı. Beklenen değeri değiştiren, girdiyi değiştiren, assert silen ve `@Disabled` ekleyen öneriler `ExpectationGuardTest`'te reddediliyor.
 - **AC-13.15:** Adı değişen metot ve `data-testid` onarılıyor. PR'ı açan iş P-13.12'nin 3. adımında.
