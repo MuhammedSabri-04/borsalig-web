@@ -74,8 +74,18 @@ jobs:
           detailed_summary: true
 
   integration-test:
-    name: 3 - Integration Test
+    name: 3 - Integration Test (${{ matrix.parca }}/2)
     needs: unit-test
+    # İki parça iki ayrı makinede aynı anda çalışır, sonraki aşama ikisini de bekler. İkinci parça "geri kalan her şey"dir:
+    # yeni eklenen test sınıfı hiçbir zaman dışarıda kalmaz.
+    strategy:
+      fail-fast: false              # bir parça kırılınca diğeri yarıda kesilmez, iki rapor da görünür
+      matrix:
+        include:
+          - parca: 1
+            testler: '*ControllerTest'
+          - parca: 2
+            testler: '!*ControllerTest'
     runs-on: ubuntu-latest        # Docker kurulu gelir, Testcontainers PostgreSQL'i burada açar
     timeout-minutes: 15
     steps:
@@ -86,19 +96,27 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Integration testleri (Testcontainers)
-        run: ./mvnw -B test -Dgroups=integration -DfailIfNoTests=true
+        run: ./mvnw -B test -Dgroups=integration -Dtest='${{ matrix.testler }}' -DfailIfNoTests=true
       - name: Integration test raporu
         if: ${{ !cancelled() }}
         uses: mikepenz/action-junit-report@v6
         with:
           report_paths: 'target/surefire-reports/TEST-*.xml'
-          check_name: Integration Test Raporu
+          check_name: Integration Test Raporu (${{ matrix.parca }}/2)
           include_passed: true
           detailed_summary: true
 
   e2e-test:
-    name: 4 - E2E Test
+    name: 4 - E2E Test (${{ matrix.parca }}/2)
     needs: integration-test
+    strategy:                       # 3. aşamadaki gibi iki parça
+      fail-fast: false
+      matrix:
+        include:
+          - parca: 1
+            testler: 'League*,Trading*'
+          - parca: 2
+            testler: '!League*,!Trading*'
     runs-on: ubuntu-latest        # Docker gibi Chrome da kurulu gelir
     timeout-minutes: 15
     steps:
@@ -122,20 +140,20 @@ jobs:
           mv BOOT-INF/classes/static classes/static
           ls classes/static
       - name: E2E testleri (Selenium + Testcontainers)
-        run: ./mvnw -B test -Dgroups=e2e -DfailIfNoTests=true
+        run: ./mvnw -B test -Dgroups=e2e -Dtest='${{ matrix.testler }}' -DfailIfNoTests=true
       - name: E2E test raporu
         if: ${{ !cancelled() }}
         uses: mikepenz/action-junit-report@v6
         with:
           report_paths: 'target/surefire-reports/TEST-*.xml'
-          check_name: E2E Test Raporu
+          check_name: E2E Test Raporu (${{ matrix.parca }}/2)
           include_passed: true
           detailed_summary: true
       - name: Kırılan testlerin ekran görüntülerini sakla
         if: ${{ failure() }}           # sadece aşama kırılırsa
         uses: actions/upload-artifact@v7
         with:
-          name: e2e-ekran-goruntuleri
+          name: e2e-ekran-goruntuleri-${{ matrix.parca }}
           path: target/e2e
           if-no-files-found: ignore    # testler başlamadan kırıldıysa görüntü olmaz
 
