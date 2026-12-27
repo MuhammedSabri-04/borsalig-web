@@ -85,7 +85,7 @@ public record TestIdRepairer(TestIdChanges ids, Mask mask, LlmGateway llm, Funct
 			RepairResult result = exam.apply(codes);
 			if (result.step() == Step.PASSED) {
 				return files.stream().filter(file -> !editsIn(file, names).isEmpty()).map(file -> new Repair(file, editsIn(file, names), arguments.path("explanation").asText().strip(),
-						codes.get(file), result.message(), false)).toList();
+						codes.get(file), examOf(file, result), false)).toList();
 			}
 			if (result.step() == Step.STOP) {
 				return failed(files, Prompts.shorten(result.message(), FAILURE_LIMIT));
@@ -97,6 +97,11 @@ public record TestIdRepairer(TestIdChanges ids, Mask mask, LlmGateway llm, Funct
 			}
 		}
 		return failed(files, ATTEMPTS + " denemede eşleme bulunamadı: " + problem);
+	}
+
+	private static String examOf(BrokenFile file, RepairResult result) {
+		return file.examined().isEmpty() ? "bu dosyanın kendi testi çalıştırılmadı, kimliği kullanan öbür dosyalar " + result.message()
+				: result.message();
 	}
 
 	// Sorun yoksa boş.

@@ -76,6 +76,19 @@ jobs:
             AI Ajanı Unit Test Raporu
           include_passed: true
           detailed_summary: true
+      - name: Test raporlarını sakla (bir aşama kırılırsa "AI - Kırılan Test" okur)
+        if: ${{ !cancelled() }}        # geçen aşamanınki de: ajan geçmiş testi ikinci kez çalıştırmaz
+        continue-on-error: true        # raporun saklanamaması deploy'u durdurmasın
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-raporlari-unit
+          # Bu aşamada target/e2e yoktur. Yine de yazılır: iki yol olunca GitHub klasör adlarını korur, ajan raporları aynı yerde bulur.
+          path: |
+            target/surefire-reports/TEST-*.xml
+            target/e2e/*.txt
+          if-no-files-found: ignore    # testler başlamadan kırıldıysa rapor olmaz
+          retention-days: 7
+          overwrite: true              # aşama yeniden çalıştırılırsa yenisi kalır
 
   integration-test:
     name: 3 - Integration Test (${{ matrix.parca }}/2)
@@ -109,6 +122,18 @@ jobs:
           check_name: Integration Test Raporu (${{ matrix.parca }}/2)
           include_passed: true
           detailed_summary: true
+      - name: Test raporlarını sakla (bir aşama kırılırsa "AI - Kırılan Test" okur)
+        if: ${{ !cancelled() }}        # geçen aşamanınki de: ajan geçmiş testi ikinci kez çalıştırmaz
+        continue-on-error: true        # raporun saklanamaması deploy'u durdurmasın
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-raporlari-integration-${{ matrix.parca }}
+          path: |
+            target/surefire-reports/TEST-*.xml
+            target/e2e/*.txt
+          if-no-files-found: ignore    # testler başlamadan kırıldıysa rapor olmaz
+          retention-days: 7
+          overwrite: true              # aşama yeniden çalıştırılırsa yenisi kalır
 
   e2e-test:
     name: 4 - E2E Test (${{ matrix.parca }}/2)
@@ -153,6 +178,18 @@ jobs:
           check_name: E2E Test Raporu (${{ matrix.parca }}/2)
           include_passed: true
           detailed_summary: true
+      - name: Test raporlarını sakla (bir aşama kırılırsa "AI - Kırılan Test" okur)
+        if: ${{ !cancelled() }}        # geçen aşamanınki de: ajan geçmiş testi ikinci kez çalıştırmaz
+        continue-on-error: true        # raporun saklanamaması deploy'u durdurmasın
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-raporlari-e2e-${{ matrix.parca }}
+          path: |
+            target/surefire-reports/TEST-*.xml
+            target/e2e/*.txt
+          if-no-files-found: ignore    # testler başlamadan kırıldıysa rapor olmaz
+          retention-days: 7
+          overwrite: true              # aşama yeniden çalıştırılırsa yenisi kalır
       - name: Kırılan testlerin ekran görüntülerini sakla
         if: ${{ failure() }}           # sadece aşama kırılırsa
         uses: actions/upload-artifact@v7
@@ -160,6 +197,97 @@ jobs:
           name: e2e-ekran-goruntuleri-${{ matrix.parca }}
           path: target/e2e
           if-no-files-found: ignore    # testler başlamadan kırıldıysa görüntü olmaz
+
+  # İlk dört aşamadan biri kırılınca çalışır, yeşil çalışmada atlanır. Kırılan her testi ayırır (kararsız, test uyumsuz, gereksinim
+  # değişmiş, kod bozulmuş), onarabildiğini onarıp sınar ve rapor yazar. Pipeline yine kırmızı kalır, deploy yapılmaz.
+  # LLM'in yazdığı kod burada çalışır: repoya yazma izni yoktur, LLM anahtarlarını sadece ajanın adımı görür.
+  kirilan-test:
+    name: AI - Kırılan Test
+    needs: [build, unit-test, integration-test, e2e-test]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest            # onarılan test burada denenir: Docker ve Chrome kurulu gelir
+    timeout-minutes: 15               # ajan 10 dakikadan sonra yeni onarıma başlamaz
+    permissions:
+      contents: read
+      actions: read                   # son yeşil çalışmayı GitHub'a sormak için
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0              # ajan son yeşil commit'le karşılaştırır, bütün geçmiş gerekir
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-read-only: true       # canlıya giden jar da bu önbellekle derlenir, bu iş oraya bir şey bırakamaz
+      # Build kırıldıysa hiç rapor yoktur, adım yine geçer: ajan derleme hatalarını kendisi okur.
+      - name: Test raporlarını indir
+        uses: actions/download-artifact@v8
+        with:
+          pattern: test-raporlari-*
+          path: ${{ runner.temp }}/raporlar
+          merge-multiple: true        # bütün aşamaların raporları tek klasörde birleşir
+      - name: Uygulamanın jar'ını indir
+        if: ${{ needs.build.result == 'success' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: borsalig-jar
+          path: target
+      - name: Ajanın jar'ını indir
+        if: ${{ needs.build.result == 'success' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: ai-agent-jar
+          path: ai-agent/target
+      - name: Arayüzü jar'dan çıkar (E2E testleri için)
+        if: ${{ needs.build.result == 'success' }}
+        working-directory: target
+        run: |
+          jar -xf borsalig.jar BOOT-INF/classes/static
+          mkdir -p classes
+          mv BOOT-INF/classes/static classes/static
+      - name: Build kırıldıysa ajanı ve sayfaları derle
+        if: ${{ needs.build.result != 'success' }}
+        run: |
+          ./mvnw -B -f ai-agent/pom.xml package -DskipTests
+          ./mvnw -B frontend:install-node-and-npm@install-node frontend:npm@install-packages frontend:npm@build-pages -Dfrontend.install=ci \
+            || echo "::warning::Sayfalar derlenmedi, E2E testleri onarılamaz"
+      - name: Son yeşil commit'i bul
+        id: taban
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # main'in yeşil çalışmalarından bu commit'in atası olan en yenisi. Bulunamazsa bir önceki commit.
+          YESILLER=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pipeline.yml/runs?branch=main&event=push&status=success&per_page=20" \
+            --jq '.workflow_runs[].head_sha' || true)
+          TABAN=""
+          for ADAY in $YESILLER; do
+            if git merge-base --is-ancestor "$ADAY" HEAD 2>/dev/null; then
+              TABAN=$ADAY
+              break
+            fi
+          done
+          TABAN=${TABAN:-$(git rev-parse HEAD~1)}
+          echo "sha=$TABAN" >> "$GITHUB_OUTPUT"
+          echo "Karşılaştırılan commit: $(git log -1 --format='%h %s' "$TABAN")"
+      # Çıkış kodu: 0 bitti (onarılan test olmasa da), 2 ajan çalışamadı.
+      - name: Kırılan testleri ayır ve onar
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}      # anahtarları sadece bu adım görür
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          BASE_SHA: ${{ steps.taban.outputs.sha }}
+        run: |
+          java -jar ai-agent/target/ai-agent.jar repair-tests --reports="$RUNNER_TEMP/raporlar/surefire-reports" \
+            --evidence="$RUNNER_TEMP/raporlar/e2e" --base-sha="$BASE_SHA" --summary="$GITHUB_STEP_SUMMARY"
+      - name: Onarılan testleri ve raporu sakla
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ai-onarim
+          path: target/ai-repair
+          if-no-files-found: ignore    # ajan çalışamadıysa klasör olmaz
+          overwrite: true
 
   # Canlıya çıkacak jar burada gerçek bir PostgreSQL ile, ci profiliyle açılır ve AI ajanı onu API'sinden dener.
   # Canlı veritabanıyla bağlantısı yoktur.

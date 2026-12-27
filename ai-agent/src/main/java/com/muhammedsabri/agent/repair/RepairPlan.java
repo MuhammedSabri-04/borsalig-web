@@ -5,12 +5,17 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.github.javaparser.ast.CompilationUnit;
+import com.github.javaparser.ast.body.MethodDeclaration;
+import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.muhammedsabri.agent.AgentException;
 import com.muhammedsabri.agent.analysis.JavaSource;
 import com.muhammedsabri.agent.analysis.TestCase;
@@ -51,8 +56,8 @@ public record RepairPlan(List<Verdict> verdicts, List<List<BrokenFile>> jobs, Li
 		if (!notCompiled.isEmpty()) {
 			String reason = notCompiled.size() > FILES
 					? notCompiled.size() + " dosya derlenmiyor, ajan en fazla " + FILES + " dosya onarır"
-					: notCompiled.stream().filter(each -> reasonNot(each) != null).findFirst()
-							.map(each -> each.name() + ": " + reasonNot(each)).orElse(null);
+					: notCompiled.stream().filter(each -> reasonNot(project, each) != null).findFirst()
+							.map(each -> each.name() + ": " + reasonNot(project, each)).orElse(null);
 			if (reason == null) {
 				jobs.add(notCompiled);
 			} else {
@@ -62,7 +67,7 @@ public record RepairPlan(List<Verdict> verdicts, List<List<BrokenFile>> jobs, Li
 		for (BrokenFile each : failed) {
 			String reason = jobs.size() == FILES ? "ajan bir çalışmada en fazla " + FILES + " dosya onarır"
 					: renamed.stream().anyMatch(file -> file.file().equals(each.file()))
-							? "aynı dosyada kimlik de değişti, önce onun onarımı birleştirilmeli" : reasonNot(each);
+							? "aynı dosyada kimlik de değişti, önce onun onarımı birleştirilmeli" : reasonNot(project, each);
 			if (reason == null) {
 				jobs.add(List.of(each));
 			} else {
@@ -94,9 +99,7 @@ public record RepairPlan(List<Verdict> verdicts, List<List<BrokenFile>> jobs, Li
 		Map<BrokenFile, List<String>> chosen = new LinkedHashMap<>();
 		for (BrokenFile file : files) {
 			List<String> broken = file.outdated().stream().filter(each -> !each.oldIds().isEmpty()).map(each -> each.test().method()).toList();
-			chosen.put(file, new ArrayList<>(!broken.isEmpty() ? broken : TestCatalog
-					.testsIn(file.file(), JavaSource.parse(file.code()).getResult().orElseThrow()).stream()
-					.filter(test -> !ids.renamedIn(test.code()).isEmpty()).map(TestCase::method).limit(1).toList()));
+			chosen.put(file, new ArrayList<>(!broken.isEmpty() ? broken : testsUsing(ids, file).stream().limit(1).toList()));
 		}
 		int left = BrokenFile.E2E_LIMIT - (int) chosen.values().stream().filter(each -> !each.isEmpty()).count();
 		List<BrokenFile> examined = new ArrayList<>();
@@ -108,11 +111,31 @@ public record RepairPlan(List<Verdict> verdicts, List<List<BrokenFile>> jobs, Li
 		return examined;
 	}
 
+	// Kimliği kendisi ya da çağırdığı yardımcı metot kullanan testler.
+	private static List<String> testsUsing(TestIdChanges ids, BrokenFile file) {
+		CompilationUnit unit = JavaSource.parse(file.code()).getResult().orElseThrow();
+		List<MethodDeclaration> methods = unit.findAll(MethodDeclaration.class);
+		Set<String> users = new HashSet<>();
+		int before;
+		do {
+			before = users.size();
+			for (MethodDeclaration method : methods) {
+				if (!ids.renamedIn(method.toString()).isEmpty()
+						|| method.findAll(MethodCallExpr.class).stream().anyMatch(call -> users.contains(call.getNameAsString()))) {
+					users.add(method.getNameAsString());
+				}
+			}
+		} while (users.size() > before);
+		return TestCatalog.testsIn(file.file(), unit).stream().map(TestCase::method).filter(users::contains).toList();
+	}
+
 	// Onarılabilirse null.
-	private static String reasonNot(BrokenFile file) {
+	private static String reasonNot(Path project, BrokenFile file) {
 		return switch (file.type()) {
 			case OTHER -> "ortak sınıf ya da okunamayan dosya, elle düzeltilmeli";
-			case UNIT, API, E2E -> null;
+			case UNIT, API -> null;
+			// Sayfasız her E2E testi kırılır, sınav onarımı değil bunu ölçerdi.
+			case E2E -> BrokenTestFinder.hasPages(project) ? null : "sayfalar derlenmemiş, E2E testi sınanamaz";
 		};
 	}
 

@@ -366,6 +366,41 @@ class RepairTestsTest {
 	}
 
 	@Test
+	@DisplayName("NFR-CI-10 kimlik yardımcı metottaysa onu çağıran test sınava girer")
+	void examinesTestThatCallsHelper() throws Exception {
+		changePage(OLD_PAGE.replace("order-submit", "order-send"));
+		passesWith("order-send");
+		project.write(AUTH, """
+				package com.muhammedsabri.e2e;
+				class AuthE2ETest extends E2ETest {
+					@Test
+					@DisplayName("FR-AUTH-02 kimliği kullanmayan test")
+					void once() {
+						assertFalse(exists("order-total"));
+					}
+					@Test
+					@DisplayName("FR-AUTH-01 emirden sonra form yok")
+					void giris() {
+						emirVer();
+						assertFalse(exists("order-total"));
+					}
+					private void emirVer() {
+						gonder();
+					}
+					private void gonder() {
+						click("order-submit");
+					}
+				}
+				""");
+		llm.calls(match("order-submit", "order-send"));
+		String report = repair();
+		assertTrue(project.commands.get(2).contains("AuthE2ETest#giris"), project.commands.toString());
+		assertTrue(project.read("cikti/" + AUTH).contains("click(\"order-send\")"));
+		assertTrue(report.contains("3 kez geçti, 2 testin beklenen değeri yanlış yapılınca hepsi kırıldı"), report);
+		assertFalse(report.contains("çalıştırılmadı"), report);
+	}
+
+	@Test
 	@DisplayName("NFR-CI-10 ortak E2ETest sınıfındaki kimlik de düzelir")
 	void repairsSharedClass() throws Exception {
 		changePage(OLD_PAGE.replace("login-email", "login-mail"));
@@ -374,8 +409,9 @@ class RepairTestsTest {
 				: project.read(TRADING).contains("assertNotEquals") || !project.read(SHARED).contains("login-mail")
 						? project.report(TRADING_CLASS, "alim error " + missing("login-email")) : project.report(TRADING_CLASS, "alim");
 		llm.calls(match("login-email", "login-mail"));
-		repair();
+		String report = repair();
 		assertEquals(project.read(SHARED).replace("login-email", "login-mail"), project.read("cikti/" + SHARED));
+		assertTrue(report.contains("bu dosyanın kendi testi çalıştırılmadı, kimliği kullanan öbür dosyalar 3 kez geçti"), report);
 		assertFalse(Files.exists(folder.resolve("cikti/" + TRADING)));
 	}
 
@@ -469,5 +505,16 @@ class RepairTestsTest {
 		Files.delete(folder.resolve("target/classes/static/index.html"));
 		String message = assertThrows(AgentException.class, this::repair).getMessage();
 		assertTrue(message.contains("Sayfalar derlenmemiş"), message);
+	}
+
+	@Test
+	@DisplayName("NFR-CI-10 derlenmeyen E2E testi sayfalar yokken onarılmaz, nedeni raporda yazar")
+	void needsPagesToRepairNotCompiled() throws Exception {
+		changePage(OLD_PAGE);
+		Files.delete(folder.resolve("target/classes/static/index.html"));
+		project.answer = command -> FakeProject.compileError(TRADING, 8, RENAMED);
+		String report = repair();
+		assertTrue(report.contains("TradingE2ETest: sayfalar derlenmemiş, E2E testi sınanamaz"), report);
+		assertEquals(0, llm.questions().size());
 	}
 }

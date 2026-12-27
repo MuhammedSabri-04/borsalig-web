@@ -169,13 +169,13 @@ public class BrokenTestFinder {
 			}
 		}
 		for (TestCase each : notRun) {
-			if ((!isE2e(each) || hasPages()) && canRepeat(each, left)) {
+			if ((!isE2e(each) || hasPages(project)) && canRepeat(each, left)) {
 				left.add(each);
 			} else {
 				untried.add(each.className() + "#" + each.method());
 			}
 		}
-		if (!hasPages() && Stream.concat(left.stream(), tests.stream().map(BrokenTest::test)).anyMatch(BrokenTestFinder::isE2e)) {
+		if (!hasPages(project) && Stream.concat(left.stream(), tests.stream().map(BrokenTest::test)).anyMatch(BrokenTestFinder::isE2e)) {
 			throw new AgentException("Sayfalar derlenmemiş, E2E testleri çalıştırılamaz: " + PAGES + " yok");
 		}
 
@@ -198,7 +198,7 @@ public class BrokenTestFinder {
 		return new Found(all, others, untried, List.of());
 	}
 
-	private boolean hasPages() {
+	static boolean hasPages(Path project) {
 		return Files.exists(project.resolve(PAGES));
 	}
 
