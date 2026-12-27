@@ -1,0 +1,207 @@
+# P-13.10 – AI ajanı eksik testleri yazar ve PR olarak önerir (NFR-CI-09, K22).
+# pipeline.yml'den ayrıdır: deploy'u bekletmez, buradaki bir hata yeşil pipeline'ı kırmızı yapmaz.
+name: AI Test Yazarı
+
+on:
+  # Pipeline main'de her bittiğinde GitHub bu dosyayı başlatır, pipeline kırmızı olsa da. Hangisinde çalışılacağına
+  # aşağıdaki "if" karar verir.
+  workflow_run:
+    workflows: ["CI/CD Pipeline"]
+    types: [completed]
+    branches: [main]
+  # Actions sayfasındaki "Run workflow" düğmesi. Demoda pipeline'ı beklemeden başlatmak için.
+  workflow_dispatch:
+
+permissions:
+  contents: read              # fazlasına ihtiyacı olan iş kendisi ister
+
+# Aynı anda tek çalışma, sonraki sırada bekler. Yoksa ikisi de "açık PR yok" deyip iki PR açardı.
+concurrency: ai-test-yazari
+
+jobs:
+  kontrol:
+    name: Çalışmalı mı?
+    # Pull request çalışması buraya giremez: bu dosya LLM anahtarlarını ve yazma iznini görür, PR'daki kod görmemeli.
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.conclusion == 'success')
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read           # yeşil çalışmaları listelemek için
+      pull-requests: read     # açık PR'lara bakmak için
+    # Sonraki işler bu üç değeri okur.
+    outputs:
+      calis: ${{ steps.karar.outputs.calis }}
+      sha: ${{ steps.karar.outputs.sha }}
+      taban: ${{ steps.karar.outputs.taban }}
+    env:
+      # Pipeline'ın test ettiği commit. O arada main ilerlemiş olabilir, github.sha en yenisini gösterirdi.
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.SHA }}
+          fetch-depth: 0              # eski commit'le karşılaştırmak için bütün geçmiş
+          persist-credentials: false  # GitHub token'ı diskte kalmasın
+      - name: Karar ver
+        id: karar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Ajanın PR'ı dalının adından tanınır. Fork'tan gelen aynı adlı dal sayılmaz.
+          # GitHub cevap vermezse iş burada kırılır: "PR yok" sanıp ikincisini açmaktan iyidir.
+          ACIK=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq 'map(select((.head.ref | startswith("ai-test/")) and .head.repo.full_name == .base.repo.full_name)) | .[0].html_url // empty')
+
+          # Taban: bu commit'ten önceki son yeşil commit. Bulunamazsa bir önceki commit.
+          YESILLER=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pipeline.yml/runs?branch=main&event=push&status=success&per_page=20" \
+            --jq '.workflow_runs[].head_sha')
+          TABAN=""
+          for ADAY in $YESILLER; do
+            if [ "$ADAY" != "$SHA" ] && git merge-base --is-ancestor "$ADAY" "$SHA" 2>/dev/null; then
+              TABAN=$ADAY
+              break
+            fi
+          done
+          TABAN=${TABAN:-$(git rev-parse "$SHA~1")}
+
+          # Ajanın PR'ı sadece test ekler. Onu birleştirmek burada "değişmedi" sayılır, yeni bir PR'a yol açmaz.
+          DEGISEN=$(git diff --name-only "$TABAN" "$SHA" -- src/main docs/requirements.md)
+
+          if [ -n "$ACIK" ]; then
+            CALIS=false
+            NEDEN="Açık bir ajan PR'ı var, önce onu birleştir veya kapat: $ACIK"
+          elif [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            CALIS=true
+            NEDEN="Elle başlatıldı"
+          elif [ -n "$DEGISEN" ]; then
+            CALIS=true
+            NEDEN="Son yeşil çalışmadan beri uygulama kodu veya gereksinimler değişti"
+          else
+            CALIS=false
+            NEDEN="Son yeşil çalışmadan beri src/main ve docs/requirements.md değişmedi"
+          fi
+
+          {
+            echo "calis=$CALIS"
+            echo "sha=$SHA"
+            echo "taban=$TABAN"
+          } >> "$GITHUB_OUTPUT"
+          echo "Taban: $(git log -1 --format='%h %s' "$TABAN")"
+          echo "Değişen dosyalar: ${DEGISEN:-yok}"
+          if [ "$CALIS" = true ]; then SONUC="▶️ Test yazarı başlıyor."; else SONUC="⏭️ Test yazarı başlamadı."; fi
+          echo "$SONUC $NEDEN" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # LLM'in yazdığı kod bu işte çalışır. Bu yüzden repoya yazma izni yoktur, GitHub token'ı diskte durmaz ve LLM anahtarlarını
+  # sadece ajanın adımı görür. Ajan da testleri anahtarların bulunmadığı ayrı bir süreçte çalıştırır.
+  yaz:
+    name: Testleri yaz
+    needs: kontrol
+    if: needs.kontrol.outputs.calis == 'true'
+    runs-on: ubuntu-latest            # Docker kurulu gelir: API testinin sınavı Testcontainers kullanır
+    timeout-minutes: 40               # ajan 20 dakikadan sonra yeni soru sormaz, başladığı sınavı bitirir
+    outputs:
+      sayi: ${{ steps.say.outputs.sayi }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.kontrol.outputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-read-only: true       # canlıya giden jar da bu önbellekle derlenir, bu iş oraya bir şey bırakamaz
+      - name: Ajanı derle
+        run: ./mvnw -B -f ai-agent/pom.xml package -DskipTests
+      # PIT servis sınıflarını 480 yerinden tek tek bozar ve unit testleri çalıştırır. Hiçbir testin fark etmediği bozma, eksik
+      # bir testi gösterir. LLM kullanmaz.
+      - name: Mutasyon testi (PIT)
+        run: ./mvnw -B -Pmutasyon test-compile org.pitest:pitest-maven:mutationCoverage
+      # Boşlukları seçer, LLM'e test yazdırır, her testi sınavdan geçirir. Sonuç target/ai-tests klasörüne yazılır.
+      # Çıkış kodu: 0 bitti (hiç test yazılamasa da), 2 ajan çalışamadı.
+      - name: AI test yazarı
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}      # anahtarları sadece bu adım görür
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TABAN: ${{ needs.kontrol.outputs.taban }}
+        run: |
+          java -jar ai-agent/target/ai-agent.jar write-tests --base-sha="$TABAN" --summary="$GITHUB_STEP_SUMMARY"
+      - name: Yazılan testleri say
+        id: say
+        run: |
+          SAYI=$(find target/ai-tests -name '*.java' | wc -l)
+          echo "sayi=$SAYI" >> "$GITHUB_OUTPUT"
+          echo "Sınavı geçen test sınıfı: $SAYI"
+      - name: Testleri ve raporu sakla (PR'ı açan iş indirecek)
+        uses: actions/upload-artifact@v7
+        with:
+          name: ai-testleri
+          path: target/ai-tests
+          if-no-files-found: error    # rapor her zaman yazılır
+
+  # Bu işin repoya yazma izni vardır. Bu yüzden LLM anahtarı yoktur ve indirdiği kodu çalıştırmaz: Java bile kurulmaz.
+  # main'e yazmaz, ayrı bir dala yazar. Testleri main'e PR'ı birleştiren kullanıcı alır.
+  pr:
+    name: PR aç
+    needs: [kontrol, yaz]
+    if: needs.yaz.outputs.sayi > 0    # hiçbir test sınavı geçmediyse PR da yoktur
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write                 # dalı göndermek için
+      pull-requests: write            # PR açmak için
+    env:
+      KLASOR: src/test/java/com/muhammedsabri/ai
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.kontrol.outputs.sha }}
+      # Reponun dışına indirilir. Denetlenmemiş bir dosya workflow'un ya da uygulama kodunun üstüne yazılamaz.
+      - uses: actions/download-artifact@v8
+        with:
+          name: ai-testleri
+          path: ${{ runner.temp }}/ai-testleri
+      - name: Gelen dosyaları denetle
+        run: |
+          GELEN="$RUNNER_TEMP/ai-testleri"
+          dur() { echo "::error::$1: $(printf '%q' "$2")"; exit 1; }
+          mkdir -p "$KLASOR"
+          while IFS= read -r -d '' YOL; do
+            if [ -L "$GELEN/$YOL" ]; then dur "Kısayol kabul edilmez" "$YOL"; fi
+            if [ "$YOL" = report.md ]; then continue; fi
+            if [[ ! "$YOL" =~ ^"$KLASOR"/[A-Za-z0-9]+\.java$ ]]; then dur "Sadece $KLASOR altındaki .java dosyaları kabul edilir" "$YOL"; fi
+            if [ -e "$YOL" ]; then dur "Bu test zaten var, üstüne yazılmaz" "$YOL"; fi
+            cp "$GELEN/$YOL" "$YOL"
+            echo "Kabul edildi: $YOL"
+          done < <(cd "$GELEN" && find . -mindepth 1 ! -type d -printf '%P\0')
+      - name: Dalı gönder, PR'ı aç
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DAL="ai-test/$GITHUB_RUN_NUMBER"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$DAL"
+          git add "$KLASOR"
+          SAYI=$(git diff --cached --name-only | wc -l)
+          git commit -m "AI ajanı: $SAYI yeni test"
+          git push --force origin "$DAL"      # iş yeniden çalıştırılırsa aynı dalı kullanır
+          {
+            echo "**Yapılacaklar**"
+            echo "1. **Files changed** sekmesinde testleri oku: beklenen değerler gereksinimde yazıyor mu?"
+            echo "2. Uygunsa **Approve workflows to run** düğmesine bas, pipeline bu testleri de çalıştırsın."
+            echo "3. Yeşilse birleştir. İstemiyorsan PR'ı kapat, açık durdukça ajan yenisini yazmaz."
+            echo
+            cat "$RUNNER_TEMP/ai-testleri/report.md"
+          } > "$RUNNER_TEMP/pr.md"
+          if ! ADRES=$(gh pr create --base main --head "$DAL" --title "AI ajanı: $SAYI yeni test" --body-file "$RUNNER_TEMP/pr.md"); then
+            echo "::error::PR açılamadı. Settings > Actions > General sayfasında 'Allow GitHub Actions to create and approve pull requests' seçili mi? Seçtikten sonra 'Re-run failed jobs' yeter."
+            exit 1
+          fi
+          echo "🧪 PR açıldı: $ADRES" | tee -a "$GITHUB_STEP_SUMMARY"

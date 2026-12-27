@@ -212,18 +212,38 @@ class LlmGatewayTest {
 	void sideJobKeepsModel() {
 		gemini.fail(503, "yoğun");
 		LlmGateway gateway = gateway(30, 120);
-		assertTrue(assertThrows(RequestFailed.class, () -> gateway.askOnce("sistem", "soru")).getMessage().contains("503"));
+		assertTrue(assertThrows(RequestFailed.class, () -> gateway.askCarefully(1, "sistem", "soru")).getMessage().contains("503"));
 		assertEquals(1, gemini.calls);
 		answer(gateway);
 		assertEquals(2, gemini.calls);
 		assertEquals(0, groq.calls);
 		assertEquals(2, gateway.usage().getFirst().calls());
 		gemini.fail(400, "API_KEY_INVALID");
-		assertThrows(AgentException.class, () -> gateway.askOnce("sistem", "soru"));
+		assertThrows(AgentException.class, () -> gateway.askCarefully(1, "sistem", "soru"));
 
 		LlmGateway limited = gateway(1, 120);
-		limited.askOnce("sistem", "soru");
-		assertThrows(LlmLimitReached.class, () -> limited.askOnce("sistem", "soru"));
+		limited.askCarefully(1, "sistem", "soru");
+		assertThrows(LlmLimitReached.class, () -> limited.askCarefully(1, "sistem", "soru"));
+	}
+
+	// Gerçek hata: Gemini'nin anlık yoğunluğunda (503) test yazarı kural boşluklarını hiç göremeden devam etmişti.
+	@Test
+	@DisplayName("NFR-CI-07 / NFR-CI-09 üç deneme hakkı olan yan iş anlık yoğunluğu bekler, düzelmezse yine modeli bıraktırmaz")
+	void sideJobRetries() {
+		gemini.fail(503, "yoğun").fail(503, "yoğun");
+		LlmGateway gateway = gateway(30, 120);
+		assertEquals("cevap", gateway.askCarefully(3, "sistem", "soru").text());
+		assertEquals(3, gemini.calls);
+		assertEquals(List.of(2_000L, 6_000L), time.sleeps);
+
+		gemini.fail(503, "yoğun").fail(503, "yoğun").fail(503, "yoğun");
+		assertThrows(RequestFailed.class, () -> gateway.askCarefully(3, "sistem", "soru"));
+		assertEquals(6, gemini.calls);
+		gemini.fail(404, "model yok");
+		assertThrows(RequestFailed.class, () -> gateway.askCarefully(3, "sistem", "soru"));
+		assertEquals(7, gemini.calls);
+		answer(gateway);
+		assertEquals(0, groq.calls);
 	}
 
 	@Test

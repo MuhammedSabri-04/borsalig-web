@@ -266,6 +266,27 @@ class TestExamTest {
 				+ "ATest.java:[9,1] incompatible types"), apiExam(API_CODE));
 	}
 
+	// Gerçek hata: container içinden Docker'ın açtığı kapıya ulaşılamadı. Ajan bunu testin suçu sanıp LLM'e üç kez sormuştu.
+	@Test
+	@DisplayName("NFR-CI-06 / NFR-CI-09 uygulama test ortamında açılamazsa ajan asıl nedeni yazıp durur, test suçlanmaz")
+	void stopsWhenApplicationCannotStart() {
+		String noDocker = """
+				<testsuite tests='1' skipped='0'><testcase name='adds'><error type='java.lang.IllegalStateException'
+				message='Failed to load ApplicationContext for [x]'>java.lang.IllegalStateException: Failed to load
+				\tat a.B.c(B.java:1)
+				Caused by: BeanCreationException: postgresContainer
+				Caused by: java.lang.IllegalStateException: Could not connect to Ryuk
+				\tat d.E.f(E.java:2)
+				\t... 10 more
+				</error></testcase></testsuite>""";
+		String message = "Uygulama test ortamında açılamadı: Caused by: java.lang.IllegalStateException: Could not connect to Ryuk";
+		runs(noDocker);
+		assertEquals(message, assertThrows(AgentException.class, () -> apiExam(API_CODE)).getMessage());
+		runs(PASSING, noDocker);
+		assertEquals(message, assertThrows(AgentException.class, () -> apiExam(API_CODE)).getMessage());
+		assertFalse(Files.exists(project.resolve("src/test/java/com/muhammedsabri/ai/ATest.java")));
+	}
+
 	@Test
 	@DisplayName("NFR-CI-09 cevabı denetlemeyen API testi hiç çalıştırılmaz")
 	void rejectsApiTestWithoutCheck() {
@@ -319,7 +340,7 @@ class TestExamTest {
 
 	private void runs(String... reports) {
 		for (String report : reports) {
-			answers.add(new Answer(new Result(report.contains("<failure") ? 1 : 0, "", true),
+			answers.add(new Answer(new Result(report.contains("<failure") || report.contains("<error") ? 1 : 0, "", true),
 					"target/surefire-reports/TEST-com.muhammedsabri.ai.ATest.xml", report));
 		}
 	}

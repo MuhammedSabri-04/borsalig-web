@@ -49,7 +49,9 @@ public record MissingTests(List<String> untested, List<String> unnumbered, List<
 					.build()).required("parts").build())
 			.build();
 
-	public static MissingTests find(Requirements requirements, TestCatalog tests, ChangedCode changes, LlmGateway llm) {
+	// attempts: LLM cevap vermezse en fazla kaç kez sorulacağı. Pipeline beklemesin diye orada 1'dir.
+	public static MissingTests find(Requirements requirements, TestCatalog tests, ChangedCode changes, LlmGateway llm,
+			int attempts) {
 		List<String> untested = requirements.all().stream()
 				.filter(each -> isExpectedInTests(each) && tests.count(each.no()) == 0).map(Requirement::toString).toList();
 		List<String> unnumbered = tests.tests().stream().filter(test -> test.rules().isEmpty())
@@ -60,7 +62,7 @@ public record MissingTests(List<String> untested, List<String> unnumbered, List<
 						.thenComparing(each -> tests.count(each.no())))
 				.limit(ASKED).toList();
 		try {
-			List<ToolExecutionRequest> calls = llm.askOnce(Prompts.MISSING_TESTS, question(asked, tests), REPORT)
+			List<ToolExecutionRequest> calls = llm.askCarefully(attempts, Prompts.MISSING_TESTS, question(asked, tests), REPORT)
 					.toolExecutionRequests();
 			return new MissingTests(untested, unnumbered, read(calls, asked), null);
 		} catch (LlmLimitReached | LlmUnavailable | RequestFailed e) {

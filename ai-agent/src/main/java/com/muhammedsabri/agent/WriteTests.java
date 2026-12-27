@@ -35,6 +35,8 @@ class WriteTests {
 	private static final int WRITTEN = 3;
 	// LLM'in önemsiz bulduğu boşluk hak yemez, ama hepsi önemsiz bulunursa da bir yerde durulur.
 	private static final int ASKED = 6;
+	// Kural boşlukları tek sorudan gelir, anlık bir yoğunluk hepsini yok saydırmasın.
+	private static final int FIND_ATTEMPTS = 3;
 	private static final String TESTS = "src/test/java";
 	private static final String REPORT = "report.md";
 
@@ -61,7 +63,7 @@ class WriteTests {
 		LlmGateway llm = new LlmGateway(providers, options.maxLlmCalls(), Duration.ofSeconds(options.maxSeconds()));
 
 		List<CodeGap> inCode = GapFinder.onePerClass(GapFinder.all(options.mutations(), project.resolve("src/main/java"), changes));
-		MissingTests missing = MissingTests.find(requirements, tests, changes, llm);
+		MissingTests missing = MissingTests.find(requirements, tests, changes, llm, FIND_ATTEMPTS);
 		List<RuleGap> inRules = RuleGap.from(missing, requirements);
 		out.println("Boşluklar: " + inCode.size() + " sınıfta fark edilmeyen bozma, " + inRules.size() + " gereksinimde denenmeyen durum"
 				+ (missing.note() == null ? "" : " (LLM'e sorulamadı: " + missing.note() + ")"));

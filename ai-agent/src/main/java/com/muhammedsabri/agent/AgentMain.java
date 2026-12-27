@@ -125,7 +125,7 @@ public class AgentMain {
 		report.started(changes, llm);
 		// Sadece dosyalara bakar. Sabit senaryolar LLM kullanmaz, bu yüzden aynı anda sorulur ve keşfin süresinden yemez.
 		CompletableFuture<MissingTests> missingTests = CompletableFuture
-				.supplyAsync(() -> MissingTests.find(requirements, tests, changes, llm));
+				.supplyAsync(() -> MissingTests.find(requirements, tests, changes, llm, 1));
 
 		World world = World.start(options.target(), password, INVESTORS);
 		out.println("Uygulama hazır: saat, fiyatlar ve " + world.investors().size() + " yeni yatırımcı ayarlandı.");

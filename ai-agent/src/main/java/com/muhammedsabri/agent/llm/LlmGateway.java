@@ -59,19 +59,29 @@ public class LlmGateway {
 		}
 	}
 
-	// Yan işler için: daha uzun düşünen ayara tek kez sorulur. Olmazsa model bırakılmaz ve yedeğe geçilmez.
-	public AiMessage askOnce(String system, String question, ToolSpecification... tools) {
+	// Yan işler için: daha uzun düşünen ayara en fazla "attempts" kez (1-3) sorulur. Olmazsa model bırakılmaz, yedeğe geçilmez.
+	public AiMessage askCarefully(int attempts, String system, String question, ToolSpecification... tools) {
 		Line line = currentLine();
-		waitForTurn(line);
-		try {
-			return line.send(line.provider.careful(), request(List.of(SystemMessage.from(system), UserMessage.from(question)),
-					List.of(tools))).aiMessage();
-		} catch (RuntimeException e) {
-			LlmFailure failure = LlmFailure.of(e);
+		ChatRequest request = request(List.of(SystemMessage.from(system), UserMessage.from(question)), List.of(tools));
+		for (int attempt = 1;; attempt++) {
+			waitForTurn(line);
+			LlmFailure failure;
+			try {
+				return line.send(line.provider.careful(), request).aiMessage();
+			} catch (RuntimeException e) {
+				failure = LlmFailure.of(e);
+			}
 			if (failure.isKeyError()) {
 				throw line.provider.invalidKey();
 			}
-			throw new RequestFailed(line.reason(failure));
+			if (attempt == attempts || !failure.isWorthRetrying()) {
+				throw new RequestFailed(line.reason(failure));
+			}
+			long pause = failure.waitMillis() >= 0 ? failure.waitMillis() : PAUSES[attempt - 1];
+			if (!fits(pause)) {
+				throw new RequestFailed(line.reason(failure));
+			}
+			time.sleep(pause);
 		}
 	}
 

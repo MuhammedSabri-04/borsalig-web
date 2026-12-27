@@ -101,7 +101,7 @@ class MissingTestsTest {
 	void doesNotAskBackup() {
 		ScriptedLlm backup = new ScriptedLlm();
 		MissingTests missing = MissingTests.find(Requirements.read(dir.resolve("requirements.md")), TestCatalog.read(testsDir),
-				ChangedCode.none("yok"), ScriptedLlm.gateway(5, new ScriptedLlm().goesDown(), backup));
+				ChangedCode.none("yok"), ScriptedLlm.gateway(5, new ScriptedLlm().goesDown(), backup), 1);
 		assertTrue(missing.note().startsWith("Model1 (model): 404"), missing.note());
 		assertEquals(List.of(), backup.questions());
 	}
@@ -123,7 +123,7 @@ class MissingTestsTest {
 
 	private MissingTests find(ScriptedLlm llm, ChangedCode changes) {
 		return MissingTests.find(Requirements.read(dir.resolve("requirements.md")), TestCatalog.read(testsDir), changes,
-				ScriptedLlm.gateway(5, llm));
+				ScriptedLlm.gateway(5, llm), 1);
 	}
 
 	@SafeVarargs

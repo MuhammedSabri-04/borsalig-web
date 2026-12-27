@@ -97,7 +97,7 @@ public class TestExam {
 		if (!Files.exists(testReport(name))) {
 			return withoutReport(result, name);
 		}
-		Element report = Xml.read(testReport(name));
+		Element report = readReport(name);
 		int skipped = Integer.parseInt(report.getAttribute("skipped"));
 		if (result.exitCode() == 0) {
 			return skipped == 0 ? null : ExamResult.of(Outcome.UNSTABLE, "Atlanan test var: " + skipped);
@@ -154,7 +154,7 @@ public class TestExam {
 			return ExamResult.of(Outcome.REJECTED, "Java denetimlerin beklenen değerini değiştiremedi, denetimleri daha sade yaz.\n"
 					+ withoutReport(result, name).message());
 		}
-		Element report = Xml.read(testReport(name));
+		Element report = readReport(name);
 		NodeList cases = report.getElementsByTagName("testcase");
 		Set<String> broken = new HashSet<>();
 		Set<String> passed = new HashSet<>();
@@ -190,6 +190,21 @@ public class TestExam {
 
 	private Path testReport(String name) {
 		return project.resolve("target/surefire-reports/TEST-" + CodeCheck.PACKAGE + "." + name + ".xml");
+	}
+
+	// API testi ayar değiştiremez. Uygulama açılamadıysa (ör. Docker'a ulaşılamadı) kusur onun değildir, LLM düzeltemez.
+	private Element readReport(String name) {
+		Element report = Xml.read(testReport(name));
+		NodeList errors = report.getElementsByTagName("error");
+		for (int i = 0; i < errors.getLength(); i++) {
+			Element error = (Element) errors.item(i);
+			if (error.getAttribute("message").contains("ApplicationContext")) {
+				String cause = error.getTextContent().lines().filter(line -> line.startsWith("Caused by: "))
+						.reduce((first, last) -> last).orElse(error.getAttribute("message"));
+				throw new AgentException("Uygulama test ortamında açılamadı: " + shorten(cause));
+			}
+		}
+		return report;
 	}
 
 	// Parametreli testte ad "kaydederYanlis1(String)[2]" biçimindedir.
