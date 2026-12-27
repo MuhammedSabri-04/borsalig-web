@@ -27,12 +27,15 @@ public class Requirements {
 	}
 
 	public static Requirements read(Path file) {
-		List<String> lines;
 		try {
-			lines = Files.readAllLines(file);
+			return of(Files.readAllLines(file), file.toString());
 		} catch (IOException e) {
 			throw new AgentException("Gereksinimler okunamadı: " + file, e);
 		}
+	}
+
+	// source: hata cümlesinde geçecek ad.
+	public static Requirements of(List<String> lines, String source) {
 		Requirements requirements = new Requirements();
 		Matcher invariant = null;
 		for (String line : lines) {
@@ -52,7 +55,7 @@ public class Requirements {
 		}
 		// Dosyanın biçimi değişirse ajan "hiç gereksinim yok" diye sessizce hedefsiz kalmasın.
 		if (requirements.explorable().isEmpty()) {
-			throw new AgentException("Dosyada gereksinim tablosu bulunamadı: " + file);
+			throw new AgentException("Dosyada gereksinim tablosu bulunamadı: " + source);
 		}
 		return requirements;
 	}

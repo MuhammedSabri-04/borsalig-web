@@ -1,9 +1,6 @@
 // P-13.5 – Son yeşil commit'ten bu yana değişen uygulama kodu, P-13.9 – değişen sınıf
 package com.muhammedsabri.agent.explore;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.Comparator;
@@ -12,7 +9,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -56,35 +52,13 @@ public record ChangedCode(String diff, Set<String> areas, String note) {
 
 	// repo: git deposunun klasörü. baseSha verilmediyse değişiklik bilinmez, hedefler sadece testlere bakılarak seçilir.
 	public static ChangedCode since(Path repo, String baseSha) {
-		if (baseSha == null || baseSha.isBlank()) {
-			return none("--base-sha verilmedi");
+		String problem = Git.problemOf(baseSha);
+		if (problem != null) {
+			return none(problem);
 		}
-		// "--output=dosya" gibi bir değer git'e parametre olarak geçmesin.
-		if (!baseSha.matches("[0-9a-fA-F]{7,40}")) {
-			return none("--base-sha bir commit numarası değil: " + baseSha);
-		}
-		try {
-			Path output = Files.createTempFile("ajan-diff", ".txt");
-			try {
-				// Çıktı dosyaya yazılır: borudan okunsaydı süre sınırı işlemezdi.
-				Process git = new ProcessBuilder("git", "-c", "core.quotepath=off", "diff", "--no-color", "--no-ext-diff",
-						"--unified=2", baseSha, "HEAD", "--", "src/main/java", "src/main/resources").directory(repo.toFile())
-						.redirectErrorStream(true).redirectOutput(output.toFile()).start();
-				if (!git.waitFor(15, TimeUnit.SECONDS)) {
-					git.destroyForcibly().waitFor();
-					return none("git diff 15 saniyede bitmedi");
-				}
-				String text = new String(Files.readAllBytes(output), StandardCharsets.UTF_8);
-				return git.exitValue() == 0 ? of(text) : none("git diff alınamadı: " + text.lines().findFirst().orElse(""));
-			} finally {
-				Files.deleteIfExists(output);
-			}
-		} catch (IOException e) {
-			return none("git diff alınamadı: " + e.getMessage());
-		} catch (InterruptedException e) {
-			Thread.currentThread().interrupt();
-			return none("git diff yarıda kesildi");
-		}
+		Git.Output diff = Git.run(repo, "diff", "--no-color", "--no-ext-diff", "--unified=2", baseSha, "HEAD", "--",
+				"src/main/java", "src/main/resources");
+		return diff.error() == null ? of(diff.text()) : none(diff.error());
 	}
 
 	public static ChangedCode of(String diff) {

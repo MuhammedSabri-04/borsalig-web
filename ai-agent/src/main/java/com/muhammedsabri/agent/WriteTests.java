@@ -1,15 +1,13 @@
 // P-13.9 – write-tests komutu: boşlukları seçer, test yazdırır, geçenleri klasöre yazar (NFR-CI-09)
 package com.muhammedsabri.agent;
 
-import java.io.IOException;
 import java.io.PrintStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.Map;
 
 import com.muhammedsabri.agent.analysis.MissingTests;
 import com.muhammedsabri.agent.analysis.TestCatalog;
@@ -40,9 +38,10 @@ class WriteTests {
 	private static final int FIND_ATTEMPTS = 3;
 	private static final int WARNING_LIMIT = 600;
 	private static final String TESTS = "src/test/java";
-	private static final String REPORT = "report.md";
+	private static final String FOLDER = TESTS + "/com/muhammedsabri/ai/";
 
 	private final WriteTestsOptions options;
+	private final OutputFolder output;
 	private final List<LlmProvider> providers;
 	private final Build build;
 	private final Mask mask;
@@ -50,6 +49,7 @@ class WriteTests {
 
 	WriteTests(WriteTestsOptions options, List<LlmProvider> providers, Build build, Mask mask, PrintStream out) {
 		this.options = options;
+		this.output = new OutputFolder(options.output());
 		this.providers = providers;
 		this.build = build;
 		this.mask = mask;
@@ -57,7 +57,7 @@ class WriteTests {
 	}
 
 	void run() {
-		requireEmptyOutput();
+		output.requireEmpty();
 		Path project = options.project();
 		Requirements requirements = Requirements.read(project.resolve("docs/requirements.md"));
 		TestCatalog tests = TestCatalog.read(project.resolve(TESTS));
@@ -105,35 +105,11 @@ class WriteTests {
 				: "Yazılamadı: " + result.note()));
 	}
 
-	// Önceki çalışmadan kalan bir test bu çalışmanın PR'ına karışmasın.
-	private void requireEmptyOutput() {
-		if (Files.exists(options.output())) {
-			try (Stream<Path> files = Files.list(options.output())) {
-				if (files.findAny().isPresent()) {
-					throw new AgentException("Çıktı klasörü boş değil, önce sil: " + options.output());
-				}
-			} catch (IOException e) {
-				throw new AgentException("Çıktı klasörü okunamadı: " + options.output(), e);
-			}
-		}
-	}
-
 	private void write(List<WrittenTest> results, String report) {
-		Path folder = options.output().resolve(TESTS).resolve("com/muhammedsabri/ai");
-		try {
-			Files.createDirectories(options.output());
-			for (WrittenTest result : results.stream().filter(WrittenTest::isPassed).toList()) {
-				Files.createDirectories(folder);
-				Files.writeString(folder.resolve(result.className() + ".java"), result.code().strip() + "\n");
-			}
-			Files.writeString(options.output().resolve(REPORT), report);
-			if (options.summary() != null) {
-				Files.writeString(options.summary(), report, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-			}
-		} catch (IOException e) {
-			throw new AgentException("Testler yazılamadı: " + options.output(), e);
-		}
-		out.println("Yazıldı: " + results.stream().filter(WrittenTest::isPassed).count() + " test ve " + REPORT + ", klasör "
-				+ options.output());
+		Map<String, String> files = new LinkedHashMap<>();
+		results.stream().filter(WrittenTest::isPassed)
+				.forEach(each -> files.put(FOLDER + each.className() + ".java", each.code().strip() + "\n"));
+		output.write(files, report, options.summary());
+		out.println("Yazıldı: " + files.size() + " test ve " + output);
 	}
 }

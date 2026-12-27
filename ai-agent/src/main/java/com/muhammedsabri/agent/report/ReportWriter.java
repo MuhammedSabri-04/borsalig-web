@@ -234,7 +234,7 @@ public class ReportWriter {
 	}
 
 	// LLM'den ve uygulamadan gelen metin: tabloyu bölmesin, HTML sayılmasın.
-	private static String text(String value) {
+	static String text(String value) {
 		return value.replaceAll("\\s+", " ").strip().replace("|", "\\|").replace("<", "&lt;");
 	}
 }

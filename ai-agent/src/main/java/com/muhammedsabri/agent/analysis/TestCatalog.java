@@ -49,11 +49,14 @@ public class TestCatalog {
 	}
 
 	public static List<MethodDeclaration> testMethodsIn(CompilationUnit unit) {
-		return unit.findAll(MethodDeclaration.class, method -> method.getAnnotations().stream()
-				.anyMatch(each -> TEST_ANNOTATIONS.contains(each.getNameAsString())));
+		return unit.findAll(MethodDeclaration.class, TestCatalog::isTest);
 	}
 
-	private static TestCase testCase(Path file, MethodDeclaration method) {
+	public static boolean isTest(MethodDeclaration method) {
+		return method.getAnnotations().stream().anyMatch(each -> TEST_ANNOTATIONS.contains(each.getNameAsString()));
+	}
+
+	public static TestCase testCase(Path file, MethodDeclaration method) {
 		// "a" + "b" biçiminde bölünmüş adlar da birleşsin.
 		StringBuilder displayName = new StringBuilder();
 		method.getAnnotationByName("DisplayName").ifPresent(

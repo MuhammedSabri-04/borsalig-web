@@ -12,12 +12,12 @@ import org.xml.sax.SAXException;
 
 import com.muhammedsabri.agent.AgentException;
 
-class Xml {
+public class Xml {
 
 	private Xml() {
 	}
 
-	static Element read(Path file) {
+	public static Element read(Path file) {
 		try {
 			DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
 			// Dosya başka dosyalara veya adreslere yönlendiremesin.

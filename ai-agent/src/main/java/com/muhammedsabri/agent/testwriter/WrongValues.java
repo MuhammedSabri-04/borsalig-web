@@ -2,6 +2,7 @@
 package com.muhammedsabri.agent.testwriter;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,7 @@ import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.IntegerLiteralExpr;
 import com.github.javaparser.ast.expr.LiteralExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
+import com.github.javaparser.ast.expr.NameExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
 import com.muhammedsabri.agent.analysis.JavaSource;
 import com.muhammedsabri.agent.analysis.TestCatalog;
@@ -24,7 +26,7 @@ import com.muhammedsabri.agent.analysis.TestCatalog;
 // kırılmalıdır: kırılmayan kopyanın denetimi hiç çalışmıyor demektir.
 // Testin değişmemiş iki tekrarı da aynı sınıftadır: test aynı veritabanında yeniden çalışınca da geçmelidir.
 // code: kopyalardan oluşan sınıf. repeats: tekrarların adları. checks: kopyanın adı → değiştirilen denetim. unchecked: hiçbir denetimi olmayan testler.
-record WrongValues(String code, List<String> repeats, Map<String, String> checks, List<String> unchecked) {
+public record WrongValues(String code, List<String> repeats, Map<String, String> checks, List<String> unchecked) {
 
 	// Sağlam kodda kaç kez geçmeli. İlki testin kendisidir, bu sınıfta kalanlar durur.
 	static final int RUNS = 3;
@@ -48,6 +50,9 @@ record WrongValues(String code, List<String> repeats, Map<String, String> checks
 			Map.entry("containsExactly", "doesNotContain"), Map.entry("containsExactlyInAnyOrder", "doesNotContain"),
 			Map.entry("containsOnly", "doesNotContain"), Map.entry("startsWith", "doesNotStartWith"),
 			Map.entry("endsWith", "doesNotEndWith"));
+	private static final Map<String, String> JUNIT_OPPOSITES = Map.of("assertEquals", "assertNotEquals", "assertNotEquals",
+			"assertEquals", "assertTrue", "assertFalse", "assertFalse", "assertTrue", "assertNull", "assertNotNull", "assertNotNull",
+			"assertNull");
 	// Arkasına denetim zinciri yazılamayan metotlar: zincirin ortasındakinin yerine konursa kod derlenmez.
 	private static final List<String> LAST_ONLY = List.of("isNull", "isEmpty");
 
@@ -82,6 +87,24 @@ record WrongValues(String code, List<String> repeats, Map<String, String> checks
 		return new WrongValues(file.toString(), List.copyOf(repeats), checks, List.copyOf(unchecked));
 	}
 
+	// Var olan testlerde her testin son denetimi yerinde yanlış yapılır. Kopyası, aynı veritabanında aynı kayıtları yeniden açmaya
+	// çalışıp başka bir nedenle kırılabilirdi.
+	public static WrongValues last(String code, Collection<String> methods) {
+		CompilationUnit file = JavaSource.parse(code).getResult().orElseThrow();
+		Map<String, String> checks = new LinkedHashMap<>();
+		List<String> unchecked = new ArrayList<>();
+		TestCatalog.testMethodsIn(file).stream().filter(test -> methods.contains(test.getNameAsString())).forEach(test -> {
+			List<Breaker> breakers = breakersIn(test);
+			if (breakers.isEmpty()) {
+				unchecked.add(test.getNameAsString());
+			} else {
+				checks.put(test.getNameAsString(), breakers.getLast().check());
+				breakers.getLast().edit().run();
+			}
+		});
+		return new WrongValues(file.toString(), List.of(), checks, List.copyOf(unchecked));
+	}
+
 	// check: denetimin değişmeden önceki yazılışı.
 	private record Breaker(String check, Runnable edit) {
 	}
@@ -103,6 +126,10 @@ record WrongValues(String code, List<String> repeats, Map<String, String> checks
 		// jsonPath("$.data", hasSize(2))
 		if (isMatcher(call, "jsonPath") && call.getArguments().size() == 2 && !isChained(call)) {
 			return () -> call.setArgument(1, new MethodCallExpr("org.hamcrest.Matchers.not", call.getArgument(1).clone()));
+		}
+		if (JUNIT_OPPOSITES.containsKey(name) && call.getScope().map(scope -> scope.toString().equals("Assertions")).orElse(true)) {
+			// Karşıtı import edilmemiş olabilir.
+			return () -> call.setName(JUNIT_OPPOSITES.get(name)).setScope(new NameExpr("org.junit.jupiter.api.Assertions"));
 		}
 		if (!(call.getScope().orElse(null) instanceof MethodCallExpr scope)) {
 			return null;

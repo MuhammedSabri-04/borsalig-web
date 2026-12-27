@@ -90,6 +90,25 @@ public record CodeCheck(String className, List<String> problems) {
 		return new CodeCheck(className, problems.stream().distinct().toList());
 	}
 
+	// Var olan bir testin onarımı: dosyada eskiden de bulunan kullanım serbesttir, sadece eklenen denetlenir.
+	// before ve after: çözülebilen Java kodu.
+	public static List<String> added(String before, String after) {
+		if (after.split("\\\\u", -1).length > before.split("\\\\u", -1).length) {
+			return List.of("\\u ile yazılan karakter kullanılamaz, karakterin kendisini yaz");
+		}
+		List<String> problems = usageProblems(after);
+		usageProblems(before).forEach(problems::remove);
+		return problems.stream().distinct().toList();
+	}
+
+	private static List<String> usageProblems(String code) {
+		CompilationUnit file = JavaSource.parse(code).getResult().orElseThrow();
+		List<String> problems = new ArrayList<>();
+		file.getImports().forEach(each -> checkImport(each, true, problems));
+		checkNames(file, problems);
+		return problems;
+	}
+
 	// Ad ASCII olmalıdır: dosya adına ve Maven'ın komut satırına girer.
 	private static String checkShape(CompilationUnit file, List<String> problems) {
 		if (!file.getPackageDeclaration().map(each -> each.getNameAsString()).orElse("").equals(PACKAGE)) {

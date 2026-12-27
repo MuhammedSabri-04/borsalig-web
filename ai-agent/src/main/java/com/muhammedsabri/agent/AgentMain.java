@@ -1,4 +1,4 @@
-// P-13.1 – Ajanın giriş noktası ve çıkış kodları, P-13.2 – başlangıç durumunun denetimi, P-13.3 – sabit senaryolar, P-13.4 – LLM anahtarları, P-13.5 – keşif, P-13.6 – eksik testler, olası neden ve rapor, P-13.9 – write-tests
+// P-13.1 – Ajanın giriş noktası ve çıkış kodları, P-13.2 – başlangıç durumunun denetimi, P-13.3 – sabit senaryolar, P-13.4 – LLM anahtarları, P-13.5 – keşif, P-13.6 – eksik testler, olası neden ve rapor, P-13.9 – write-tests, P-13.11 – repair-tests
 package com.muhammedsabri.agent;
 
 import java.io.IOException;
@@ -44,6 +44,7 @@ public class AgentMain {
 	static final int FAILED = 2;
 
 	private static final String WRITE_TESTS = "write-tests";
+	private static final String REPAIR_TESTS = "repair-tests";
 	private static final int INVESTORS = 2;
 	private static final Duration DIAGNOSIS_TIME = Duration.ofSeconds(15);
 
@@ -76,6 +77,9 @@ public class AgentMain {
 			if (args.length > 0 && args[0].equals(WRITE_TESTS)) {
 				return writeTests(Arrays.copyOfRange(args, 1, args.length));
 			}
+			if (args.length > 0 && args[0].equals(REPAIR_TESTS)) {
+				return repairTests(Arrays.copyOfRange(args, 1, args.length));
+			}
 			options = AgentOptions.parse(args);
 			code = test(options, report);
 		} catch (AgentException e) {
@@ -96,6 +100,13 @@ public class AgentMain {
 	private int writeTests(String[] args) {
 		WriteTestsOptions options = WriteTestsOptions.parse(args);
 		new WriteTests(options, verifiedProviders(), new Maven(options.project(), env), new Mask(env), out).run();
+		return CLEAN;
+	}
+
+	// Pipeline zaten kırmızıdır, kırılan test bulunması çıkış kodunu değiştirmez.
+	private int repairTests(String[] args) {
+		RepairTestsOptions options = RepairTestsOptions.parse(args);
+		new RepairTests(options, this::verifiedProviders, new Maven(options.project(), env), new Mask(env), out).run();
 		return CLEAN;
 	}
 

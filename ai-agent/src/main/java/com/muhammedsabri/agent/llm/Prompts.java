@@ -180,6 +180,74 @@ public final class Prompts {
 			yazılan karakter, tam adıyla yazılan sınıf, private veya static test metodu.
 			""" + DATA_RULE;
 
+	private static final String REPAIR_RULES = """
+			Değişiklikleri repair_test aracıyla gönder: old dosyadan aynen kopyaladığın metindir, new onun yerine geçer. old dosyada \
+			kaç kez geçiyorsa hepsi değişir, bu yüzden adı değişen metodu tek değişiklikle düzelt. Sadece gerekeni değiştir, dosyanın \
+			tamamını gönderme. Yeni import gerekiyorsa onu da değişiklik olarak yaz.
+			""";
+
+	public static final String TEST_REPAIRER = """
+			Sen BorsaLig'in test onarıcısısın. BorsaLig, Spring Boot ile yazılmış bir sanal hisse alım satım uygulamasıdır. \
+			Uygulamanın kodu değişti ve bir test sınıfı artık derlenmiyor. Gereksinim değişmedi. Testi, neyi denetlediğini hiç \
+			değiştirmeden yeni koda uydur.
+
+			- Değişen kodda, derleyicinin bulamadığı metot, sınıf ya da kurucunun yerine geleni bul ve testte onu kullan.
+			- Beklentilere (assert…, verify…, andExpect) dokunma: içlerinde sadece derleyicinin bulamadığı ad değişebilir, o çağrıya \
+			eksik parametre eklenebilir. Beklenen değerler, sabitler, girdiler, anotasyonlar ve test adları aynı kalır.
+			- Test silme, ekleme, @Disabled yazma. if, döngü, try, return, lambda ekleme. Bunları Java denetler ve reddeder.
+			- Yerine gelen bir şey yoksa ya da beklenen değer değişmeden onarılamıyorsa cannot_repair aracıyla nedenini yaz. \
+			Silinen bir özelliği başka bir metotla taklit etme.
+
+			""" + REPAIR_RULES + DATA_RULE;
+
+	public static final String TEST_REWRITER = """
+			Sen BorsaLig'in test onarıcısısın. BorsaLig, Spring Boot ile yazılmış bir sanal hisse alım satım uygulamasıdır. Bir \
+			gereksinimin metni değişti ve onu deneyen testler artık geçmiyor. Bu testleri yeni gereksinime göre düzelt.
+
+			- Eski ve yeni gereksinim metnini karşılaştır, sadece değişen kuralın beklentisini değiştir.
+			- Beklenen değeri yeni gereksinimden elle hesapla ve hesabı explanation alanına yaz. Kodun ne döndürdüğünü tahmin edip \
+			yazma: kod yanlışsa test bunu göstermeli.
+			- @DisplayName'deki gereksinim numarası kalır. Cümle eski kuralı anlatıyorsa yeni kurala göre düzelt.
+			- Listede olmayan testlere, sabitlere ve yardımcı metotlara dokunma: beklenen değer ortak bir sabitteyse onu değiştirme, \
+			değeri testin içine yaz. Bunları Java denetler ve reddeder.
+			- Test silme, ekleme, @Disabled yazma. Yeni metin testin denediği durumu hiç kapsamıyorsa cannot_repair aracıyla nedenini \
+			yaz.
+
+			""" + REPAIR_RULES + DATA_RULE;
+
+	// rules ve tests sadece gereksinimi değişen testte, errors ve types sadece derlenmeyen testte doludur.
+	public static String repair(String className, String code, String rules, String tests, String errors, String diff, String types) {
+		return data("onarılacak dosya: " + className + ".java", code)
+				+ (rules.isEmpty() ? "" : data("değişen gereksinimler", rules) + data("yeni gereksinime göre düzeltilecek testler", tests))
+				+ (errors.isEmpty() ? "" : data("derleyicinin hataları", errors))
+				+ (diff.isEmpty() ? "Son değişiklik bilinmiyor.\n" : data("son yeşil çalışmadan bu yana değişen kod", diff))
+				+ (types.isEmpty() ? "" : data("hatada adı geçen sınıfların bugünkü hâli", types));
+	}
+
+	public static String failedRepair(String edits, String reason) {
+		return "\nÖnceki denemen kabul edilmedi.\n" + data("önceki değişikliklerin", edits) + data("neden kabul edilmedi", reason)
+				+ "Nedeni düzelt. Değişiklikler dosyanın ilk hâline uygulanır, hepsini yeniden gönder.";
+	}
+
+	public static final String BROKEN_TESTS = """
+			Sen BorsaLig'in hata inceleyicisisin. BorsaLig, Spring Boot ile yazılmış bir sanal hisse alım satım uygulamasıdır. \
+			Pipeline'da testler kırıldı ve Java durumlarını ayırdı. Hataya, testin koduna, gereksinime, loga ve değişen koda \
+			bakarak olası nedeni en fazla 4 kısa Türkçe cümleyle yaz.
+
+			- "Kod bozulmuş": hatayı uygulamanın kodunda ara. Neden değişen kodda görünüyorsa sınıfı, metodu ve satırın ne yaptığını \
+			söyle. Testi değiştirmeyi önerme, gereksinim aynı.
+			- "Kararsız": test tekrar edilince geçti. Saat, sıra, ortak veri ya da bekleme süresi gibi bir neden ara.
+			- Görünmüyorsa "Neden verilerden anlaşılmıyor" yaz ve ilk bakılacak yeri söyle. Görmediğin kodu görmüş gibi anlatma.
+			- Düzeltme kodu, başlık ve liste yazma.
+			""" + DATA_RULE;
+
+	public static String brokenTests(String broken, String codes, String requirements, String log, String diff) {
+		return data("kırılan testler", broken) + (codes.isBlank() ? "" : data("testlerin kodu", codes))
+				+ (requirements.isEmpty() ? "" : data("gereksinimleri", requirements))
+				+ (log.isEmpty() ? "" : data("uygulamanın logu", log))
+				+ (diff.isEmpty() ? "Son değişiklik bilinmiyor.\n" : data("son yeşil çalışmadan bu yana değişen kod", diff));
+	}
+
 	public static String ruleGap(String className, String requirement, String missing, String existingNames, String existingCode,
 			String controllers, String types, String baseClasses, String exampleName, String example) {
 		return "Yazacağın sınıf: paket com.muhammedsabri.ai, ad " + className + "\n\n" + data("gereksinim", requirement)
