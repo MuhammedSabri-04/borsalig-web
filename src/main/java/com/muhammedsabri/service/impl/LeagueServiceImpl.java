@@ -1,7 +1,10 @@
 // P-8.2 – Lig kurma, listeleme, detay, düzenleme ve silme, P-8.3 – katılma, üye çıkarma, ayrılma, P-8.4 – sıralama, P-8.5 – bitiş
 package com.muhammedsabri.service.impl;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -17,6 +20,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -93,7 +97,7 @@ public class LeagueServiceImpl implements ILeagueService {
 		User owner = userRepository.getReferenceById(userId);
 		League league = new League();
 		league.setOwner(owner);
-		league.setName(request.name());
+		league.setName(allowedName(request.name()));
 		league.setStartingBalance(request.startingBalance().setScale(2));
 		league.setInviteCode(newInviteCode());
 		setDates(league, request.startAt(), request.endAt());
@@ -137,7 +141,7 @@ public class LeagueServiceImpl implements ILeagueService {
 		if (request.startingBalance() != null && request.startingBalance().compareTo(league.getStartingBalance()) != 0) {
 			throw businessRule("Başlangıç bakiyesi lig kurulduktan sonra değiştirilemez");
 		}
-		league.setName(request.name());
+		league.setName(allowedName(request.name()));
 		setDates(league, request.startAt(), request.endAt());
 		setMarkets(league, request.marketCodes());
 		return toDto(league, userId);
@@ -380,6 +384,19 @@ public class LeagueServiceImpl implements ILeagueService {
 
 	private BaseException leagueNotFound() {
 		return notFound("Lig bulunamadı");
+	}
+
+	// Bu adlar ligi uygulamanın kendisi açmış gibi gösterir.
+	private static String allowedName(String name) {
+		try {
+			List<String> banned = Files.readAllLines(new ClassPathResource("yasakli-lig-adlari.txt").getFile().toPath());
+			if (banned.contains(name.toLowerCase(Locale.of("tr")))) {
+				throw businessRule("Bu lig adı kullanılamaz");
+			}
+			return name;
+		} catch (IOException e) {
+			throw new UncheckedIOException("Yasaklı lig adları okunamadı", e);
+		}
 	}
 
 	private static BaseException notFound(String message) {
