@@ -473,7 +473,7 @@ com.muhammedsabri.agent.repair:
 - KARARSIZ ve KOD BOZULMUŞ: teste dokunulmaz. LLM değişen koda, hataya ve testin koduna bakıp olası nedeni yazar (tek soru).
 - Onarım: LLM dosyanın tamamını değil "eski metin → yeni metin" değişikliklerini gönderir (repair_test) ya da cannot_repair der.
   En fazla 3 deneme. Derleme ya hep ya hiçtir: derlenmeyen dosyalar birlikte onarılır, biri onarılamazsa hiçbiri önerilmez.
-  Bir çalışmada en fazla 3 dosya. Ortak sınıflar (support/) ve E2E testleri burada onarılmaz.
+  Bir çalışmada en fazla 5 dosya (P-13.12'de 3'ten çıkarıldı). Ortak sınıflar (support/) ve E2E testleri burada onarılmaz.
 - TEST UYUMSUZ: ExpectationGuard (JavaParser) eski ve yeni dosyayı karşılaştırır, uymayan öneriyi reddeder:
   - Beklenti cümlesi (assert…, verify…, andExpect, until, fail) yapısıyla aynı kalır, azalamaz. Sadece derleyicinin hata verdiği
     metot veya sınıf adı değişebilir, o çağrıya parametre eklenebilir.
@@ -502,17 +502,46 @@ edilir; dosya sınav nasıl biterse bitsin eski hâline döner; ad değişikliğ
 ### P-13.12 – E2E onarımı ve kırılan test işi #birlikte
 
 ```text
-1. E2E ayırma: kırılma "eleman bulunamadı" ise aranan data-testid incelenir. Eski kimlik --base-sha'dan bu yana frontend/'den
-   silinmiş VE LLM'in önerdiği yeni kimlik aynı değişiklikte eklenmişse → TEST UYUMSUZ. Yoksa → KOD BOZULMUŞ (düğme
-   yanlışlıkla silinmiş olabilir). ExpectationGuard sadece bu eski → yeni kimlik değişikliğine izin verir.
-2. LLM'e testin kodu, target/e2e'deki adres ve konsol kaydı, frontend diff'i verilir. Ekran görüntüsü verilmez.
-3. Sınav: Build'in jar'ındaki sayfalarla test 3 kez geçer; beklenen değer bilerek yanlış yapılınca kırılır.
-4. pipeline.yml: Unit, Integration ve E2E aşamaları kırılınca surefire-reports ve target/e2e'yi saklar.
-   "AI - Kırılan Test": build, unit, integration veya e2e kırılınca çalışır (failure()). main'de onarım PR'ı P-13.10'daki
-   PR işiyle açılır, PR çalışmalarında sadece rapor yazar. Pipeline'ın kırmızı sonucu değişmez, deploy atlanır (NFR-CI-03).
+1. Kimlik değişikliği (Java, LLM yok): TestIdChanges, --base-sha'dan bu yana frontend/src'nin git farkını okur.
+   - Kimlik kodda birebir yazabilir (data-testid="order-submit") ya da türer: şablondan (`order-status-${id}`), Form'un
+     testid="alert"inden (alert-submit, alert-error), menünün adından (nav-markets). Türeten parça izlenir.
+   - "Adı değişti" denmesi için hepsi gerekir: eski yazım frontend/src'de hiçbir yerde kalmamış; yeni yazım önceden hiç yokmuş;
+     ikisi git farkının aynı parçasında (elemanın yerinde) silinmiş ve eklenmiş.
+2. E2E ayırma: hata cümlesindeki kimlik, cümlede kimlik yoksa testin kendi kodundaki kimlikler incelenir.
+   - Adı değişmişse → TEST UYUMSUZ.
+   - Silinmiş, hâlâ kodda ama sayfada yok ya da Java kanıtlayamıyor → KOD BOZULMUŞ (düğme yanlışlıkla silinmiş olabilir). Java'nın
+     gördüğü de hatanın yanına yazılır.
+   - Kimliğin kodda artık olmadığı kanıtlıysa (adı değişmiş ya da silinmiş) test tekrarlanmaz: her seferinde aynı yerde kırılırdı.
+   - Tekrarlanacak E2E testi en fazla 5'tir: her biri kırılmadan önce 10 saniye bekler. Sayfalar derlenmemişse çıkış 2.
+3. Kimlik onarımı: LLM'e eski kimlikler, Java'nın bulduğu adaylar, frontend farkı ve kimliği kullanan testler verilir. LLM eski → yeni
+   eşlemesini (match_ids) ya da eşleşme olmadığını (no_match) söyler. Aday dışında bir kimlik kabul edilmez.
+   - Dosyayı LLM değil Java değiştirir: sadece tırnak içindeki eski kimliğin yerine yenisi yazılır. Beklentiler bu yüzden aynı kalır.
+   - Kimliği kullanan bütün E2E dosyaları birlikte değişir, kırılmayanlar da: assertFalse(exists("eski")) sessizce hep geçerdi.
+   - support/E2ETest.java'da da sadece kimlik değişebilir. Diğer ortak sınıflar onarılmaz. Burada dosya sınırı yoktur.
+4. Gereksinimi değişen E2E testi P-13.11'deki kurallarla yeniden yazılır, LLM frontend farkını da görür. waitForText ve waitForPage
+   da beklentidir. Beklenen değer ortak bir sabitte ya da yardımcı metottaysa ona dokunulmaz (gereksinimi değişmeyen testler de onu
+   kullanıyor olabilir), LLM yeni değeri testin içinde denetler. Testin temel sınıfları da soruya eklenir: sabitin değeri orada
+   duruyorsa LLM onu başka türlü bilemez. "Current text" yazan hata beklentinin tutmadığını gösterir, LLM'e ikinci hak verilmez.
+5. Sınav: Build'in sayfalarıyla kırılan testlerden en fazla 5'i, her dosyadan en az biri, tek Maven çalışmasında birlikte 3 kez
+   geçer. Son beklentileri yanlış yapılınca hepsi kırılır. Kimlik düzeldiği hâlde test kırılıyorsa onarım önerilmez, "kod bozulmuş
+   olabilir" yazılır.
+6. Olası neden sorusunda E2E testi için target/e2e'deki adres ve konsol kaydı (--evidence) ile frontend farkı da verilir. Ekran
+   görüntüsü verilmez.
+7. Aynı numaralı diğer testler: gereksinim değiştiyse, o numarayı taşıyan ve raporlarda olmayan testler de çalıştırılır. Unit
+   kırılınca sonraki aşamalar hiç çalışmaz, yoksa her aşama için ayrı PR gerekirdi. Bir kuralın testleri 4 dosyaya yayılabildiği için
+   dosya sınırı 5'tir, süreyi --max-seconds korur. Raporda geçmiş görünen test tekrar çalışmaz.
+8. pipeline.yml: Unit, Integration ve E2E aşamaları kırılınca surefire-reports ve target/e2e'yi saklar.
+   "AI - Kırılan Test": build, unit, integration veya e2e kırılınca çalışır (failure()), en fazla 15 dakika. main'de onarım PR'ını
+   ayrı bir iş açar: LLM anahtarı yoktur, kodu çalıştırmaz, sadece var olan test dosyalarını değiştirebilir (support/'tan yalnız
+   E2ETest.java). PR çalışmalarında sadece rapor yazılır. Pipeline'ın kırmızı sonucu değişmez, deploy atlanır (NFR-CI-03).
 
-Elle denenir, her biri geri alınır: bir data-testid'nin adı değişir → onarım PR'ı; aynı eleman tamamen silinir → KOD
-BOZULMUŞ; komisyon hesabı bozulur → KOD BOZULMUŞ, test değişmez; gereksinimdeki değer ve kod birlikte değişir → yeni test.
+Testler: birebir, türeyen ve menüden gelen kimliğin adı değişince aday bulunur; silinen, başka yerde duran ve başka yere eklenen
+kimlikte bulunmaz; LLM'in aday dışı kimliği reddedilir; kırılmayan testteki ve E2ETest'teki kimlik de değişir; kimlik düzelince
+başka beklentisi kırılan test önerilmez; aynı numaralı integration testi unit ile birlikte onarılır.
+
+Elle denenir, her biri geri alınır: bir data-testid'nin adı değişir → onarım; aynı eleman tamamen silinir → KOD BOZULMUŞ; komisyon
+hesabı bozulur → KOD BOZULMUŞ, test değişmez; gereksinimdeki değer ve kod birlikte değişir → yeni test. GitHub'da biri denenir:
+geri alınmayacak küçük bir kimlik değişikliği main'e gönderilir, onarım PR'ı birleştirilir.
 ```
 
 ### P-13.13 – Demo hatası ve doküman kapanışı
@@ -626,8 +655,21 @@ Yerelde Docker Desktop açık olmalı. Bash aracında önce `export JAVA_TOOL_OP
 
 A, B ve C aynı anda, D ve E aynı anda çalıştı; tek başına daha kısa sürer. Beşinde de proje klasörü eski hâline döndü, çıktılarda LLM anahtarı yok.
 
-- **AC-13.14:** Tamam. B ve D'de test değişmedi, neden raporlandı. Beklenen değeri değiştiren, girdiyi değiştiren, assert silen ve `@Disabled` ekleyen öneriler `ExpectationGuardTest`'te reddediliyor.
-- **AC-13.15:** Yarısı tamam: adı değişen metot onarılıyor (A). `data-testid` ve PR P-13.12'de.
+**E2E onarımı denemeleri (27 Ara, P-13.12 1. adım):** Bu bilgisayarda, projenin kopyalarında, gerçek Chrome, PostgreSQL ve Gemini Flash-Lite ile. Önce ilgili aşama gerçekten kırıldı, sonra ajan o raporlarla çalıştı.
+
+| Ne değiştirildi | Java'nın kararı | Süre | Sonuç |
+|---|---|---|---|
+| A. `order-submit` → `order-send`, Form'un `alert` → `price-alert` kimliği | 8 test uyumsuz, 3 dosya | 381 sn | Birebir ve türeyen (`alert-submit`) kimlikler düzeldi, `assertFalse(exists("order-submit"))` satırı da. Onarılan dosyalarla E2E'nin tamamı yeşil: 32/32 |
+| B. Emir düğmesi silindi | 5 kod bozulmuş | 297 sn, tekrar kalkınca 14 sn | Teste dokunulmadı. LLM silinen düğmeyi ve dosyasını gösterdi |
+| C. `order-submit`'in adı değişti **ve** komisyon iki katına çıktı | 5 test uyumsuz | 83 sn | Onarım önerilmedi: "kimlik düzeldi ama test kırılıyor". LLM fazladan çarpımı gösterdi |
+| D. Token süresi 24 → 48 saat (FR-AUTH-05, 10; gereksinim ve kod). Sadece Unit aşaması kırıldı | 7 gereksinim değişmiş, 1 kod bozulmuş | 501 sn + 206 sn | Ajan aynı numaralı integration ve E2E testlerini kendisi buldu. 4 dosyanın 4'ü yeni metne göre yazıldı: 23 Ara 10:00, E2E'de 2 gün. Sonuncusu (`AuthControllerTest`) temel sınıf soruya eklendikten sonraki ikinci çalışmada onarıldı |
+| E. Giriş düğmesinin kimliği değişti (ortak `E2ETest` sınıfı) | 11 test uyumsuz | 265 sn | `E2ETest` ve onu kullanan iki dosya birlikte düzeldi |
+
+Denemeler ikişer ikişer çalıştı, tek başına daha kısa sürer. Çıktılarda LLM anahtarı yok. PIT bu bilgisayarda çalışmadığı için unit testlerin sınavı beklentileri yanlış yaparak yapıldı.
+
+- **AC-13.14:** Tamam. P-13.11 tablosundaki B ve D'de, P-13.12 tablosundaki B ve C'de test değişmedi, neden raporlandı. Beklenen değeri değiştiren, girdiyi değiştiren, assert silen ve `@Disabled` ekleyen öneriler `ExpectationGuardTest`'te reddediliyor.
+- **AC-13.15:** Adı değişen metot ve `data-testid` onarılıyor. PR'ı açan iş P-13.12'nin 3. adımında.
+- **Bilinen sınır (onarım):** Beklenen değer ortak bir sabitte duruyorsa ve onu gereksinimi değişmeyen bir test de kullanıyorsa ajan sabiti değiştirmez, o test "kod bozulmuş" görünür (P-13.12 tablosundaki D'de FR-AUTH-01 testi). Bunu insan düzeltir.
 - **AC-13.12:** Tamam. PR #3'teki `FrTrd03ApiTest` satış komisyonunu, `MarketServiceImplSaveTest` ölçülen integration testlerinin kaçırdığı hafta sonu bilgisini deniyor. Ondan önceki hâli (ayrı dosya, K22) PR #2'yi açmıştı (çalışma 52129745663). O PR kapatıldı: iki unit testi, integration'da kısmen ya da tamamen denenen davranışa yazılmıştı.
 - **AC-13.13:** LLM'in kodunun çalıştığı süreç anahtarları görmüyor (`MavenTest`). Workflow'da `test-yazari` işinin izni sadece `contents: read`; yazma izni olan `test-pr` işinde LLM anahtarı yok ve Java kurulmuyor.
 - **AC-13.16:** 610 test metodunun hepsinde gereksinim numarası var. Ajan sayıyor, numarasız test 0.
