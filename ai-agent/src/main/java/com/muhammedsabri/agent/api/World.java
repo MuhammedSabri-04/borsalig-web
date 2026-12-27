@@ -1,11 +1,14 @@
-// P-13.1 – Her denemenin temiz başlangıcı, P-13.3 – varlık numaraları
+// P-13.1 – Her denemenin temiz başlangıcı, P-13.3 – varlık numaraları, P-13.5 – LLM'e verilen başlangıç bilgisi
 package com.muhammedsabri.agent.api;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -20,7 +23,7 @@ public class World {
 	public static final String VIEWER = "izleyici";
 
 	// Pazartesi 10:00, BIST açık.
-	private static final String START = "2026-12-21T10:00:00";
+	public static final LocalDateTime START = LocalDateTime.of(2026, 12, 21, 10, 0);
 
 	// V2__seed.sql'deki başlangıç fiyatları.
 	private static final Map<String, BigDecimal> SEED_PRICES = Map.ofEntries(
@@ -47,7 +50,7 @@ public class World {
 		world.client.addUser(VIEWER, "viewer@borsalig.test", readyUserPassword);
 
 		// Önce saat: yatırımcıların kayıt zamanı ve token'ı yeni saatle oluşsun.
-		world.require(VIEWER, "POST", "/api/test/clock?now=" + START, null);
+		world.require(VIEWER, "POST", "/api/test/clock?now=" + START.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME), null);
 		world.resetPrices();
 		for (int i = 1; i <= investorCount; i++) {
 			world.register("yatirimci" + i);
@@ -70,6 +73,21 @@ public class World {
 			throw new IllegalArgumentException("Bilinmeyen sembol: " + symbol);
 		}
 		return id;
+	}
+
+	// Sembol → numara, alfabetik.
+	public Map<String, Long> instrumentIds() {
+		return new TreeMap<>(instrumentIds);
+	}
+
+	public static BigDecimal startPrice(String symbol) {
+		return SEED_PRICES.get(symbol);
+	}
+
+	public Request orderRequest(Investor investor, long portfolioId, String side, String symbol, int quantity) {
+		return new Request(investor.name(), "POST", "/api/v1/orders",
+				"{\"portfolioId\":%d,\"instrumentId\":%d,\"side\":\"%s\",\"type\":\"MARKET\",\"quantity\":%d}"
+						.formatted(portfolioId, instrumentId(symbol), side, quantity));
 	}
 
 	// Denemenin kendi adımları, hazırlık istekleri hariç.

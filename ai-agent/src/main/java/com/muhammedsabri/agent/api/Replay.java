@@ -1,4 +1,4 @@
-// P-13.1 – Kayıtlı adımları LLM olmadan yeniden çalıştırma
+// P-13.1 – Kayıtlı adımları LLM olmadan yeniden çalıştırma, P-13.5 – aynı anda atılanlar yine aynı anda
 package com.muhammedsabri.agent.api;
 
 import java.net.URI;
@@ -26,6 +26,12 @@ public final class Replay {
 
 	// Dönen liste, aynı isteklerin yeni dünyadaki sonuçlarıdır.
 	public static List<Step> run(World recorded, World fresh) {
+		return run(recorded, fresh, () -> {
+		});
+	}
+
+	// afterEach: her istekten (aynı anda atılanlarda her gruptan) sonra çalışır, hakem denetimi içindir.
+	public static List<Step> run(World recorded, World fresh, Runnable afterEach) {
 		if (recorded.investors().size() != fresh.investors().size()) {
 			throw new IllegalArgumentException("İki dünyada aynı sayıda yatırımcı olmalı");
 		}
@@ -33,9 +39,22 @@ public final class Replay {
 		for (int i = 0; i < recorded.investors().size(); i++) {
 			replay.learn(recorded.investors().get(i), fresh.investors().get(i));
 		}
-		for (Step step : recorded.steps()) {
-			Step again = fresh.client().send(replay.translate(step.request()));
-			replay.learn(resourceOf(step.path()), step.json(), again.json());
+		List<Step> steps = recorded.steps();
+		for (int i = 0; i < steps.size();) {
+			Integer group = steps.get(i).together();
+			int end = i + 1;
+			while (group != null && end < steps.size() && group.equals(steps.get(end).together())) {
+				end++;
+			}
+			List<Step> before = steps.subList(i, end);
+			List<Request> requests = before.stream().map(step -> replay.translate(step.request())).toList();
+			List<Step> again = group == null ? List.of(fresh.client().send(requests.getFirst()))
+					: fresh.client().sendTogether(requests);
+			for (int j = 0; j < before.size(); j++) {
+				replay.learn(resourceOf(before.get(j).path()), before.get(j).json(), again.get(j).json());
+			}
+			afterEach.run();
+			i = end;
 		}
 		return fresh.steps();
 	}

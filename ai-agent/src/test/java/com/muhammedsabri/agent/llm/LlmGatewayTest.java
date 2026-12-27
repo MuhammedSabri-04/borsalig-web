@@ -153,7 +153,7 @@ class LlmGatewayTest {
 	}
 
 	@Test
-	@DisplayName("AC-13.8 süre dolunca yeni istek atılmaz")
+	@DisplayName("NFR-CI-07 / AC-13.8 süre dolunca yeni istek atılmaz")
 	void respectsTimeLimit() {
 		LlmGateway gateway = gateway(30, 120);
 		answer(gateway);
@@ -202,7 +202,7 @@ class LlmGatewayTest {
 	}
 
 	@Test
-	@DisplayName("AC-13.8 süre sınırı gerçek saatle de çalışır")
+	@DisplayName("NFR-CI-07 / AC-13.8 süre sınırı gerçek saatle de çalışır")
 	void realClockMovesForward() {
 		long start = Time.SYSTEM.millis();
 		Time.SYSTEM.sleep(30);

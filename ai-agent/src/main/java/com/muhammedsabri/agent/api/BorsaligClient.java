@@ -1,4 +1,4 @@
-// P-13.1 – BorsaLig API istemcisi, P-13.2 – hakemin gözlemcisi, P-13.3 – aynı anda istek
+// P-13.1 – BorsaLig API istemcisi, P-13.2 – hakemin gözlemcisi, P-13.3 – aynı anda istek, P-13.5 – aynı anda atılanların grubu
 package com.muhammedsabri.agent.api;
 
 import java.io.IOException;
@@ -54,6 +54,7 @@ public class BorsaligClient {
 	private final Map<String, String> tokens;
 	private final Set<String> secrets;
 	private final List<Step> steps = new ArrayList<>();
+	private int groups;
 
 	public BorsaligClient(String target) {
 		this.target = requireLocal(target);
@@ -100,6 +101,10 @@ public class BorsaligClient {
 	}
 
 	public Step send(Request request) {
+		return send(request, null);
+	}
+
+	private Step send(Request request, Integer together) {
 		long start = System.nanoTime();
 		HttpResponse<String> response = exchange(request, tokenOf(request.user()));
 		if (tokenRejected(request, response)) {
@@ -110,7 +115,7 @@ public class BorsaligClient {
 				throw new AgentException("Yeni alınan token da 401 aldı: " + request);
 			}
 		}
-		return record(request, response, (System.nanoTime() - start) / 1_000_000);
+		return record(request, response, (System.nanoTime() - start) / 1_000_000, together);
 	}
 
 	// İstekleri aynı anda gönderir (INV-02: aynı hisse iki kez satılmasın). Sonuçlar verilen sıradadır.
@@ -118,10 +123,11 @@ public class BorsaligClient {
 		// Girişler önceden yapılır, yoksa istekler girişi bekler ve sırayla giderdi.
 		requests.forEach(request -> tokenOf(request.user()));
 		CyclicBarrier start = new CyclicBarrier(requests.size());
+		int group = ++groups;
 		try (ExecutorService threads = Executors.newFixedThreadPool(requests.size())) {
 			List<Future<Step>> results = requests.stream().map(request -> threads.submit(() -> {
 				start.await();
-				return send(request);
+				return send(request, group);
 			})).toList();
 			List<Step> sent = new ArrayList<>();
 			for (Future<Step> result : results) {
@@ -200,12 +206,12 @@ public class BorsaligClient {
 		}
 	}
 
-	private synchronized Step record(Request request, HttpResponse<String> response, long millis) {
+	private synchronized Step record(Request request, HttpResponse<String> response, long millis, Integer together) {
 		String text = mask(response.body());
 		JsonNode json = Json.parse(text);
 		String shortText = text.length() <= RESPONSE_LIMIT ? text : text.substring(0, RESPONSE_LIMIT) + "…";
 		Step step = new Step(steps.size() + 1, request.user(), request.method(), request.path(), mask(request.body()),
-				response.statusCode(), shortText, millis, json, request);
+				response.statusCode(), shortText, millis, together, json, request);
 		steps.add(step);
 		return step;
 	}

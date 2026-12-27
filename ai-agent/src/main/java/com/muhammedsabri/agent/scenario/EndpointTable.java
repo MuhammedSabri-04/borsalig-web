@@ -1,4 +1,4 @@
-// P-13.3 – Endpoint'lerin yetki tablosu (INV-08)
+// P-13.3 – Endpoint'lerin yetki tablosu (INV-08), P-13.5 – LLM'e verilen adres listesi
 package com.muhammedsabri.agent.scenario;
 
 import static com.muhammedsabri.agent.scenario.Endpoint.MISSING_ID;
@@ -15,7 +15,7 @@ import com.muhammedsabri.agent.api.World;
 
 // requirements.md'den elle yazıldı: "Yetki" sütunu ve "Roller ve varsayılan yetkiler" tablosu. Uygulamadan okunsaydı
 // yanlış verilmiş bir yetki burada da yanlış olur, hata görünmezdi. Yeni endpoint gelince buraya satır eklenir.
-final class EndpointTable {
+public final class EndpointTable {
 
 	// World'deki yatırımcıların hepsi aynı roldedir.
 	static final String INVESTOR = "yatirimci1";
@@ -127,6 +127,19 @@ final class EndpointTable {
 			row("GET", "/api/v1/admin/reports", "REPORT_READ"));
 
 	private EndpointTable() {
+	}
+
+	// Yatırımcının çağırabildiği adresler, gövdeleriyle. prefixes: "/api/v1/leagues" gibi, sadece ilgili alan verilir.
+	public static String forInvestor(List<String> prefixes) {
+		StringBuilder text = new StringBuilder();
+		for (Endpoint endpoint : ALL) {
+			if (prefixes.stream().anyMatch(endpoint.path()::startsWith)
+					&& (!endpoint.needsCode() || CODES_BY_USER.get(INVESTOR).contains(endpoint.access()))) {
+				text.append(endpoint).append(endpoint.query() == null ? "" : "?" + endpoint.query())
+						.append(endpoint.body() == null ? "" : " " + endpoint.body()).append('\n');
+			}
+		}
+		return text.toString().replace(String.valueOf(MISSING_ID), "<id>").replace(PASSWORD, "<sifre>");
 	}
 
 	static Optional<Endpoint> find(String method, String path) {

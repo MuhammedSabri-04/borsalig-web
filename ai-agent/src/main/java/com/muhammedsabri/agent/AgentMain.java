@@ -1,14 +1,24 @@
-// P-13.1 – Ajanın giriş noktası ve çıkış kodları, P-13.2 – başlangıç durumunun denetimi, P-13.3 – sabit senaryolar, P-13.4 – LLM anahtarları
+// P-13.1 – Ajanın giriş noktası ve çıkış kodları, P-13.2 – başlangıç durumunun denetimi, P-13.3 – sabit senaryolar, P-13.4 – LLM anahtarları, P-13.5 – keşif
 package com.muhammedsabri.agent;
 
 import java.io.PrintStream;
+import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
+import com.muhammedsabri.agent.analysis.TestCatalog;
 import com.muhammedsabri.agent.api.BorsaligClient;
 import com.muhammedsabri.agent.api.World;
+import com.muhammedsabri.agent.explore.AgentLoop;
+import com.muhammedsabri.agent.explore.ChangedCode;
+import com.muhammedsabri.agent.explore.Exploration;
+import com.muhammedsabri.agent.explore.GoalPlanner;
+import com.muhammedsabri.agent.explore.GoalResult;
+import com.muhammedsabri.agent.explore.Requirements;
+import com.muhammedsabri.agent.llm.LlmGateway;
 import com.muhammedsabri.agent.llm.LlmProvider;
 import com.muhammedsabri.agent.referee.Finding;
 import com.muhammedsabri.agent.referee.Referee;
@@ -61,10 +71,15 @@ public class AgentMain {
 	}
 
 	private int test(AgentOptions options) {
+		long start = System.nanoTime();
 		new BorsaligClient(options.target()).requireUp();
 		String password = requiredEnv("TEST_USER_PASSWORD");
+		// Yanlış dosya yolu senaryolardan sonra değil, baştan görülsün.
+		Requirements requirements = Requirements.read(options.requirements());
+		TestCatalog tests = TestCatalog.read(options.testsDir());
 		// İki anahtar da baştan denenir: yedeğin bozuk olduğu ona ihtiyaç duyulunca ortaya çıkmasın (K15).
-		for (LlmProvider provider : providers.get()) {
+		List<LlmProvider> llmProviders = providers.get();
+		for (LlmProvider provider : llmProviders) {
 			out.println(provider + ": " + provider.keyName()
 					+ (provider.verifyKey() ? " geçerli." : " kontrol edilemedi, sağlayıcı şu an cevap vermiyor."));
 		}
@@ -75,8 +90,37 @@ public class AgentMain {
 		for (ScenarioResult result : new ScenarioRunner(options.target(), password).run(scenarios, this::print)) {
 			findings.addAll(result.findings());
 		}
+		Duration left = Duration.ofSeconds(options.maxSeconds()).minusNanos(System.nanoTime() - start);
+		LlmGateway llm = new LlmGateway(llmProviders, options.maxLlmCalls(), left);
+		findings.addAll(explore(options, password, requirements, tests, llm).findings());
 		// Sadece kesin hata (RED) deploy'u durdurur, şüphe (YELLOW) rapora yazılır (K14).
 		return findings.stream().anyMatch(Finding::isRed) ? VIOLATION : CLEAN;
+	}
+
+	// LLM'e ulaşılamaması çıkış kodunu değiştirmez: o gün kararı sabit senaryolar verir (K15).
+	private Exploration explore(AgentOptions options, String password, Requirements requirements, TestCatalog tests,
+			LlmGateway llm) {
+		ChangedCode changes = ChangedCode.since(Path.of("."), options.baseSha());
+		out.println("Keşif başlıyor, değişen kod: "
+				+ (changes.note() != null ? changes.note() : changes.diff().isEmpty() ? "yok" : changes.areas()));
+		Exploration exploration = new AgentLoop(options.target(), password, requirements, llm)
+				.run(new GoalPlanner(requirements, tests, changes), this::print);
+		if (exploration.stopped() != null) {
+			out.println("Keşif durdu: " + exploration.stopped());
+		}
+		if (exploration.unavailable() != null) {
+			out.println("AI keşfi yapılamadı: " + exploration.unavailable());
+		}
+		exploration.untried().forEach(goal -> out.println("- Denenmedi " + goal.requirement() + ": " + goal.attempt()));
+		llm.events().forEach(event -> out.println("Bırakılan model: " + event));
+		llm.usage().stream().filter(usage -> usage.calls() > 0).forEach(out::println);
+		return exploration;
+	}
+
+	private void print(GoalResult result) {
+		out.println(result);
+		result.calls().forEach(call -> out.println("    " + call));
+		result.findings().forEach(finding -> out.println("  " + finding));
 	}
 
 	private void print(ScenarioResult result) {

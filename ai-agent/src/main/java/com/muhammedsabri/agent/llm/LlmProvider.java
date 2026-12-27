@@ -14,6 +14,8 @@ import java.util.Map;
 import com.muhammedsabri.agent.AgentException;
 
 import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.googleai.GeminiThinkingConfig;
+import dev.langchain4j.model.googleai.GeminiThinkingConfig.GeminiThinkingLevel;
 import dev.langchain4j.model.googleai.GoogleAiGeminiChatModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 
@@ -60,8 +62,10 @@ public final class LlmProvider {
 		String model = env.getOrDefault("GEMINI_MODEL", "gemini-3.5-flash-lite");
 		// maxRetries(0): denemeleri LlmGateway sayar. Kütüphane de deneseydi istek sınırı habersiz aşılırdı.
 		// Düşünce imzası açık: Gemini 3 araç çağrısıyla gelen imzayı sonraki istekte geri ister.
+		// Düşünme düzeyi: varsayılanında model yüzeysel hedefler seçip ilk doğru cevapta duruyordu (P-13.5).
 		ChatModel chat = GoogleAiGeminiChatModel.builder().baseUrl(url).apiKey(key).modelName(model).timeout(CHAT_TIMEOUT)
-				.maxRetries(0).returnThinking(true).sendThinking(true).build();
+				.maxRetries(0).returnThinking(true).sendThinking(true)
+				.thinkingConfig(GeminiThinkingConfig.builder().thinkingLevel(GeminiThinkingLevel.MEDIUM).build()).build();
 		return new LlmProvider("Gemini", "GEMINI_API_KEY", key, model, chat, modelList(url, "x-goog-api-key", key), 15,
 				250_000);
 	}

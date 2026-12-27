@@ -1,13 +1,14 @@
-// P-13.1 – Atılan bir isteğin kaydı
+// P-13.1 – Atılan bir isteğin kaydı, P-13.5 – aynı anda atılanların grubu
 package com.muhammedsabri.agent.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.JsonNode;
 
 // Rapora giren alanlarda (body, response, json) şifre ve token maskelidir. request ise isteğin aslıdır, yeniden
-// çalıştırmak için bellekte durur ve hiçbir yere yazılmaz.
+// çalıştırmak için bellekte durur ve hiçbir yere yazılmaz. together: aynı anda atılan isteklerin ortak numarası, tek
+// başına atılanda null.
 public record Step(int no, String user, String method, String path, String body, int status, String response,
-		long millis, @JsonIgnore JsonNode json, @JsonIgnore Request request) {
+		long millis, Integer together, @JsonIgnore JsonNode json, @JsonIgnore Request request) {
 
 	// RootEntity'nin data alanı (NFR-API-01). Hata cevabında boş düğümdür, null değil.
 	public JsonNode data() {

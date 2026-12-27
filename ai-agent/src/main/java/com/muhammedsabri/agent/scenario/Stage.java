@@ -113,9 +113,7 @@ public class Stage {
 	}
 
 	Request orderRequest(Investor investor, long portfolioId, String side, String symbol, int quantity) {
-		return new Request(investor.name(), "POST", "/api/v1/orders",
-				"{\"portfolioId\":%d,\"instrumentId\":%d,\"side\":\"%s\",\"type\":\"MARKET\",\"quantity\":%d}"
-						.formatted(portfolioId, world.instrumentId(symbol), side, quantity));
+		return world.orderRequest(investor, portfolioId, side, symbol, quantity);
 	}
 
 	JsonNode order(String rule, int expectedStatus, Investor investor, long portfolioId, String side, String symbol,

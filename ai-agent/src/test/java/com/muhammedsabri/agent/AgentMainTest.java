@@ -1,4 +1,4 @@
-// P-13.1 – Çıkış kodlarının ve parametrelerin testleri, P-13.2 – hatada 1 kodu
+// P-13.1 – Çıkış kodlarının ve parametrelerin testleri, P-13.2 – hatada 1 kodu, P-13.5 – LLM'siz keşif
 package com.muhammedsabri.agent;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -20,9 +20,16 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import com.muhammedsabri.agent.api.FakeBorsalig;
 import com.muhammedsabri.agent.llm.LlmProvider;
+import com.muhammedsabri.agent.llm.ScriptedLlm;
 import com.muhammedsabri.agent.scenario.BuyAndSellScenario;
 
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+
 class AgentMainTest {
+
+	// Testler ai-agent/ klasöründe çalışır, varsayılan yol ise depo köküne göredir.
+	private static final String REQUIREMENTS = "--requirements=../docs/requirements.md";
+	private static final String TESTS = "--tests-dir=src/test/java/com/muhammedsabri/agent/analysis";
 
 	private final ByteArrayOutputStream output = new ByteArrayOutputStream();
 
@@ -54,7 +61,7 @@ class AgentMainTest {
 	@DisplayName("NFR-CI-06 uygulama hazır değilse (health 503) ajan 2 koduyla çıkar")
 	void failsWhenApplicationIsUnhealthy() throws Exception {
 		try (FakeServer server = new FakeServer(call -> new FakeServer.Reply(503, "{\"status\":\"DOWN\"}"))) {
-			assertEquals(2, run(Map.of("TEST_USER_PASSWORD", "sifre"), "--target=" + server.url()));
+			assertEquals(2, run(Map.of("TEST_USER_PASSWORD", "sifre"), "--target=" + server.url(), REQUIREMENTS, TESTS));
 			assertTrue(printed().contains("503"), printed());
 		}
 	}
@@ -63,7 +70,7 @@ class AgentMainTest {
 	@DisplayName("NFR-SEC-02 test kullanıcısının şifresi ortam değişkeninden gelir, yoksa ajan 2 koduyla çıkar")
 	void failsWithoutPassword() throws Exception {
 		try (FakeServer server = new FakeServer(call -> FakeServer.ok("null"))) {
-			assertEquals(2, run(Map.of(), "--target=" + server.url()));
+			assertEquals(2, run(Map.of(), "--target=" + server.url(), REQUIREMENTS, TESTS));
 			assertTrue(printed().contains("TEST_USER_PASSWORD"), printed());
 		}
 	}
@@ -73,9 +80,9 @@ class AgentMainTest {
 	void returnsRefereeVerdict() throws Exception {
 		FakeBorsalig borsalig = new FakeBorsalig();
 		try (FakeServer server = new FakeServer(borsalig)) {
-			assertEquals(0, run(Map.of("TEST_USER_PASSWORD", "sifre"), "--target=" + server.url()), this::printed);
+			assertEquals(0, run(Map.of("TEST_USER_PASSWORD", "sifre"), "--target=" + server.url(), REQUIREMENTS, TESTS), this::printed);
 			borsalig.cash = "-5.00";
-			assertEquals(1, run(Map.of("TEST_USER_PASSWORD", "sifre"), "--target=" + server.url()), this::printed);
+			assertEquals(1, run(Map.of("TEST_USER_PASSWORD", "sifre"), "--target=" + server.url(), REQUIREMENTS, TESTS), this::printed);
 			assertTrue(printed().contains("[RED] INV-01"), printed());
 		}
 	}
@@ -85,7 +92,7 @@ class AgentMainTest {
 	void returnsScenarioVerdict() throws Exception {
 		try (FakeServer server = new FakeServer(new FakeBorsalig())) {
 			int code = new AgentMain(Map.of("TEST_USER_PASSWORD", "sifre"), new PrintStream(output, true, StandardCharsets.UTF_8),
-					List.of(new BuyAndSellScenario()), List::of).run(new String[] { "--target=" + server.url() });
+					List.of(new BuyAndSellScenario()), List::of).run(new String[] { "--target=" + server.url(), REQUIREMENTS, TESTS });
 			// Sahte uygulama emri kabul eder ama nakdi değiştirmez.
 			assertEquals(1, code, printed());
 			assertTrue(printed().contains("✗ Alım ve satım"), printed());
@@ -102,10 +109,57 @@ class AgentMainTest {
 		try (FakeServer server = new FakeServer(new FakeBorsalig());
 				FakeServer llm = new FakeServer(call -> new FakeServer.Reply(400, "{\"reason\":\"API_KEY_INVALID\"}"))) {
 			int code = new AgentMain(env, new PrintStream(output, true, StandardCharsets.UTF_8), List.of(new BuyAndSellScenario()),
-					() -> LlmProvider.from(env, llm.url(), llm.url())).run(new String[] { "--target=" + server.url() });
+					() -> LlmProvider.from(env, llm.url(), llm.url())).run(new String[] { "--target=" + server.url(), REQUIREMENTS, TESTS });
 			assertEquals(2, code, printed());
 			assertTrue(printed().contains("GEMINI_API_KEY geçersiz"), printed());
 			assertFalse(printed().contains("gizli") || printed().contains("Alım ve satım"), printed());
+		}
+	}
+
+	@Test
+	@DisplayName("NFR-CI-07 iki model de yoksa çıkış kodu 0 kalır, \"AI keşfi yapılamadı\" ve nedeni yazar")
+	void succeedsWithoutLlm() throws Exception {
+		Map<String, String> env = Map.of("TEST_USER_PASSWORD", "sifre", "GEMINI_API_KEY", "gemini-gizli", "GROQ_API_KEY",
+				"groq-gizli");
+		// Model listesi 200 döner (anahtar geçerli), sohbet istekleri 404 alır.
+		try (FakeServer server = new FakeServer(new FakeBorsalig());
+				FakeServer llm = new FakeServer(call -> new FakeServer.Reply(call.path().equals("/models") ? 200 : 404, "{}"))) {
+			int code = new AgentMain(env, new PrintStream(output, true, StandardCharsets.UTF_8), List.of(),
+					() -> LlmProvider.from(env, llm.url(), llm.url()))
+					.run(new String[] { "--target=" + server.url(), REQUIREMENTS, TESTS });
+			assertEquals(0, code, printed());
+			assertTrue(printed().contains("AI keşfi yapılamadı: Gemini") && printed().contains("; Groq"), printed());
+		}
+	}
+
+	@Test
+	@DisplayName("NFR-CI-06 LLM'in şüphesi çıkış kodunu değiştirmez, LLM'in \"hata yok\" demesi de hakemin kararını")
+	void llmDoesNotDecide() throws Exception {
+		ToolExecutionRequest read = ScriptedLlm.call("get_portfolio", Map.of("user", "yatirimci1"));
+		ToolExecutionRequest suspect = ScriptedLlm.call("report_suspicion",
+				Map.of("requirement", "FR-TRD-01", "expected", "422", "actual", "200"));
+		FakeBorsalig borsalig = new FakeBorsalig();
+		try (FakeServer server = new FakeServer(borsalig)) {
+			assertEquals(0, runWithLlm(server, new ScriptedLlm().says("hedef yok").calls(read, suspect).says("Hata var!")), printed());
+			assertTrue(printed().contains("[YELLOW] FR-TRD-01 – beklenen: 422, görülen: 200"), printed());
+			assertTrue(printed().contains("get_portfolio {\"user\":\"yatirimci1\"} → 200"), printed());
+			borsalig.cash = "-5.00";
+			assertEquals(1, runWithLlm(server, new ScriptedLlm().says("Her şey doğru")), printed());
+		}
+	}
+
+	private int runWithLlm(FakeServer server, ScriptedLlm llm) {
+		return new AgentMain(Map.of("TEST_USER_PASSWORD", "sifre"), new PrintStream(output, true, StandardCharsets.UTF_8),
+				List.of(), () -> List.of(ScriptedLlm.provider("Model", llm, server.url())))
+				.run(new String[] { "--target=" + server.url(), REQUIREMENTS, TESTS });
+	}
+
+	@Test
+	@DisplayName("NFR-CI-06 gereksinim dosyası bulunamazsa ajan 2 koduyla çıkar")
+	void failsWithoutRequirements() throws Exception {
+		try (FakeServer server = new FakeServer(new FakeBorsalig())) {
+			assertEquals(2, run(Map.of("TEST_USER_PASSWORD", "sifre"), "--target=" + server.url(), "--requirements=yok.md"));
+			assertTrue(printed().contains("Gereksinimler okunamadı: yok.md"), printed());
 		}
 	}
 

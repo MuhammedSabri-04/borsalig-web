@@ -4,6 +4,8 @@ package com.muhammedsabri.agent.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -69,6 +71,26 @@ class ReplayTest {
 
 			assertEquals("{\"inviteCode\":\"KOD2\"}", again.get(1).body());
 			assertEquals("{\"email\":\"" + second.investors().getFirst().email() + "\"}", again.get(2).body());
+		}
+	}
+
+	@Test
+	@DisplayName("INV-02 / NFR-CI-06 aynı anda atılan istekler tekrarda da aynı anda atılır, her gruptan sonra denetim çalışır")
+	void replaysTogether() throws Exception {
+		try (FakeServer server = new FakeServer(new FakeBorsalig())) {
+			World first = World.start(server.url(), "sifre", 1);
+			Request order = first.orderRequest(first.investors().getFirst(), 21, "BUY", "THYAO", 1);
+			first.client().send(order);
+			first.client().sendTogether(List.of(order, order, order));
+			first.client().sendTogether(List.of(order, order));
+			first.client().send(order);
+
+			World second = World.start(server.url(), "sifre", 1);
+			List<Integer> stepsAtAudit = new ArrayList<>();
+			List<Step> again = Replay.run(first, second, () -> stepsAtAudit.add(second.steps().size()));
+
+			assertEquals(Arrays.asList(null, 1, 1, 1, 2, 2, null), again.stream().map(Step::together).toList());
+			assertEquals(List.of(1, 4, 6, 7), stepsAtAudit);
 		}
 	}
 

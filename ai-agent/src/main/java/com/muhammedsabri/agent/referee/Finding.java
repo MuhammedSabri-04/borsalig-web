@@ -1,4 +1,4 @@
-// P-13.2 – Bulunan bir hata veya şüphe, P-13.3 – tekrar denemesinin sonucu
+// P-13.2 – Bulunan bir hata veya şüphe, P-13.3 – tekrar denemesinin sonucu, P-13.5 – LLM'in şüphesi
 package com.muhammedsabri.agent.referee;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
@@ -13,6 +13,10 @@ public record Finding(Type type, String rule, String expected, String actual, St
 
 	public static Finding red(String rule, String expected, String actual, String after) {
 		return new Finding(Type.RED, rule, expected, actual, after, null);
+	}
+
+	public static Finding yellow(String rule, String expected, String actual, String after) {
+		return new Finding(Type.YELLOW, rule, expected, actual, after, null);
 	}
 
 	public Finding withRepeat(String result) {
