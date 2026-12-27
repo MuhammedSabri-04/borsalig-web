@@ -1,4 +1,4 @@
-// P-13.6 – Log satırlarını seçmenin ve olası nedeni sormanın testleri
+// P-13.6, P-13.7 – Log satırlarını seçmenin ve olası nedeni sormanın testleri
 package com.muhammedsabri.agent.analysis;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -27,9 +27,10 @@ import dev.langchain4j.data.message.UserMessage;
 
 class LogAnalystTest {
 
+	// GitHub makinesinde saat dilimi UTC'dir ve zaman Z ile biter, yerelde +03:00 ile.
 	private static final String LOG = """
 			2026-12-27T14:00:01.000+03:00  INFO 1 --- [main] c.m.starter : Started
-			2026-12-27T14:00:08.010+03:00  WARN 1 --- [exec-1] c.m.handler : sağlam adım
+			2026-12-27T11:00:08.010Z  WARN 1 --- [exec-1] c.m.handler : sağlam adım
 			2026-12-27T14:00:09.900+03:00 ERROR 1 --- [exec-1] c.m.handler : önceki adım
 			2026-12-27T14:00:10.050+03:00 ERROR 1 --- [exec-2] c.m.handler : Beklenmeyen hata eyJhbGci.eyJzdWIi.imza cok-gizli
 

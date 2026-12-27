@@ -6,7 +6,7 @@ tags: [borsalig, ydg, ai-ajani]
 
 Pipeline'ın "AI Agent Test" aşamasının tasarımı. Ajanı yazdıran prompt'lar `docs/prompts/13-ai-test-ajani.md`'dedir.
 
-**Durum:** Tasarım kararları tamam, prompt dosyası onaylandı (26 Ara). P-13.1 – P-13.6 bitti, sıradaki P-13.7.
+**Durum:** Tasarım kararları tamam, prompt dosyası onaylandı (26 Ara). P-13.1 – P-13.6 bitti. P-13.7 yazıldı ve yerelde denendi, GitHub'daki ilk çalışma bekleniyor.
 
 ## Hocanın istekleri
 

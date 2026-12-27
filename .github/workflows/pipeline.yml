@@ -32,6 +32,15 @@ jobs:
           name: borsalig-jar
           path: target/borsalig.jar
           if-no-files-found: error
+      # Ajan ayrı bir Maven projesi, uygulamanın jar'ına girmez. Kütüphaneleri içindedir: java -jar ile çalışır.
+      - name: AI ajanını derle (testleri sonraki aşamada)
+        run: ./mvnw -B -f ai-agent/pom.xml package -DskipTests
+      - name: Ajanın jar'ını sakla (AI Agent Test aşaması kullanacak)
+        uses: actions/upload-artifact@v7
+        with:
+          name: ai-agent-jar
+          path: ai-agent/target/ai-agent.jar
+          if-no-files-found: error
 
   unit-test:
     name: 2 - Unit Test
@@ -47,12 +56,20 @@ jobs:
           cache: maven
       - name: Unit testler
         run: ./mvnw -B test -DexcludedGroups=integration,e2e -DfailIfNoTests=true
+      # Deploy'u durdurabilen ajanın kendisi de test edilir. Burada LLM'e bağlanmaz, anahtar gerekmez.
+      - name: AI ajanının unit testleri
+        run: ./mvnw -B -f ai-agent/pom.xml test -DfailIfNoTests=true
       - name: Unit test raporu
         if: ${{ !cancelled() }}        # test kırılsa da rapor yayınlanır
         uses: mikepenz/action-junit-report@v6
         with:
-          report_paths: 'target/surefire-reports/TEST-*.xml'
-          check_name: Unit Test Raporu
+          # Satırlar eşleşir: birinci yolun raporu birinci adla, ikincininki ikinci adla yayınlanır.
+          report_paths: |
+            target/surefire-reports/TEST-*.xml
+            ai-agent/target/surefire-reports/TEST-*.xml
+          check_name: |
+            Unit Test Raporu
+            AI Ajanı Unit Test Raporu
           include_passed: true
           detailed_summary: true
 
@@ -122,17 +139,116 @@ jobs:
           path: target/e2e
           if-no-files-found: ignore    # testler başlamadan kırıldıysa görüntü olmaz
 
-  # YER TUTUCU: Faz 10'da AI test ajanı gelecek. Şu an hiçbir şey test etmez.
+  # Canlıya çıkacak jar burada gerçek bir PostgreSQL ile, ci profiliyle açılır ve AI ajanı onu API'sinden dener.
+  # Canlı veritabanıyla bağlantısı yoktur.
   ai-agent-test:
-    name: 5 - AI Agent Test (yer tutucu)
+    name: 5 - AI Agent Test
     needs: e2e-test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 6              # ajan kendisi 2 dakikada durur, bu sınır takılırsa diye
+    permissions:
+      contents: read
+      actions: read               # son yeşil çalışmayı GitHub'a sormak için
+    services:
+      # GitHub bu container'ı adımlardan önce açar, sağlıklı olmasını bekler ve aşama bitince siler. Her çalışma boş başlar.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: borsalig
+          POSTGRES_USER: borsalig
+          POSTGRES_PASSWORD: ci-${{ github.run_id }}
+        ports:
+          - 5432:5432
+        # -h localhost: imajın kurulum sırasında açtığı geçici sunucu ağa kapalıdır, "hazır" sanılmaz.
+        options: >-
+          --health-cmd "pg_isready -h localhost -U borsalig -d borsalig"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
     steps:
-      - name: Henüz yazılmadı
+      # Ajan gereksinimleri, testleri ve değişen kodu repodan okur. fetch-depth 0: eski commit'le karşılaştırmak için
+      # bütün geçmiş iner (normalde sadece son commit iner).
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build aşamasının jar'ını indir (yeniden derlenmez)
+        uses: actions/download-artifact@v8
+        with:
+          name: borsalig-jar
+          path: target
+      - name: Ajanın jar'ını indir
+        uses: actions/download-artifact@v8
+        with:
+          name: ai-agent-jar
+          path: ai-agent/target
+      - name: Uygulamayı ci profiliyle başlat
+        env:
+          SPRING_PROFILES_ACTIVE: ci
+          DB_URL: jdbc:postgresql://localhost:5432/borsalig
+          DB_USERNAME: borsalig
+          DB_PASSWORD: ci-${{ github.run_id }}
         run: |
-          echo "::warning title=AI Agent Test yer tutucu::AI ajanı Faz 10'da eklenecek, bu aşama şu an hiçbir şey test etmiyor."
-          echo "⚠️ AI test ajanı henüz yok (Faz 10)." >> "$GITHUB_STEP_SUMMARY"
+          # Her çalışmada yeniden üretilir. add-mask: GitHub bu değerleri loglarda *** olarak gösterir.
+          JWT_SECRET=$(openssl rand -base64 48)
+          TEST_USER_PASSWORD=$(openssl rand -hex 16)
+          echo "::add-mask::$JWT_SECRET"
+          echo "::add-mask::$TEST_USER_PASSWORD"
+          export JWT_SECRET TEST_USER_PASSWORD
+
+          # Sondaki & arka planda çalıştırır: adım biter, uygulama sonraki adımlar için açık kalır.
+          nohup java -jar target/borsalig.jar > app.log 2>&1 &
+          PID=$!
+
+          # health ancak veritabanı bağlıysa ve test kullanıcıları oluştuysa UP olur.
+          NEDEN="60 saniyede açılmadı"
+          while [ $SECONDS -lt 60 ]; do
+            if curl -sf --max-time 5 http://localhost:8080/actuator/health | grep -q '"status":"UP"'; then
+              echo "✅ Uygulama $SECONDS saniyede açıldı"
+              # Ajan aynı şifreyle giriş yapacak. JWT_SECRET bilerek geçirilmez.
+              echo "TEST_USER_PASSWORD=$TEST_USER_PASSWORD" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            kill -0 $PID 2>/dev/null || { NEDEN="açılırken kapandı"; break; }
+            sleep 1
+          done
+          echo "::error::Uygulama $NEDEN, logunun sonu aşağıda"
+          tail -n 60 app.log
+          exit 1
+      # Ajan, testlerden en son geçen koddan beri değişen yerlere öncelik verir.
+      - name: Son yeşil çalışmanın commit'ini bul
+        id: son-yesil
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pipeline.yml/runs?branch=main&event=push&status=success&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // empty' || true)
+          # Cevap gelmediyse veya commit bu geçmişte yoksa bir önceki commit'le karşılaştırılır.
+          git cat-file -e "${SHA:-yok}^{commit}" 2>/dev/null || SHA=$(git rev-parse HEAD~1)
+          echo "Karşılaştırılan commit: $(git log -1 --format='%h %s' "$SHA")"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+      # Çıkış kodu aşamanın sonucudur: 0 temiz, 1 kesin hata bulundu, 2 ajan çalışamadı. 1 ve 2'de Deploy başlamaz.
+      - name: AI test ajanı
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}      # anahtarları sadece bu adım görür
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          BASE_SHA: ${{ steps.son-yesil.outputs.sha }}
+        # summary: ajanın yazdığı özet bu çalışmanın GitHub sayfasında görünür.
+        run: |
+          java -jar ai-agent/target/ai-agent.jar --target=http://localhost:8080 --base-sha="$BASE_SHA" \
+            --log=app.log --summary="$GITHUB_STEP_SUMMARY"
+      - name: Ajanın raporunu ve uygulamanın logunu sakla
+        if: ${{ always() }}            # aşama kırılsa da, süresi dolsa da
+        uses: actions/upload-artifact@v7
+        with:
+          name: ai-ajan-raporu
+          path: |
+            ai-report.json
+            app.log
+          if-no-files-found: ignore    # uygulama hiç başlamadıysa dosya olmaz
 
   # Sadece main'e push'ta çalışır, PR'da atlanır.
   # İmajı GHCR'a yükler, Render'a yayınlatır, canlıdaki commit'in test edilen commit olduğunu doğrular.

@@ -1,4 +1,4 @@
-// P-13.1 – Testlerin sahte BorsaLig sunucusu
+// P-13.1, P-13.7 – Testlerin sahte BorsaLig sunucusu
 package com.muhammedsabri.agent;
 
 import java.io.IOException;
@@ -16,6 +16,12 @@ import com.sun.net.httpserver.HttpServer;
 
 // Gelen istekleri kaydeder, cevabı test belirler. Giriş isteğine kendisi cevap verir: token-1, token-2 …
 public class FakeServer implements AutoCloseable {
+
+	// Bu ayar olmadan Java'nın test sunucusu Linux'ta her cevabı yaklaşık 40 ms bekletir ve pipeline'daki testler
+	// dakikalarca sürer. Sunucu sınıfı ayarı ilk kullanımda okur, bu yüzden en başta verilir.
+	static {
+		System.setProperty("sun.net.httpserver.nodelay", "true");
+	}
 
 	public record Call(String method, String path, String token, String body) {
 	}
