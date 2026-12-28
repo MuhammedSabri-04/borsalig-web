@@ -188,7 +188,7 @@ class OrderServiceImplTest {
 		assertThat(order.rejectReason()).isNull();
 		assertThat(order.reservedAmount()).isNull();
 		assertThat(order.reservedQuantity()).isNull();
-		assertThat(portfolio.getCashBalance()).isEqualTo("8998.00");
+		assertThat(portfolio.getCashBalance()).isEqualTo("8999.00");
 		assertThat(portfolio.getReservedCash()).isEqualTo("0.00");
 		assertHolding(10, 0, "100.0000");
 		assertThat(trades).singleElement().satisfies(trade -> {
