@@ -127,6 +127,13 @@ class LeagueServiceImplTest {
 	}
 
 	@Test
+	@DisplayName("FR-LGE-01 yasaklı listedeki adla lig kurulamaz")
+	void yasakliAd() {
+		assertThat(errorOf(() -> service.create(OWNER, new DtoLeagueCreateIU("BorsaLig", new BigDecimal("50000"),
+				NOW.plusHours(1), NOW.plusHours(2), List.of("BIST"))))).isEqualTo(MessageType.BUSINESS_RULE);
+	}
+
+	@Test
 	@DisplayName("FR-LGE-01 davet kodu 8 karakterdir ve karışan 0, O, 1, I, L karakterlerini içermez")
 	void davetKodu() {
 		for (int i = 0; i < 200; i++) {
