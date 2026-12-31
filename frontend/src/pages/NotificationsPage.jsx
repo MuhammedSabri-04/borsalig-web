@@ -1,13 +1,23 @@
 // P-11.12 – Bildirimler: güne göre liste, okundu yapma ve ilgili sayfaya geçiş (FR-NTF-01…06)
-import { useRef } from 'react';
+// P-11.13 – silme (FR-NTF-07, 08)
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { getNotifications, markAllNotificationsRead, markNotificationRead } from '../api/notifications.js';
+import {
+  deleteNotification,
+  deleteReadNotifications,
+  getNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from '../api/notifications.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import Button from '../components/Button.jsx';
+import ConfirmDialog from '../components/ConfirmDialog.jsx';
 import EmptyState from '../components/EmptyState.jsx';
 import Icon from '../components/Icon.jsx';
 import PagedList from '../components/PagedList.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import TextButton from '../components/TextButton.jsx';
+import { useToast } from '../components/Toast.jsx';
 import { formatDate, formatQuantity, formatTime } from '../lib/format.js';
 import { useUnread } from '../lib/UnreadContext.jsx';
 import { useAction } from '../lib/useAction.js';
@@ -29,6 +39,7 @@ const OTHER_TYPE = { icon: 'bell' }; // backend'e sonradan eklenen tür
 export default function NotificationsPage() {
   const { page, goToPage } = useListParams();
   const unread = useUnread();
+  const [confirming, setConfirming] = useState(false); // "Okunmuşları sil" soruluyor
   const list = useRef(null);
   const notifications = useApi(
     async () => {
@@ -41,6 +52,13 @@ export default function NotificationsPage() {
     [page],
     { interval: 15_000, keepPrevious: true },
   );
+  const { totalElements: total = 0, totalPages, content } = notifications.data ?? {};
+
+  // Sayfanın son bildirimi silindi, önceki sayfalarda bildirim var: boş sayfada kalınmaz, son dolu sayfa açılır.
+  const pastEnd = content?.length === 0 && totalPages > 0;
+  useEffect(() => {
+    if (pastEnd) goToPage(totalPages, { replace: true });
+  }, [pastEnd, totalPages]);
 
   const markAll = useAction(async () => {
     await markAllNotificationsRead();
@@ -48,11 +66,19 @@ export default function NotificationsPage() {
     await notifications.reload();
   });
 
+  async function removeRead() {
+    try {
+      await deleteReadNotifications();
+    } finally {
+      await notifications.reload();
+    }
+  }
+
   return (
     <div className="notifications">
       <PageHeader title="Bildirimler" />
       {/* Liste gelene kadar görünmez ama yerini tutar: geri dönünce liste aşağı itilmez */}
-      {(notifications.loading || notifications.data?.totalElements > 0) && (
+      {(notifications.loading || total > 0) && (
         <div className="notifications-bar" aria-busy={notifications.loading}>
           <p role="status" data-testid="notification-unread">
             {unread.count > 0 ? `${formatQuantity(unread.count)} okunmamış` : 'Hepsini okudun'}
@@ -67,11 +93,16 @@ export default function NotificationsPage() {
               Tümünü okundu yap
             </Button>
           )}
+          {total > unread.count && (
+            <TextButton danger data-testid="notification-delete-read" onClick={() => setConfirming(true)}>
+              Okunmuşları sil
+            </TextButton>
+          )}
         </div>
       )}
       <div className="notification-list" ref={list} tabIndex={-1} aria-busy={notifications.stale}>
         <PagedList
-          list={notifications}
+          list={pastEnd ? { loading: true } : notifications}
           noun="bildirim"
           empty={
             <EmptyState title="Henüz bildirimin yok">
@@ -89,7 +120,7 @@ export default function NotificationsPage() {
                 <ul>
                   {items.map((notification) => (
                     <li key={notification.id}>
-                      <Row notification={notification} onReload={notifications.reload} />
+                      <Row notification={notification} list={list} onReload={notifications.reload} />
                     </li>
                   ))}
                 </ul>
@@ -98,6 +129,18 @@ export default function NotificationsPage() {
           }
         </PagedList>
       </div>
+      {confirming && (
+        <ConfirmDialog
+          title="Okunmuş bildirimler silinsin mi?"
+          confirmText="Okunmuşları sil"
+          doneText="Okunmuş bildirimler silindi"
+          onConfirm={removeRead}
+          onClose={() => setConfirming(false)}
+          fallbackFocus={list}
+        >
+          <p>Bütün sayfalardaki okunmuş bildirimlerin silinir, geri getirilemez. Okunmamış olanlar kalır.</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }
@@ -107,8 +150,10 @@ function byDay(rows) {
   return [...Map.groupBy(rows, ({ createdAt }) => formatDate(createdAt))];
 }
 
-function Row({ notification, onReload }) {
+// list: silinen satırın düğmesi de kalkar, klavye odağı listeye geçer
+function Row({ notification, list, onReload }) {
   const { can } = useAuth();
+  const showToast = useToast();
   const { reload: reloadCount } = useUnread();
   const { id, type, title, body, read, createdAt } = notification;
   const { icon, tone, to, permission } = TYPES[type] ?? OTHER_TYPE;
@@ -119,6 +164,16 @@ function Row({ notification, onReload }) {
     if (read) return;
     await markNotificationRead(id);
     await (hasPage ? reloadCount() : onReload());
+  });
+
+  const removal = useAction(async () => {
+    try {
+      await deleteNotification(id);
+      showToast('Bildirim silindi');
+    } finally {
+      list.current?.focus({ preventScroll: true });
+      await onReload(); // hata olsa da: bildirim başka cihazda silinmiş olabilir
+    }
   });
 
   const row = {
@@ -142,17 +197,28 @@ function Row({ notification, onReload }) {
     </>
   );
 
-  // Açılacak sayfası olmayan bildirim sadece okundu olur.
-  if (hasPage) {
-    return (
-      <Link to={to} {...row}>
-        {content}
-      </Link>
-    );
-  }
   return (
-    <button type="button" {...row}>
-      {content}
-    </button>
+    <>
+      {/* Açılacak sayfası olmayan bildirim sadece okundu olur. */}
+      {hasPage ? (
+        <Link to={to} {...row}>
+          {content}
+        </Link>
+      ) : (
+        <button type="button" {...row}>
+          {content}
+        </button>
+      )}
+      {/* Satırın içinde değil yanında: silmek bildirimi okundu yapmaz, sayfasını da açmaz. */}
+      <TextButton
+        danger
+        aria-label={`${title} bildirimini sil`}
+        aria-disabled={removal.busy}
+        data-testid={`notification-delete-${id}`}
+        onClick={() => removal.run()}
+      >
+        Sil
+      </TextButton>
+    </>
   );
 }

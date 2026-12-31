@@ -1,4 +1,4 @@
-/* P-11.12 – Metin rahat okunan satır uzunluğunda kalır */
+/* P-11.12, P-11.13 – Metin rahat okunan satır uzunluğunda kalır */
 .notifications {
   max-width: 46rem;
 }
@@ -7,11 +7,15 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px 24px;
   min-height: 44px;
   padding-bottom: 4px;
   color: var(--color-text-soft);
+}
+
+/* Sayı solda, düğmeler sağda yan yana */
+.notifications-bar p {
+  margin-right: auto;
 }
 
 .notifications-bar[aria-busy='true'] {
@@ -36,14 +40,22 @@
 }
 
 .notification-list li {
+  display: flex;
+  gap: 14px;
   border-bottom: 1px solid var(--color-line);
+}
+
+/* "Sil" üstteki "Okunmuşları sil" ile aynı sağ kenarda biter */
+.notification-list .text-button {
+  text-align: right;
 }
 
 .notification {
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr) auto;
   gap: 14px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   padding: 14px 0;
   border: 0;
   background: none;
