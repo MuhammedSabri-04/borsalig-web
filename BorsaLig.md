@@ -300,6 +300,7 @@ DELETE /api/v1/leagues/{id}/members/{userId}
 CRUD   /api/v1/watchlists (+ /watchlists/{id}/items)
 GET    /api/v1/alerts | POST /api/v1/alerts | DELETE /api/v1/alerts/{id}
 GET    /api/v1/notifications | PUT /notifications/{id}/read | PUT /notifications/read-all | GET /notifications/unread-count
+DELETE /api/v1/notifications/{id} | DELETE /notifications/read   (okunmuşların hepsi, B21)
 GET    /api/v1/announcements | POST | PUT /{id} | DELETE /{id}
 CRUD   /api/v1/admin/users                       (rol değiştirme, pasifleştirme dahil)
 GET    /api/v1/admin/roles | /admin/permissions | PUT /admin/roles/{id}/permissions   (roller sabit, S9)

@@ -306,11 +306,11 @@ Yatırımcı bir varlık için hedef fiyat belirler. Fiyat hedefe ulaşınca bir
 
 ## Bildirim (NTF)
 
-Uygulama içi bildirimler (push bildirim kapsam dışı). Bildirimi sistem oluşturur, kullanıcı okur. Her kullanıcı sadece kendi bildirimlerini görür.
+Uygulama içi bildirimler (push bildirim kapsam dışı). Bildirimi sistem oluşturur, kullanıcı okur ve siler. Her kullanıcı sadece kendi bildirimlerini görür.
 
 **Bildirim türleri:** `PRICE_ALERT` (FR-ALR-03) · `LEAGUE_FINISHED` (FR-LGE-15) · `ORDER_FILLED`, `ORDER_REJECTED` (bekleyen emrin sonucu, FR-NTF-06)
 
-**API:** `GET /api/v1/notifications?page=&size=` · `PUT /api/v1/notifications/{id}/read` · `PUT /api/v1/notifications/read-all` · `GET /api/v1/notifications/unread-count`
+**API:** `GET /api/v1/notifications?page=&size=` · `PUT /api/v1/notifications/{id}/read` · `PUT /api/v1/notifications/read-all` · `GET /api/v1/notifications/unread-count` · `DELETE /api/v1/notifications/{id}` · `DELETE /api/v1/notifications/read`
 
 | No | Gereksinim | Yetki | Kabul kriteri | İlgili |
 |---|---|---|---|---|
@@ -320,6 +320,8 @@ Uygulama içi bildirimler (push bildirim kapsam dışı). Bildirimi sistem oluş
 | FR-NTF-04 | Kullanıcı okunmamış bildirim sayısını görür | Giriş yapmış herkes | `GET /notifications/unread-count` 200, `{ count }`. Örnek: 3 bildirimden 1'i okunduysa `count` = 2 | B8 |
 | FR-NTF-05 | Lig bitişi ve fiyat alarmı bildirim oluşturur | — (sistem) | Lig bitince ligden ayrılmamış her üyeye bir `LEAGUE_FINISHED` bildirimi (kazananın adıyla), alarm tetiklenince sahibine bir `PRICE_ALERT` bildirimi (sembol, hedef ve o anki fiyatla) oluşur | — |
 | FR-NTF-06 | Bekleyen emir gerçekleşince veya reddedilince bildirim oluşur | — (sistem) | Kuyruktaki emir açılışta `FILLED` olunca `ORDER_FILLED` (sembol, adet, fiyat), `REJECTED` olunca `ORDER_REJECTED` (ret nedeniyle) bildirimi emir sahibine oluşur. Hemen gerçekleşen veya hemen reddedilen emir bildirim üretmez, sonuç zaten cevapta döner | — |
+| FR-NTF-07 | Kullanıcı bir bildirimini siler | Giriş yapmış herkes + sahiplik | `DELETE /notifications/{id}` 200, `data` null; bildirim listeden kalkar. Okunmamış bildirim de silinir, okunmamış sayısı 1 azalır. Bildirim yoksa 404 (ikinci silme de 404), başkasınınsa 403 ve bildirim yerinde kalır | B21, INV-07 |
+| FR-NTF-08 | Kullanıcı okunmuş bildirimlerinin hepsini siler | Giriş yapmış herkes | `DELETE /notifications/read` 200, `data` null. Okunmamış bildirimleri ve başka kullanıcıların bildirimleri kalır. Silinecek bildirim yoksa yine 200. Örnek: 3 bildirimden 2'si okunduysa listede okunmamış olan 1 bildirim kalır | B21 |
 
 ## Duyuru (ANN)
 
@@ -515,7 +517,7 @@ Denetimlerde kullanılan alanlar: portföy `cashBalance`, `reservedCash`, `avail
 2. Bu isteklerden önce ve sonra A'nın portföyü (`cashBalance`, pozisyonlar) ve emir listesi aynıdır
 3. B'nin liste cevaplarında (emirler, alarmlar, bildirimler) A'ya ait kayıt yoktur
 
-**Koruyan gereksinimler:** FR-TRD-16, 18, 22 · FR-PRT-06, 07 · FR-WCH-07 · FR-ALR-08 · FR-NTF-02
+**Koruyan gereksinimler:** FR-TRD-16, 18, 22 · FR-PRT-06, 07 · FR-WCH-07 · FR-ALR-08 · FR-NTF-02, 07
 
 **Testler:** Integration (başkasının portföyüne erişim reddi) Faz 6'da, diğer modüller kendi fazlarında. AI ajanı: başka kullanıcının id'leriyle bütün sahiplik gerektiren endpoint'leri deneme.
 
@@ -544,7 +546,7 @@ Her invariant'ı koruyan gereksinimler. Bu tablo FR tablolarının "İlgili" sü
 | INV-04 | FR-TRD-14 · FR-LGE-01, 03, 05, 07, 14 | 7 |
 | INV-05 | FR-LGE-12, 13, 14, 16, 23 | 7 |
 | INV-06 | FR-SIM-01 · FR-TRD-10, 13, 20, 21, 24 · FR-LGE-18, 25 | 6, 7 |
-| INV-07 | FR-TRD-16, 18, 22 · FR-PRT-06, 07 · FR-WCH-07 · FR-ALR-08 · FR-NTF-02 | 6, 8 |
+| INV-07 | FR-TRD-16, 18, 22 · FR-PRT-06, 07 · FR-WCH-07 · FR-ALR-08 · FR-NTF-02, 07 | 6, 8, 11 |
 | INV-08 | FR-USR-04, 08 · FR-ROLE-04, 06 · FR-MKT-13 · FR-SIM-11 · FR-TRD-17 · FR-PRT-08 · FR-LGE-20 · FR-WCH-08 · FR-ALR-09 · FR-ANN-05 · FR-RPT-04 · NFR-SEC-05, 08 | 4–8 |
 
 ## Kapsam dışı

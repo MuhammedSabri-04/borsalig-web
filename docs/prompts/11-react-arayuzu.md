@@ -8,7 +8,7 @@ tags: [borsalig, ydg, pdd, prompts, react, arayuz]
 
 **Bağlam:** Faz 0–8 bitti, `requirements.md`'deki bütün `/api/v1` adresleri yayında (AC-10.13). `SecurityConfig` API dışındaki adresleri açık bırakıyor (P-5.4), CORS kapalı (NFR-SEC-06). Selenium senaryoları `12-selenium-e2e.md`'de yazılacak ve bu dosyadaki `data-testid` adlarını kullanacak.
 
-**Gereksinimler:** FR-AUTH-01, 02, 04…08, 11…15 · FR-MKT-01…13 · FR-SIM-01, 08, 09, 10 · FR-TRD-01, 02, 05, 07, 08, 10, 11, 17, 18, 22, 23, 25, 26, 29 · FR-PRT-02…05, 07 · FR-LGE-01…14, 16, 18, 21…25 · FR-ANN-01…04 · FR-USR-01…07 · FR-ROLE-01…05 · FR-RPT-01, 02 · FR-WCH-01…06 · FR-ALR-01, 03, 04, 06, 07 · FR-NTF-01…04 · NFR-API-04, 05, 07, 08 · NFR-SEC-03, 05, 06
+**Gereksinimler:** FR-AUTH-01, 02, 04…08, 11…15 · FR-MKT-01…13 · FR-SIM-01, 08, 09, 10 · FR-TRD-01, 02, 05, 07, 08, 10, 11, 17, 18, 22, 23, 25, 26, 29 · FR-PRT-02…05, 07 · FR-LGE-01…14, 16, 18, 21…25 · FR-ANN-01…04 · FR-USR-01…07 · FR-ROLE-01…05 · FR-RPT-01, 02 · FR-WCH-01…06 · FR-ALR-01, 03, 04, 06, 07 · FR-NTF-01…04, 07, 08 · NFR-API-04, 05, 07, 08 · NFR-SEC-03, 05, 06
 
 **Referans dokümanlar:** `AGENTS.md` "React arayüzü" · `docs/PLAN.md` K1, K8, K11 · `docs/requirements.md` (ilgili modül) · `borsalig-mobile: docs/02-functional-requirements.md` "Ortak ekran davranışı" ve "Ekranlar ve gereksinimler" (ekranların davranışı) · `borsalig-mobile: docs/06-authentication-authorization.md` §6, §7 (menü ve buton yetkileri) · Tasarım: [BorsaLig mobil ekranları](https://claude.ai/artifact/ReQpQggME1qpWu5WB4ydyu), "A Puan Durumu" sayfası, 24 Ara hâli
 
@@ -88,7 +88,7 @@ tags: [borsalig, ydg, pdd, prompts, react, arayuz]
 | `/yonetim/raporlar` | Raporlar | `REPORT_READ` | 20 | P-11.11 |
 | `/takip` | Takip ettiklerim | `WATCHLIST_MANAGE` | 17 | P-11.12 |
 | `/alarmlar` | Fiyat alarmları | `ALERT_MANAGE` | 18 | P-11.12 |
-| `/bildirimler` | Bildirimler | Giriş yapmış herkes | 12 | P-11.12 |
+| `/bildirimler` | Bildirimler | Giriş yapmış herkes | 12 | P-11.12, P-11.13 |
 
 ## Promptlar
 
@@ -345,6 +345,20 @@ Bu sayfalardan bir varlığa ya da bildirimin sayfasına gidip geri dönünce li
 testid: nav-watchlist, nav-alerts, nav-notifications, notification-badge, nav-bell, bell-badge; watchlist-create, watchlist-tab-<id>, watchlist-count, watchlist-rename, watchlist-delete, watchlist-row-<SEMBOL>, watchlist-link-<SEMBOL>, watchlist-remove-<SEMBOL>, watchlist-form-name, watchlist-form-error, watchlist-form-cancel, watchlist-form-submit; watchlist-add, watchlist-pick-<id>, watchlist-pick-new, watchlist-pick-name, watchlist-pick-error, watchlist-pick-cancel, watchlist-pick-submit; alert-create, alert-condition-<ABOVE|BELOW>, alert-price, alert-error, alert-cancel, alert-submit; alert-count, alert-row-<id>, alert-link-<id>, alert-status-<id>, alert-delete-<id>; notification-unread, notification-read-all, notification-row-<id>, notification-dot-<id>; home-watchlist, home-watch-<SEMBOL>, home-watchlist-link.
 ```
 
+### P-11.13 – Bildirim silme (mobil B21)
+```text
+Backend: P-9.7. src/api/notifications.js: deleteNotification(id), deleteReadNotifications().
+
+/bildirimler:
+- Her satırda "Sil" (TextButton, kırmızı). Satırın kendisi bağlantı ya da düğmedir, "Sil" onun içine değil yanına konur: iç içe iki tıklanan öğe olmaz, "Sil"e basmak bildirimi okundu yapmaz ve sayfa açmaz. Ekran okuyucu adı bildirimin başlığını da söyler. Onay istemez, kısa mesaj: "Bildirim silindi". Hata kısa mesajla söylenir, liste yine de yenilenir (bildirim başka cihazda silinmiş olabilir).
+- Üstte, "Tümünü okundu yap"ın yanında "Okunmuşları sil": sadece okunmuş bildirim varken (toplam, okunmamış sayısından büyükken) görünür. Onay penceresi: "Okunmuş bildirimler silinsin mi?", "Bütün sayfalardaki okunmuş bildirimlerin silinir, geri getirilemez. Okunmamış olanlar kalır.", düğmeler "Vazgeç" ve "Okunmuşları sil". Başarıda "Okunmuş bildirimler silindi".
+- İkisinden sonra liste ve rozet birlikte yeniden okunur. Klavye odağı listeye geçer, basılan düğme kalktığı için boşta kalmaz.
+- Açık sayfada kayıt kalmadıysa ama önceki sayfalarda varsa son dolu sayfa açılır, adres de değişir (geri tuşu boş sayfaya dönmez). Yenisi gelene kadar "Bu sayfada bildirim yok" yerine gri kutular görünür. Hiç bildirim kalmadıysa "Henüz bildirimin yok".
+- Dar ekranda (320 px) metin ve "Sil" yan yana sığar, sayfa yana kaymaz.
+Mevcut data-testid'ler ve satırın davranışı değişmez (MarketE2ETest kullanıyor). Yeni paket ve yeni ortak bileşen yok.
+testid: notification-delete-<id>, notification-delete-read; onay penceresinde confirm-*.
+```
+
 ## Kabul kriterleri
 
 - **AC-11.1** `npm run dev` ile 5173 açılır, `/api` istekleri 8080'e ulaşır, tarayıcıda CORS hatası yoktur (NFR-SEC-06).
@@ -363,6 +377,9 @@ testid: nav-watchlist, nav-alerts, nav-notifications, notification-badge, nav-be
 - **AC-11.14** (FR-WCH-05, FR-ALR-01, 03, FR-NTF-04) Varlık listeye eklenir, alarm tetiklenince bildirim rozeti artar.
 - **AC-11.15** 1366 px ve 390 px genişlikte sayfa yana kaymaz; geniş tablolar kendi içinde kayar.
 - **AC-11.16** Unit ve integration komutları yeşil, pipeline yeşil, canlıda aynı commit'in arayüzü açılır.
+- **AC-11.17** (FR-NTF-07, FR-NTF-04) "Sil"e basılan bildirim listeden kalkar, okunmamışsa rozet 1 azalır. Basmak ilgili sayfayı açmaz ve bildirimi okundu yapmaz.
+- **AC-11.18** (FR-NTF-08) "Okunmuşları sil" okunmuş bildirim yokken görünmez. Vazgeçilince istek gitmez, onaylanınca sadece okunmamışlar kalır.
+- **AC-11.19** (FR-NTF-07, 08) 2. sayfanın son bildirimi silinince 1. sayfa açılır, boş sayfa görünmez.
 
 ## Kapsam dışı
 

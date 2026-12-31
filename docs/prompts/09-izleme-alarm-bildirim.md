@@ -8,7 +8,7 @@ tags: [borsalig, ydg, pdd, prompts, izleme, alarm, bildirim]
 
 **Bağlam:** Faz 0–7 bitti. `Watchlist`, `PriceAlert`, `Notification` entity'leri, tabloları ve index'leri hazır (P-4.1, P-4.2), yeni migration gerekmez. Fiyatı değiştiren tek yer `PriceServiceImpl`'dir: simülatör adımı, piyasa olayı ve test adresi buradan geçer (P-6.3). `INotificationService.notify` bildirimi kaydediyor, lig bitişi kullanıyor (P-8.1, P-8.5); okuma adresleri yok. Bekleyen emri `OrderServiceImpl.processPendingOrder` sonuçlandırıyor (P-7.5). `WATCHLIST_MANAGE` ve `ALERT_MANAGE` seed'de sadece Yatırımcıda.
 
-**Gereksinimler:** FR-WCH-01 … FR-WCH-08 · FR-ALR-01 … FR-ALR-09 · FR-NTF-01 … FR-NTF-06 (05'in lig kısmı Faz 7'de yapıldı) · NFR-TST-01 (alarm kısmı) · NFR-API-02, 04, 05, 06, 07, 08 · NFR-SEC-05 · INV-07, 08 · Mobil B8, B9
+**Gereksinimler:** FR-WCH-01 … FR-WCH-08 · FR-ALR-01 … FR-ALR-09 · FR-NTF-01 … FR-NTF-08 (05'in lig kısmı Faz 7'de yapıldı; 07 ve 08 sonradan, P-9.7) · NFR-TST-01 (alarm kısmı) · NFR-API-02, 04, 05, 06, 07, 08 · NFR-SEC-05 · INV-07, 08 · Mobil B8, B9, B21
 
 **Referans dokümanlar:** `AGENTS.md` · `docs/requirements.md` "Ortak kabul kuralları", WCH, ALR, NTF, FR-TRD-20, 21 · `docs/PLAN.md` B8 · `06-piyasa-ve-simulator.md` P-6.1 (sayfalama), P-6.3 (fiyat) · `07-emir-ve-portfoy.md` P-7.5 (kuyruk) · `08-ligler.md` P-8.1 (kilit ve bildirim) · `borsalig-mobile: docs/04-database-design.md` §4 (tablo 16–19), §5 · `borsalig-mobile: docs/06-authentication-authorization.md` §8 (sahiplik), §10 (adres → yetki kodu) · `borsalig-mobile: docs/02-functional-requirements.md` WCH, ALR, NTF ve ekran 12, 17, 18
 
@@ -21,6 +21,9 @@ tags: [borsalig, ydg, pdd, prompts, izleme, alarm, bildirim]
 > - FR-WCH-02: varlıklarda `instrumentId` ve `active` de döner.
 > - FR-NTF-05, 06: bildirim metinleri aşağıdaki karar tablosundaki gibidir.
 > - "(öneri)" işareti kalkar: FR-WCH-01, FR-ALR-04, FR-ALR-05, FR-NTF-06.
+
+> [!note] Sonradan eklenen: bildirim silme (mobil B21, 31 Ara)
+> Mobil P09 denemesinde çıktı. `requirements.md`'ye FR-NTF-07 (tek bildirim) ve FR-NTF-08 (okunmuşların hepsi) eklendi. Kodu P-9.7, web sayfası `11-react-arayuzu.md` P-11.13.
 
 ## Bu dosyadaki kararlar
 
@@ -37,6 +40,7 @@ tags: [borsalig, ydg, pdd, prompts, izleme, alarm, bildirim]
 | Sayfalama | Alarm ve bildirim sayfalı, izleme listeleri düz liste | FR-WCH-02 sayfa istemiyor, `GET /portfolios` da böyle |
 | Bildirim metni | `PRICE_ALERT`: "Fiyat alarmı: THYAO" / "THYAO 110,00 TL hedefinize ulaştı. Şu anki fiyat: 112,35 TL" · `ORDER_FILLED`: "Emriniz gerçekleşti" / "THYAO: 5 adet alış, 101,20 TL fiyattan" · `ORDER_REJECTED`: "Emriniz reddedildi" / "THYAO: 5 adet alış. Yetersiz bakiye: kullanılabilir nakit bu alıma yetmiyor" | Mobil başlığı ve metni olduğu gibi gösterir. Satışta "alış" yerine "satış" yazar |
 | Lig bitince iptal edilen bekleyen emir | Ayrı bildirim üretmez | FR-NTF-06 sadece `FILLED` ve `REJECTED` diyor, üye zaten `LEAGUE_FINISHED` alıyor |
+| Aynı bildirimi aynı anda silen iki istek (P-9.7) | Ek kilit yazılmaz, ikincisi 404 ya da 409 alır | Alarm silmeyle aynı (P-9.3). İki durumda da bildirim silinmiş olur, istemci listeyi yeniden okur |
 
 ## Promptlar
 
@@ -188,6 +192,41 @@ integration/security/WatchlistAlertAuthorizationTest:
 integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs bu dosyanın 13 işlemini içerir.
 ```
 
+### P-9.7 – Bildirim silme (mobil B21)
+```text
+Mobil Bildirimler ekranı istedi: liste sadece büyüyor, silme adresi yok. Mevcut adresler, JSON alanları ve notifications tablosu değişmez, migration yazılmaz.
+
+NotificationRepository:
+- @Modifying deleteRead(Long userId): tek DELETE sorgusu, sadece o kullanıcının okunmuş satırları (markAllRead'in kalıbı)
+
+INotificationService'e eklenir:
+- delete(userId, id): yok → 404 "Bildirim bulunamadı", başkasının → 403 (FORBIDDEN, detay null) ve kayıt kalır. Okunmamış bildirim de silinir (FR-NTF-07, örnek: PriceAlertServiceImpl#delete). Bildirimi bulma ve sahiplik kontrolü markRead ile ortak tek private metottur.
+- deleteRead(userId): silinecek bir şey yoksa da hata vermez (FR-NTF-08)
+
+INotificationController + impl. Yetki kodu yok, giriş yapmış herkes:
+  DELETE "/{id}"   → Void, data null
+  DELETE "/read"   → Void, data null
+"/read" sabit bir adrestir, Spring onu "/{id}"den önce seçer. Karışsaydı "read" sayıya çevrilemez ve 400 dönerdi, testler 200 bekleyerek bunu gösterir.
+
+AI ajanı (ai-agent/):
+- EndpointTable: iki satır, ikisi de SIGNED_IN. Eksik kalırsa 9. senaryo pipeline'ı 5a'da durdurur.
+- OwnershipScenario: Veli, Ali'nin bildirimini silmeyi dener → 403 (INV-07 / FR-NTF-07). Bildirimin yerinde kaldığını senaryonun sonundaki önce/sonra karşılaştırması zaten denetler. rules() listesine FR-NTF-07 eklenir.
+
+Testler (beklenen değerler gereksinimden):
+unit/service/NotificationServiceImplTest:
+- FR-NTF-07 sahibi okunmuş ve okunmamış bildirimini siler
+- FR-NTF-07 / INV-07 başkasınınki FORBIDDEN, olmayan NO_RECORD_EXIST, ikisinde de hiçbir şey silinmez
+integration/controller/NotificationControllerTest:
+- FR-NTF-07 / FR-NTF-04 3 okunmamış bildirimden biri silinince listede 2 kayıt kalır ve count 2 olur; ikinci silme 404 "Bildirim bulunamadı"
+- FR-NTF-07 / INV-07 başkasının bildirimi 403 (1006) ve sahibinin listesinde kalır
+- FR-NTF-08 2 okunmuş ve 1 okunmamış bildirimden sadece okunmamış olan kalır, count 1; başka kullanıcının okunmuş bildirimi kalır
+- FR-NTF-08 hiç bildirim yokken ve hepsi okunmamışken 200, okunmamışlar kalır
+integration/security/WatchlistAlertAuthorizationTest: bildirim adreslerine iki yeni istek eklenir (dört rolde 200, tokensız 401)
+integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs iki yeni işlemi içerir
+
+Yalnızca bu dosyalar değişir. React tarafı P-11.13'tedir.
+```
+
 ## Kabul kriterleri
 
 - **AC-9.1** (FR-WCH-01, 02) Liste oluşturulur, 200 ve boş `items`. Aynı kullanıcıda aynı ad 409, 0 veya 51 karakter 400. `GET /watchlists` sadece kendi listelerini, varlıkların güncel fiyatıyla döner.
@@ -204,19 +243,23 @@ integration/config/SecurityConfigTest: NFR-API-06 /v3/api-docs bu dosyanın 13 i
 - **AC-9.12** (FR-WCH-08, FR-ALR-09, INV-08) Yetkisiz üç rolde 9 adres 403 (`1006`), tokensız 401.
 - **AC-9.13** (NFR-API-06) `/v3/api-docs` bu dosyanın 13 işlemini içerir.
 - **AC-9.14** Unit ve integration komutları yeşil. Push sonrası canlıda BTC'ye güncel fiyatın biraz üstüne ve altına iki alarm kurulur, simülatör birini tetikleyince bildirimi görünür ve okundu yapılır.
+- **AC-9.15** (FR-NTF-07, FR-NTF-04) Kendi bildirimini silen 200 ve `data: null` alır, bildirim listeden kalkar. Silinen okunmamışsa `count` 1 azalır. İkinci silme ve olmayan id 404 "Bildirim bulunamadı".
+- **AC-9.16** (FR-NTF-07, INV-07) Başkasının bildirimini silme isteği 403 (`1006`), bildirim sahibinin listesinde kalır.
+- **AC-9.17** (FR-NTF-08) `DELETE /notifications/read` 200 döner ve sadece isteği yapanın okunmuş bildirimlerini siler. Silinecek bildirim yoksa da 200.
+- **AC-9.18** (NFR-API-06, NFR-SEC-03, INV-08) İki yeni işlem `/v3/api-docs`'ta görünür, tokensız 401 alır. Ajanın 10 sabit senaryosu yeşildir.
 
 ## Kapsam dışı
 
 - Push bildirim, WebSocket, e-posta. Alarm düzenleme ve yeniden etkinleştirme (mobil M25).
 - Bildirimde hedef kaydın id'si (`targetId`): mobil 02 açık nokta 2 öneriyle kapalı. Gerekirse sonradan yeni alan olarak eklenir.
-- Bildirim silme, eski bildirimleri temizleme. Liste ve alarm sayısına üst sınır.
+- Eski bildirimlerin kendiliğinden temizlenmesi (kullanıcı kendisi siler, P-9.7), silinen bildirimi geri getirme. Liste ve alarm sayısına üst sınır.
 - React sayfaları (Faz 9).
 
 ## Çıktılar
 
-`dto/DtoWatchlist`, `dto/DtoWatchlistItem`, `dto/DtoWatchlistIU`, `dto/DtoWatchlistItemIU`, `dto/DtoAlert`, `dto/DtoAlertIU`, `dto/DtoNotification`, `dto/DtoUnreadCount`, `repository/WatchlistRepository`, `repository/PriceAlertRepository`, `repository/NotificationRepository`, `service/IWatchlistService`, `service/IPriceAlertService`, `service/INotificationService` + impl, `service/PriceText`, `service/impl/PriceServiceImpl`, `service/impl/OrderServiceImpl`, `controller/IWatchlistController`, `controller/IPriceAlertController`, `controller/INotificationController` + impl · Testler: `unit/service/WatchlistServiceImplTest`, `unit/service/PriceAlertServiceImplTest`, `unit/service/PriceServiceImplTest`, `unit/service/NotificationServiceImplTest`, `unit/service/OrderServiceImplTest`, `unit/service/PriceTextTest`, `unit/dto/WatchlistAlertDtoValidationTest`, `integration/controller/WatchlistControllerTest`, `integration/controller/PriceAlertControllerTest`, `integration/controller/NotificationControllerTest`, `integration/service/PriceAlertTest`, `integration/service/OrderQueueTest`, `integration/security/WatchlistAlertAuthorizationTest`, `integration/config/SecurityConfigTest`
+`dto/DtoWatchlist`, `dto/DtoWatchlistItem`, `dto/DtoWatchlistIU`, `dto/DtoWatchlistItemIU`, `dto/DtoAlert`, `dto/DtoAlertIU`, `dto/DtoNotification`, `dto/DtoUnreadCount`, `repository/WatchlistRepository`, `repository/PriceAlertRepository`, `repository/NotificationRepository`, `service/IWatchlistService`, `service/IPriceAlertService`, `service/INotificationService` + impl, `service/PriceText`, `service/impl/PriceServiceImpl`, `service/impl/OrderServiceImpl`, `controller/IWatchlistController`, `controller/IPriceAlertController`, `controller/INotificationController` + impl · Testler: `unit/service/WatchlistServiceImplTest`, `unit/service/PriceAlertServiceImplTest`, `unit/service/PriceServiceImplTest`, `unit/service/NotificationServiceImplTest`, `unit/service/OrderServiceImplTest`, `unit/service/PriceTextTest`, `unit/dto/WatchlistAlertDtoValidationTest`, `integration/controller/WatchlistControllerTest`, `integration/controller/PriceAlertControllerTest`, `integration/controller/NotificationControllerTest`, `integration/service/PriceAlertTest`, `integration/service/OrderQueueTest`, `integration/security/WatchlistAlertAuthorizationTest`, `integration/config/SecurityConfigTest` · P-9.7: `ai-agent` `scenario/EndpointTable`, `scenario/OwnershipScenario`
 
-**Mobil etkisi 🔗:** 13 yeni işlem, mevcut cevaplar değişmez. Mobilin bilmesi gerekenler: izleme listesi sayfasızdır; silme ve çıkarma `data: null` döner, ekleme listenin son hâlini döner; pasif varlığa alarm 422; alarm ve izleme cevaplarında varlığın id'si `instrumentId`'dir. Faz bitince mobil oturuma `10` ile birlikte tek prompt verilir.
+**Mobil etkisi 🔗:** 13 yeni işlem, mevcut cevaplar değişmez. Mobilin bilmesi gerekenler: izleme listesi sayfasızdır; silme ve çıkarma `data: null` döner, ekleme listenin son hâlini döner; pasif varlığa alarm 422; alarm ve izleme cevaplarında varlığın id'si `instrumentId`'dir. Faz bitince mobil oturuma `10` ile birlikte tek prompt verilir. P-9.7 iki işlem daha ekler (B21): ikisi de `data: null` döner, gövde almaz.
 
 ## Doğrulama
 
