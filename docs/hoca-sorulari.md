@@ -6,7 +6,7 @@ tags: [borsalig, ydg, sunum]
 
 Her soruda önce söylenecek kısa cevap, gerekirse altında "Detay" var. Detay, hoca üstelerse diye.
 
-**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki), Faz 5 (piyasalar ve fiyat simülatörü), Faz 6 (emir ve portföy), Faz 7 (ligler), Faz 8 (izleme listesi, alarm, bildirim, yönetim), Faz 9 (React arayüzü, Selenium) ve Faz 10 (AI test ajanı). Son güncelleme: 28 Aralık 2026.
+**Kapsam:** Faz 1 (Docker, pipeline, deploy), Faz 2 (gereksinimler, PDD), Faz 3 (veri modeli), Faz 4 (giriş ve yetki), Faz 5 (piyasalar ve fiyat simülatörü), Faz 6 (emir ve portföy), Faz 7 (ligler), Faz 8 (izleme listesi, alarm, bildirim, yönetim), Faz 9 (React arayüzü, Selenium) ve Faz 10 (AI test ajanı). Son güncelleme: 31 Aralık 2026.
 
 > [!note] Faz 2'de kod yazılmadı
 > Faz 2'nin cevapları **kararları ve dokümanı** anlatır. Test saati Faz 5'te, kuyruk ve blokaj Faz 6'da, ligler Faz 7'de, alarmlar ve yönetim Faz 8'de kodlandı. Web arayüzü Faz 9'da, AI ajanı Faz 10'da kodlandı. Hoca "çalışıyor mu?" derse hepsi için cevap "evet".
@@ -497,6 +497,7 @@ Detay: 8 karakter, 31 harf ve rakamdan. Karışan 0, O, 1, I ve L yok.
 
 > [!note] Canlıda
 > Faz 8 canlıda (commit `a684dcc`, 24 Ara). Canlıda denenenler: izleme listesi, alarmın çalması ve bildirimi, duyuru, rapor, yetkinin alınıp geri verilmesi (aynı token'la emir 403, sonra 200). Kullanıcı ekleme, rol değiştirme, pasifleştirme ve silme canlıda denenmedi, testlerle doğrulandı. Demodan önce bir kez Swagger'dan dene.
+> Bildirim silme (31 Ara) yerelde çalışıyor, push edilene kadar canlıda yok.
 
 ### Fiyat alarmı nasıl çalışıyor?
 "Kullanıcı hedef fiyat koyuyor. Fiyat değişince aynı işlemin içinde alarmlara bakılıyor, hedefe ulaşan alarm bildirim oluşturup kapanıyor."
@@ -512,6 +513,19 @@ Detay: Kilidi kaldırıp denedik. Bir kişinin silmesi yüzünden fiyat değişi
 "Evet, test yazarken bulduk. Admin bir kullanıcıyı silerken o kullanıcının alarmı çalarsa iki işlem birbirini bekliyordu. Silmede sırayı değiştirdik: önce alarmlar, sonra kullanıcı."
 
 Detay: Fiyat adımı önce alarmı, sonra bildirim için kullanıcıyı kilitliyor. Silme tersini yapıyordu. İkisi aynı sırayı izleyince bekleme oluşuyor ama kilitlenme oluşmuyor. Bu durum `UserAdminControllerTest`'te sürekli deneniyor.
+
+### Kullanıcı başkasının bildirimini silebilir mi?
+"Hayır, 403 alıyor ve bildirim sahibinde kalıyor. Olmayan bildirimde 404 dönüyor. Bunu hem integration testi hem AI ajanının sahiplik senaryosu deniyor."
+
+Detay: Bildirim silme 31 Ara'da eklendi, isteyen mobil uygulamaydı (FR-NTF-07, 08). Tablo ve eski adresler değişmedi, iki yeni adres eklendi: tek bildirimi silme ve okunmuşların hepsini silme.
+
+### `/notifications/read` ile `/notifications/{id}` karışmıyor mu?
+"Hayır, Spring sabit adresi değişkenli olandan önce seçiyor. Karışsaydı 'read' sayıya çevrilemez ve 400 dönerdi. Testimiz 200 bekliyor."
+
+Detay: Okunmuşların hepsi tek DELETE sorgusuyla siliniyor, bildirimler tek tek okunmuyor. Sorguda kullanıcı koşulu var, başkasının okunmuş bildirimi kalıyor.
+
+### Sonradan yeni bir adres ekleyince ne yapıyorsunuz?
+"Önce gereksinimi ve prompt'u yazıyoruz, sonra kodu ve testi. Adresi AI ajanının yetki tablosuna da ekliyoruz. Eklemezsek AI aşaması kırılıyor ve deploy olmuyor."
 
 ### Admin bir yetkiyi kaldırınca kullanıcının yeniden giriş yapması gerekiyor mu?
 "Hayır, bir sonraki istekte geçerli. Yatırımcı rolünden `ORDER_CREATE`'i alınca aynı token'la verilen emir 403 alıyor, geri verince 200."
