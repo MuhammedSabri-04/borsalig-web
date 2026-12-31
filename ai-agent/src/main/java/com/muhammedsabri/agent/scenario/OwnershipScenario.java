@@ -1,4 +1,4 @@
-// P-13.3 – Sabit senaryo 8
+// P-13.3 – Sabit senaryo 8, P-9.7 – bildirim silme
 package com.muhammedsabri.agent.scenario;
 
 import java.util.LinkedHashMap;
@@ -18,7 +18,7 @@ public class OwnershipScenario implements FixedScenario {
 
 	@Override
 	public List<String> rules() {
-		return List.of("INV-07", "FR-TRD-16", "FR-PRT-06", "FR-WCH-07", "FR-ALR-08", "FR-NTF-02");
+		return List.of("INV-07", "FR-TRD-16", "FR-PRT-06", "FR-WCH-07", "FR-ALR-08", "FR-NTF-02", "FR-NTF-07");
 	}
 
 	@Override
@@ -66,6 +66,7 @@ public class OwnershipScenario implements FixedScenario {
 		forbidden(stage, veli, "FR-WCH-07", "DELETE", list, null);
 		forbidden(stage, veli, "FR-ALR-08", "DELETE", "/api/v1/alerts/" + alert, null);
 		forbidden(stage, veli, "FR-NTF-02", "PUT", "/api/v1/notifications/" + notification + "/read", null);
+		forbidden(stage, veli, "FR-NTF-07", "DELETE", "/api/v1/notifications/" + notification, null);
 		// Kendi bildirimlerini okundu yapması Ali'ninkileri etkilemez.
 		stage.probe("FR-NTF-03", 200, veli.name(), "PUT", "/api/v1/notifications/read-all", null);
 

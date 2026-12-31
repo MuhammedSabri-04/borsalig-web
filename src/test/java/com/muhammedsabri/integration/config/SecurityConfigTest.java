@@ -1,4 +1,4 @@
-// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri, P-7.7 – portföy adresleri belgesi, P-8.7 – lig adresleri belgesi, P-9.6 – izleme listesi, alarm ve bildirim adresleri belgesi, P-10.6 – duyuru, yönetim ve rapor adresleri belgesi, P-11.4 – React'in sayfa adresleri, P-11.7 – emir listesinin status parametresi, P-13.9 – adlarda gereksinim numarası
+// P-2.2 – Actuator adresleri, P-5.10 – JWT zincirinin adres kuralları, P-6.8 – API belgesindeki piyasa adresleri, P-7.7 – portföy adresleri belgesi, P-8.7 – lig adresleri belgesi, P-9.6 – izleme listesi, alarm ve bildirim adresleri belgesi, P-10.6 – duyuru, yönetim ve rapor adresleri belgesi, P-11.4 – React'in sayfa adresleri, P-11.7 – emir listesinin status parametresi, P-13.9 – adlarda gereksinim numarası, P-9.7 – bildirim silme adresleri
 package com.muhammedsabri.integration.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -254,7 +254,9 @@ class SecurityConfigTest {
 				.andExpect(jsonPath("$.paths['/api/v1/alerts']", hasKey("post")))
 				.andExpect(jsonPath("$.paths['/api/v1/alerts/{id}']", hasKey("delete")))
 				.andExpect(jsonPath("$.paths['/api/v1/notifications']", hasKey("get")))
+				.andExpect(jsonPath("$.paths['/api/v1/notifications/{id}']", hasKey("delete")))
 				.andExpect(jsonPath("$.paths['/api/v1/notifications/{id}/read']", hasKey("put")))
+				.andExpect(jsonPath("$.paths['/api/v1/notifications/read']", hasKey("delete")))
 				.andExpect(jsonPath("$.paths['/api/v1/notifications/read-all']", hasKey("put")))
 				.andExpect(jsonPath("$.paths['/api/v1/notifications/unread-count']", hasKey("get")));
 	}

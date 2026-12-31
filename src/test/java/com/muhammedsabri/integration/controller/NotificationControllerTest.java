@@ -1,9 +1,11 @@
-// P-9.6 – Bildirim adresleri (API üzerinden, gerçek PostgreSQL ile)
+// P-9.6 – Bildirim adresleri (API üzerinden, gerçek PostgreSQL ile), P-9.7 – silme
 package com.muhammedsabri.integration.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -98,6 +100,66 @@ class NotificationControllerTest extends TradingIntegrationTest {
 	}
 
 	@Test
+	@DisplayName("FR-NTF-07 / FR-NTF-04 okunmamış bildirim silinince listeden kalkar ve sayı 3'ten 2'ye iner, ikinci silme 404 alır")
+	void silme() throws Exception {
+		Long oldest = add(ali, "Bir", "2026-12-21 09:00:00");
+		Long removed = add(ali, "İki", "2026-12-21 09:10:00");
+		Long newest = add(ali, "Üç", "2026-12-21 09:20:00");
+		assertUnread(ali, 3);
+
+		assertDeleted(remove(ali, "/" + removed));
+		list(ali, "").andExpect(jsonPath("$.data.content[*].id", contains(newest.intValue(), oldest.intValue())));
+		assertUnread(ali, 2);
+
+		remove(ali, "/" + removed).andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.exception.message").value("Bildirim bulunamadı"));
+		assertUnread(ali, 2);
+	}
+
+	@Test
+	@DisplayName("FR-NTF-07 / INV-07 başkasının bildirimini silme isteği 403 alır, bildirim sahibinin listesinde kalır")
+	void baskasininBildiriminiSilme() throws Exception {
+		Long notificationId = add(ali, "Bir", "2026-12-21 09:00:00");
+
+		remove(veli, "/" + notificationId).andExpect(status().isForbidden())
+				.andExpect(jsonPath("$.exception.code").value("1006"));
+
+		list(ali, "").andExpect(jsonPath("$.data.content[*].id", contains(notificationId.intValue())));
+		assertUnread(ali, 1);
+	}
+
+	// "/read" adresi "/{id}" ile karışsaydı "read" sayıya çevrilemez, istek 400 alırdı.
+	@Test
+	@DisplayName("FR-NTF-08 / INV-07 okunmuşları silme sadece isteği yapanın okunmuş bildirimlerini siler")
+	void okunmuslariSilme() throws Exception {
+		Long firstRead = add(ali, "Bir", "2026-12-21 09:00:00");
+		Long secondRead = add(ali, "İki", "2026-12-21 09:10:00");
+		Long unread = add(ali, "Üç", "2026-12-21 09:20:00");
+		Long velisRead = add(veli, "Veli'nin", "2026-12-21 09:00:00");
+		markRead(ali, firstRead).andExpect(status().isOk());
+		markRead(ali, secondRead).andExpect(status().isOk());
+		markRead(veli, velisRead).andExpect(status().isOk());
+
+		assertDeleted(remove(ali, "/read"));
+
+		list(ali, "").andExpect(jsonPath("$.data.content[*].id", contains(unread.intValue())));
+		assertUnread(ali, 1);
+		list(veli, "").andExpect(jsonPath("$.data.content[*].id", contains(velisRead.intValue())));
+	}
+
+	@Test
+	@DisplayName("FR-NTF-08 silinecek okunmuş bildirim yokken de 200 döner, okunmamışlar kalır")
+	void silinecekBildirimYok() throws Exception {
+		assertDeleted(remove(ali, "/read"));
+
+		Long unread = add(ali, "Bir", "2026-12-21 09:00:00");
+		assertDeleted(remove(ali, "/read"));
+
+		list(ali, "").andExpect(jsonPath("$.data.content[*].id", contains(unread.intValue())));
+		assertUnread(ali, 1);
+	}
+
+	@Test
 	@DisplayName("FR-NTF-05 lig bitince üyenin listesinde LEAGUE_FINISHED bildirimi görünür")
 	void ligBildirimi() throws Exception {
 		Long leagueId = addLeague(ali, LOGIN, LOGIN.plusHours(1));
@@ -125,6 +187,15 @@ class NotificationControllerTest extends TradingIntegrationTest {
 
 	private ResultActions markRead(Investor user, Long notificationId) throws Exception {
 		return mockMvc.perform(withToken(put(NOTIFICATIONS + "/" + notificationId + "/read"), user.token()));
+	}
+
+	private ResultActions remove(Investor user, String path) throws Exception {
+		return mockMvc.perform(withToken(delete(NOTIFICATIONS + path), user.token()));
+	}
+
+	private static void assertDeleted(ResultActions response) throws Exception {
+		response.andExpect(status().isOk()).andExpect(jsonPath("$.result").value(true))
+				.andExpect(jsonPath("$.data").value(nullValue()));
 	}
 
 	private void assertUnread(Investor user, int expected) throws Exception {

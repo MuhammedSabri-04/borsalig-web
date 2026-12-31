@@ -1,4 +1,4 @@
-// P-13.3 – Endpoint'lerin yetki tablosu (INV-08), P-13.5 – LLM'e verilen adres listesi
+// P-13.3 – Endpoint'lerin yetki tablosu (INV-08), P-13.5 – LLM'e verilen adres listesi, P-9.7 – bildirim silme
 package com.muhammedsabri.agent.scenario;
 
 import static com.muhammedsabri.agent.scenario.Endpoint.MISSING_ID;
@@ -120,6 +120,8 @@ public final class EndpointTable {
 			row("GET", "/api/v1/notifications/unread-count", SIGNED_IN),
 			row("PUT", "/api/v1/notifications/{id}/read", SIGNED_IN),
 			row("PUT", "/api/v1/notifications/read-all", SIGNED_IN),
+			row("DELETE", "/api/v1/notifications/{id}", SIGNED_IN),
+			row("DELETE", "/api/v1/notifications/read", SIGNED_IN),
 			row("GET", "/api/v1/announcements", SIGNED_IN),
 			row("POST", "/api/v1/announcements", "ANNOUNCEMENT_CREATE", ANNOUNCEMENT),
 			row("PUT", "/api/v1/announcements/{id}", "ANNOUNCEMENT_UPDATE", ANNOUNCEMENT),

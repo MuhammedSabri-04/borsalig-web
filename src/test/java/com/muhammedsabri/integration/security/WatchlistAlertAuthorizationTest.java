@@ -1,4 +1,4 @@
-// P-9.6 – İzleme listesi, fiyat alarmı ve bildirim adreslerinde yetki
+// P-9.6 – İzleme listesi, fiyat alarmı ve bildirim adreslerinde yetki, P-9.7 – bildirim silme
 package com.muhammedsabri.integration.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -51,7 +51,7 @@ class WatchlistAlertAuthorizationTest extends TradingIntegrationTest {
 
 	@ParameterizedTest(name = "{0}")
 	@EnumSource(RoleName.class)
-	@DisplayName("FR-NTF-01 bildirim adresleri yetki kodu istemez, dört rol de kendi bildirimlerini okur")
+	@DisplayName("FR-NTF-01 / FR-NTF-07 / FR-NTF-08 bildirim adresleri yetki kodu istemez, dört rol de kendi bildirimlerini okur ve siler")
 	void herRolBildirim(RoleName role) throws Exception {
 		Investor user = account(role, "100.00");
 		Long notificationId = addNotification(user);
@@ -105,7 +105,8 @@ class WatchlistAlertAuthorizationTest extends TradingIntegrationTest {
 
 	private static List<MockHttpServletRequestBuilder> notificationRequests(Long notificationId) {
 		return List.of(get(NOTIFICATIONS), get(NOTIFICATIONS + "/unread-count"),
-				put(NOTIFICATIONS + "/" + notificationId + "/read"), put(NOTIFICATIONS + "/read-all"));
+				put(NOTIFICATIONS + "/" + notificationId + "/read"), put(NOTIFICATIONS + "/read-all"),
+				delete(NOTIFICATIONS + "/" + notificationId), delete(NOTIFICATIONS + "/read"));
 	}
 
 	private static List<MockHttpServletRequestBuilder> watchlistRequests(Long watchlistId, Long instrumentId) {

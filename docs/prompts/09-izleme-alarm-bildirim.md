@@ -269,6 +269,9 @@ Yalnızca bu dosyalar değişir. React tarafı P-11.13'tedir.
 | `./mvnw test "-Dgroups=integration"` | ✅ 362 test, 0 hata (24 Ara) |
 | AC-9.1…9.13 | ✅ testlerle doğrulandı |
 | Pipeline ve canlı (AC-9.14, push sonrası) | ✅ 24 Ara: [pipeline](https://github.com/MuhammedSabri-04/borsalig-web/actions/runs/51593180406) baştan sona yeşil (E2E ve AI Agent aşamaları yer tutucu), canlıdaki commit `a684dcc`. Canlıda bir deneme kullanıcısıyla: BTC 92.524,9682 iken 92.571,2307 üstüne ve 92.478,7057 altına iki alarm kuruldu. Fiyat 92.432,6458'e inince alttaki yaklaşık 5 sn içinde tetiklendi, bildirimi göründü, okundu yapılınca okunmamış sayısı 1'den 0'a indi. Sonraki 12 sn'de ikinci bildirim gelmedi. İzleme listesinde ekleme, ad değiştirme, çıkarma ve silme çalıştı; aynı ad ve ikinci ekleme 409, hedef 0 400, tokensız 401, yönetim adresleri Yatırımcıda 403. Kuyruktaki emrin bildirimi canlıda denenmedi, integration testleriyle doğrulandı |
+| P-9.7: unit, integration, ajanın kendi testleri (`./mvnw -f ai-agent/pom.xml package`) | ✅ 341 unit, 427 integration, 468 ajan testi, 0 hata (31 Ara) |
+| P-9.7: ajanın 10 sabit senaryosu, yerelde `ci` profiliyle açılan jar'a karşı (LLM'siz) | ✅ 10/10 yeşil, uygulama logunda ERROR yok (31 Ara). Veli'nin Ali'nin bildirimini silme isteği 403; girişsiz iki istek 401; `/notifications/abc` 400 |
+| AC-9.15…9.18 | ✅ testlerle ve senaryolarla doğrulandı. Canlıda henüz denenmedi (push yapılmadı) |
 
 ## Kullanım kaydı
 
@@ -279,3 +282,5 @@ Yalnızca bu dosyalar değişir. React tarafı P-11.13'tedir.
 | 24 Ara | P-9.2 (P-9.5, P-9.6 bildirim kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Bildirim listesi, okundu, hepsi okundu ve sayaç; kuyruktaki emrin `ORDER_FILLED` ve `ORDER_REJECTED` bildirimi; `PriceText` | Yok | `9a34bcf` |
 | 24 Ara | P-9.3 (P-9.5, P-9.6 alarm kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Alarm kurma, listeleme, silme | Yok | `eae76bf` |
 | 24 Ara | P-9.4 (P-9.5, P-9.6 tetikleme kısmı) | Claude Opus 5.6 (Claude Code, VS Code) | Alarm denetimi üç fiyat yolunun sonunda, kilitli tek sorguyla. Geçici kopyada kilitler kaldırılınca üç çakışma testi düştü, yani testler kilidi gerçekten koruyor | `changePrice` metodu kalktı: denetim adım başına bir kez yapıldığı için metoda gerek kalmadı | `4eb77f3` |
+| 31 Ara | P-9.7 (doküman) | Claude Opus 5.6 (Claude Code) | FR-NTF-07, 08, P-9.7 ve AC-9.15…9.18 yazıldı | İstek mobilden (B21), dosyayı kullanıcı onayladı | `aa29db5` |
+| 31 Ara | P-9.7 | Claude Opus 5.6 (Claude Code) | `DELETE /notifications/{id}` ve `DELETE /notifications/read`; 2 yeni unit, 4 yeni integration testi, yetki ve belge testlerine iki yeni adres; ajanın tablosuna iki satır, sahiplik senaryosuna silme denemesi | Yok | |

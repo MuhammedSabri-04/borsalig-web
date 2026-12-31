@@ -1,9 +1,11 @@
-// P-8.6 – Bildirim kaydı, P-9.5 – okundu yapma ve sahiplik
+// P-8.6 – Bildirim kaydı, P-9.5 – okundu yapma ve sahiplik, P-9.7 – silme
 package com.muhammedsabri.unit.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -76,6 +78,31 @@ class NotificationServiceImplTest {
 		assertThat(notification.isRead()).isFalse();
 		assertThatThrownBy(() -> service.markRead(ALI, 99L)).isInstanceOfSatisfying(BaseException.class,
 				e -> assertThat(e.getMessageType()).isEqualTo(MessageType.NO_RECORD_EXIST));
+	}
+
+	@Test
+	@DisplayName("FR-NTF-07 sahibi okunmamış bildirimini de okunmuş bildirimini de siler")
+	void silme() {
+		Notification unread = saved(5L, ALI);
+		Notification read = saved(6L, ALI);
+		read.setRead(true);
+
+		service.delete(ALI, 5L);
+		verify(repository).delete(unread);
+		service.delete(ALI, 6L);
+		verify(repository).delete(read);
+	}
+
+	@Test
+	@DisplayName("FR-NTF-07 / INV-07 başkasının bildirimini silme FORBIDDEN, olmayan NO_RECORD_EXIST; ikisinde de hiçbir şey silinmez")
+	void silinemeyen() {
+		saved(5L, ALI);
+
+		assertThatThrownBy(() -> service.delete(VELI, 5L)).isInstanceOfSatisfying(BaseException.class,
+				e -> assertThat(e.getMessageType()).isEqualTo(MessageType.FORBIDDEN));
+		assertThatThrownBy(() -> service.delete(ALI, 99L)).isInstanceOfSatisfying(BaseException.class,
+				e -> assertThat(e.getMessageType()).isEqualTo(MessageType.NO_RECORD_EXIST));
+		verify(repository, never()).delete(any());
 	}
 
 	private Notification saved(Long id, Long ownerId) {

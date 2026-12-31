@@ -1,4 +1,4 @@
-// P-4.3 – Notification repository'si, P-9.2 – bildirim listesi, sayısı ve topluca okundu yapma
+// P-4.3 – Notification repository'si, P-9.2 – bildirim listesi, sayısı ve topluca okundu yapma, P-9.7 – topluca silme
 package com.muhammedsabri.repository;
 
 import org.springframework.data.domain.Page;
@@ -19,4 +19,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 	@Modifying
 	@Query("update Notification n set n.read = true where n.user.id = :userId and n.read = false")
 	void markAllRead(Long userId);
+
+	@Modifying
+	@Query("delete from Notification n where n.user.id = :userId and n.read = true")
+	void deleteRead(Long userId);
 }

@@ -1,4 +1,4 @@
-// P-9.2 – Bildirim adresleri sözleşmesi
+// P-9.2 – Bildirim adresleri sözleşmesi, P-9.7 – silme
 package com.muhammedsabri.controller;
 
 import com.muhammedsabri.dto.DtoNotification;
@@ -16,4 +16,8 @@ public interface INotificationController {
 	RootEntity<Void> markAllRead(User currentUser);
 
 	RootEntity<DtoUnreadCount> unreadCount(User currentUser);
+
+	RootEntity<Void> delete(Long id, User currentUser);
+
+	RootEntity<Void> deleteRead(User currentUser);
 }

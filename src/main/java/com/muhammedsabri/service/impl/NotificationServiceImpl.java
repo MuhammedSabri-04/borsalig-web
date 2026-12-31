@@ -1,4 +1,4 @@
-// P-8.1 – Bildirim kaydının oluşturulması (FR-NTF-05), P-9.2 – bildirimleri okuma
+// P-8.1 – Bildirim kaydının oluşturulması (FR-NTF-05), P-9.2 – bildirimleri okuma, P-9.7 – silme
 package com.muhammedsabri.service.impl;
 
 import java.time.Clock;
@@ -57,11 +57,7 @@ public class NotificationServiceImpl implements INotificationService {
 	@Override
 	@Transactional
 	public DtoNotification markRead(Long userId, Long notificationId) {
-		Notification notification = notificationRepository.findById(notificationId)
-				.orElseThrow(() -> new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Bildirim bulunamadı")));
-		if (!notification.getUser().getId().equals(userId)) {
-			throw new BaseException(new ErrorMessage(MessageType.FORBIDDEN, null));
-		}
+		Notification notification = ownNotification(userId, notificationId);
 		notification.setRead(true);
 		return DtoNotification.from(notification);
 	}
@@ -76,5 +72,27 @@ public class NotificationServiceImpl implements INotificationService {
 	@Transactional(readOnly = true)
 	public DtoUnreadCount unreadCount(Long userId) {
 		return new DtoUnreadCount(notificationRepository.countByUserIdAndReadFalse(userId));
+	}
+
+	// Okunmamış bildirim de silinir (FR-NTF-07).
+	@Override
+	@Transactional
+	public void delete(Long userId, Long notificationId) {
+		notificationRepository.delete(ownNotification(userId, notificationId));
+	}
+
+	@Override
+	@Transactional
+	public void deleteRead(Long userId) {
+		notificationRepository.deleteRead(userId);
+	}
+
+	private Notification ownNotification(Long userId, Long notificationId) {
+		Notification notification = notificationRepository.findById(notificationId)
+				.orElseThrow(() -> new BaseException(new ErrorMessage(MessageType.NO_RECORD_EXIST, "Bildirim bulunamadı")));
+		if (!notification.getUser().getId().equals(userId)) {
+			throw new BaseException(new ErrorMessage(MessageType.FORBIDDEN, null));
+		}
+		return notification;
 	}
 }
