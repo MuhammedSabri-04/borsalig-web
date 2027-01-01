@@ -382,6 +382,8 @@ Gereksinimler + invariant'lar → LLM bir hedef seçer ("elde olandan fazla satm
 
 ## Faz 11 – Teslim ve demo
 
+- [x] Kod kapsamı raporu: JaCoCo `pom.xml`'de, hoca istedi (NFR-CI-11, P-2.7)
+- [ ] Kapsam raporu pipeline'da: özet sayfasında unit, integration, E2E ve toplam (P-2.8) #birlikte
 - [ ] Demo verisi: her rolden kullanıcı, aktif bir lig, işlem geçmişi
 - [ ] README: canlı adres, yerelde çalıştırma, pipeline şeması, rapor ekran görüntüleri
 - [ ] Demo provası: sıra `docs/ai-agent.md` "Demo sırası"nda. Hazır örnekler PR #6 (ajanın yakaladığı hata) ve PR #7 (bozuk test), ikisi de birleştirilmez

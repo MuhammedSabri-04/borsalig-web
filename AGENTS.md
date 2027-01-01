@@ -110,6 +110,7 @@ public class OrderControllerImpl extends RestBaseController implements IOrderCon
 ./mvnw test "-Dgroups=e2e"                       # Selenium, Docker + Chrome. Önce package: React test sırasında derlenmez
 ./mvnw test "-Dgroups=e2e" "-De2e.show=true"     # izleme modu: Chrome görünür açılır, her adımda 1 sn bekler
 ./mvnw package -DskipTests                       # jar, React'i de derleyip içine koyar
+# Kapsam (JaCoCo): her test komutu target/site/jacoco/index.html'i günceller, art arda çalışanlar toplanır. Yeni ölçümden önce clean
 docker compose up -d                             # yerel PostgreSQL
 ./mvnw spring-boot:run "-Dspring-boot.run.profiles=local"
 cd frontend && npm run dev                       # React geliştirme, Vite proxy /api → localhost:8080
