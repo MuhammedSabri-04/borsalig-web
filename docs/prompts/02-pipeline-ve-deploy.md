@@ -60,7 +60,7 @@ Her satırı bana açıkla. Yalnızca pom.xml'i değiştir.
 ```text
 pipeline.yml'de her test parçası (unit, integration 1-2, e2e 1-2) target/jacoco.exec'i ayrı bir artifact olarak saklasın: kapsam-unit, kapsam-integration-1 … Adı test-raporlari-* ile başlamasın, o adları "AI - Kırılan Test" indirir. Saklama adımı continue-on-error.
 Yeni iş "Kapsam Raporu", needs: e2e-test, 5a ve 5b ile aynı anda çalışır:
-- Kayıtları target/kapsam/unit, integration ve e2e klasörlerine indirir, kodu derler.
+- Kayıtları target/kapsam altına indirir, kodu derler. Her kayıt artifact'inin adını taşıyan klasöre iner (kapsam-integration-1/jacoco.exec), test türü kapsam.tur ile seçilir (kapsam-integration-*).
 - "jacoco:merge@birlestir jacoco:report@rapor" komutunu dört kez çalıştırır: unit, integration, e2e ve hepsi. Her birinin satır, dal ve metot yüzdesini jacoco.csv'den hesaplayıp çalışmanın özet sayfasına ($GITHUB_STEP_SUMMARY) tablo olarak yazar.
 - Hepsinin HTML raporunu kapsam-raporu adıyla artifact olarak saklar.
 - Logda "does not match" geçerse uyarı yazar: kayıt başka bir derlemeye aittir, yüzde eksik çıkar.
@@ -99,6 +99,8 @@ Deploy bu işi beklemez, işin hatası çalışmayı kırmızı yapmaz (continue
 | P-2.7: E2E, iki parça aynı anda, geçici kopyada | ✅ 1 Oca: 15 + 17 = 32/32. Satır %70,0, dal %53,4 |
 | P-2.7: beş kaydın birleşimi (AC-2.7) | ✅ 1 Oca: satır %98,9 (1291/1305), dal %97,7 (344/352), metot %99,0 (483/488). `controller.impl` unit ile %0, integration ile %100. `clean` yapmadan unit'in üstüne tek bir integration sınıfı çalıştırılınca rapor ikisinin toplamını gösterdi |
 | P-2.7: PIT, eski ve yeni `pom.xml` yan yana (AC-2.8) | ✅ 1 Oca: ikisi de 483 bozma, 411 yakalandı, 1 süre aşımı, 71 kaçtı. `jacoco.skip` kapatılınca PIT'in gerçekten JaCoCo ajanını aldığı logda görüldü |
+| P-2.8: "Kapsam Raporu" işinin komutları, workflow'dan okunup geçici kopyada | ✅ 2 Oca: beş kayıtla tablo ve HTML rapor oluştu, tablodaki toplam HTML'deki toplamla aynı. E2E kaydı yokken adım kırmızı oldu. Başka derlemeden gelen kayıtta uyarı çıktı. Yüzde hesabı Linux'ta (mawk) da 1 Ocak'taki tam ölçümün sayılarını verdi |
+| P-2.8: GitHub'da (AC-2.9) | Push bekliyor |
 
 **Yerelde ölçmeden önce `clean` gerekir.** JaCoCo sınıfı derlenmiş dosyanın parmak iziyle tanır. Kayıt ile `target/classes` farklı derlemelerdense logda `does not match` çıkar ve o sınıf çalışmamış sayılır. 1 Ocak'ta `NotificationControllerImpl` böyle eksik sayıldı, aynı derlemeyle ölçünce düzeldi.
 
@@ -110,5 +112,6 @@ Deploy bu işi beklemez, işin hatası çalışmayı kırmızı yapmaz (continue
 | 20 Ara | P-2.5 | Claude Code (model adı kaydedilmedi) | Otomatik deploy ve canlı doğrulama. İlk deploy'da GHCR'a yüklemede `denied` hatası, aşama tekrar çalıştırılınca geçti | — | `272a7f5` |
 | 20 Ara | P-2.6 | Claude Code (model adı kaydedilmedi) | Kırılma provası ve geri alma | — | `80fc4d5`, `61d07bf` |
 | 21 Ara | — | Claude Opus 5.5 (Claude Code, VS Code) | Bu dosya geriye dönük yazıldı | — | |
-| 1 Oca | P-2.7, P-2.8 (doküman) | Claude Opus 5.6 (Claude Code) | NFR-CI-11, P-2.7, P-2.8 ve AC-2.6…2.9 yazıldı. Koddan önce projenin geçici bir kopyasında unit testlerle denendi: iki parçaya bölünüp birleştirilen kayıt, tek seferde çalışan takımla aynı sonucu verdi (1056 satır) | İstek hocadan | |
-| 1 Oca | P-2.7 | Claude Opus 5.6 (Claude Code) | `pom.xml`'e JaCoCo: ajan, rapor ve birleştirme; `mutasyon` profilinde kapalı | Yok. Prompt'a rapor adımının kimliği eklendi, AC-2.8'in ölçütü logdaki atlama satırı oldu | |
+| 1 Oca | P-2.7, P-2.8 (doküman) | Claude Opus 5.6 (Claude Code) | NFR-CI-11, P-2.7, P-2.8 ve AC-2.6…2.9 yazıldı. Koddan önce projenin geçici bir kopyasında unit testlerle denendi: iki parçaya bölünüp birleştirilen kayıt, tek seferde çalışan takımla aynı sonucu verdi (1056 satır) | İstek hocadan, dosyayı kullanıcı onayladı | `ed945ad` |
+| 1 Oca | P-2.7 | Claude Opus 5.6 (Claude Code) | `pom.xml`'e JaCoCo: ajan, rapor ve birleştirme; `mutasyon` profilinde kapalı | Yok. Prompt'a rapor adımının kimliği eklendi, AC-2.8'in ölçütü logdaki atlama satırı oldu | `2d014b0` |
+| 2 Oca | P-2.8 | Claude Opus 5.6 (Claude Code) | `pipeline.yml`: beş JaCoCo kaydı saklanıyor, yeni "Kapsam Raporu" işi birleştirip özet sayfasına tablo yazıyor | Yok. Prompt'ta klasör adları artifact adlarına göre düzeltildi, `pom.xml`'de `kapsam.tur` açıklaması buna uyduruldu | |

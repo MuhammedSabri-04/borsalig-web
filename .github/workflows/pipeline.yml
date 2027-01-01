@@ -89,6 +89,15 @@ jobs:
           if-no-files-found: ignore    # testler başlamadan kırıldıysa rapor olmaz
           retention-days: 7
           overwrite: true              # aşama yeniden çalıştırılırsa yenisi kalır
+      # P-2.8 – Aşama kırılırsa saklanmaz: yarım kalan testlerin kapsamı yanıltır.
+      - name: JaCoCo kaydını sakla ("Kapsam Raporu" işi birleştirecek)
+        continue-on-error: true        # kaydın saklanamaması deploy'u durdurmasın
+        uses: actions/upload-artifact@v7
+        with:
+          name: kapsam-unit
+          path: target/jacoco.exec
+          retention-days: 7
+          overwrite: true              # aşama yeniden çalıştırılırsa yenisi kalır
 
   integration-test:
     name: 3 - Integration Test (${{ matrix.parca }}/2)
@@ -132,6 +141,14 @@ jobs:
             target/surefire-reports/TEST-*.xml
             target/e2e/*.txt
           if-no-files-found: ignore    # testler başlamadan kırıldıysa rapor olmaz
+          retention-days: 7
+          overwrite: true              # aşama yeniden çalıştırılırsa yenisi kalır
+      - name: JaCoCo kaydını sakla ("Kapsam Raporu" işi birleştirecek)
+        continue-on-error: true        # kaydın saklanamaması deploy'u durdurmasın
+        uses: actions/upload-artifact@v7
+        with:
+          name: kapsam-integration-${{ matrix.parca }}
+          path: target/jacoco.exec
           retention-days: 7
           overwrite: true              # aşama yeniden çalıştırılırsa yenisi kalır
 
@@ -190,6 +207,14 @@ jobs:
           if-no-files-found: ignore    # testler başlamadan kırıldıysa rapor olmaz
           retention-days: 7
           overwrite: true              # aşama yeniden çalıştırılırsa yenisi kalır
+      - name: JaCoCo kaydını sakla ("Kapsam Raporu" işi birleştirecek)
+        continue-on-error: true        # kaydın saklanamaması deploy'u durdurmasın
+        uses: actions/upload-artifact@v7
+        with:
+          name: kapsam-e2e-${{ matrix.parca }}
+          path: target/jacoco.exec
+          retention-days: 7
+          overwrite: true              # aşama yeniden çalıştırılırsa yenisi kalır
       - name: Kırılan testlerin ekran görüntülerini sakla
         if: ${{ failure() }}           # sadece aşama kırılırsa
         uses: actions/upload-artifact@v7
@@ -197,6 +222,66 @@ jobs:
           name: e2e-ekran-goruntuleri-${{ matrix.parca }}
           path: target/e2e
           if-no-files-found: ignore    # testler başlamadan kırıldıysa görüntü olmaz
+
+  # P-2.8 – Testlerin kodun ne kadarını çalıştırdığını gösterir. 5a ve 5b ile aynı anda çalışır, Deploy bunu beklemez.
+  kapsam-raporu:
+    name: Kapsam Raporu
+    needs: e2e-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true         # rapor üretilemezse çalışma kırmızı olmaz
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      # Her kayıt kendi klasörüne iner: target/kapsam/kapsam-unit/jacoco.exec, target/kapsam/kapsam-integration-1/jacoco.exec …
+      - name: JaCoCo kayıtlarını indir
+        uses: actions/download-artifact@v8
+        with:
+          pattern: kapsam-*
+          path: target/kapsam
+      # Kayıtta sadece hangi sınıfın neresinin çalıştığı yazar. Satırları gösterebilmek için derlenmiş kod gerekir.
+      - name: Kodu derle
+        run: ./mvnw -B compile
+      - name: Kapsamı ölç, tabloyu özet sayfasına yaz
+        run: |
+          set -o pipefail           # Maven hata verirse tee onu gizlemesin
+          olc() {                   # $1: tablodaki ad, $2: birleştirilecek kayıtlar
+            rm -rf target/jacoco.exec target/site/jacoco    # kayıt yoksa önceki ölçüm bunun sonucu sanılmasın, adım kırılsın
+            ./mvnw -B jacoco:merge@birlestir jacoco:report@rapor "-Dkapsam.tur=$2" | tee -a "$RUNNER_TEMP/kapsam.log"
+            # jacoco.csv'de her sınıf bir satırdır. Sütunlar (çalışmayan, çalışan): 6-7 dal, 8-9 satır, 12-13 metot.
+            awk -F, -v ad="$1" '
+              function yuzde(yok, var) { return sprintf("%%%.1f (%d/%d)", 100 * var / (yok + var), var, yok + var) }
+              NR > 1 { dy += $6; dv += $7; sy += $8; sv += $9; my += $12; mv += $13 }
+              END { printf "| %s | %s | %s | %s |\n", ad, yuzde(sy, sv), yuzde(dy, dv), yuzde(my, mv) }
+            ' target/site/jacoco/jacoco.csv >> "$GITHUB_STEP_SUMMARY"
+          }
+          {
+            echo "## Kod kapsamı (JaCoCo)"
+            echo "| Test türü | Satır | Dal (if/else) | Metot |"
+            echo "|---|---|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          olc "Unit" "kapsam-unit"
+          olc "Integration" "kapsam-integration-*"
+          olc "E2E" "kapsam-e2e-*"
+          olc "**Toplam**" "*"      # en sonda: saklanan HTML rapor toplamı gösterir
+          {
+            echo
+            echo "Toplam, üç türün yüzdelerinin toplamı değildir: bir satırı en az bir test çalıştırdıysa bir kez sayılır. Satır satır rapor: sayfanın altındaki \`kapsam-raporu\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+          if grep -q "does not match" "$RUNNER_TEMP/kapsam.log"; then
+            echo "::warning::Bazı JaCoCo kayıtları başka bir derlemeye ait, kapsam olduğundan düşük görünür. Sınıflar bu adımın logunda."
+          fi
+      - name: HTML raporu sakla (indir, index.html'i aç)
+        uses: actions/upload-artifact@v7
+        with:
+          name: kapsam-raporu
+          path: target/site/jacoco
+          if-no-files-found: error
+          overwrite: true             # iş yeniden çalıştırılırsa yenisi kalır
 
   # İlk dört aşamadan biri kırılınca çalışır, yeşil çalışmada atlanır. Kırılan her testi ayırır (kararsız, test uyumsuz, gereksinim
   # değişmiş, kod bozulmuş), onarabildiğini onarıp sınar ve rapor yazar. Pipeline yine kırmızı kalır, deploy yapılmaz.

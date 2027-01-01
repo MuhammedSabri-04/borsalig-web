@@ -35,7 +35,7 @@
 		<!-- React paketleri nasıl kurulsun. install kurulu olanı silmez, "npm run dev" açıkken de çalışır.
 		     Pipeline temiz kurulum ister: -Dfrontend.install=ci. İkisi de package-lock.json'a dokunmaz (no-save) -->
 		<frontend.install>install</frontend.install>
-		<!-- Kapsam kayıtları birleştirilirken hangi test türü alınsın: unit, integration, e2e. * hepsi demek -->
+		<!-- target/kapsam'daki hangi kayıtlar birleştirilsin: kapsam-unit, kapsam-integration-*, kapsam-e2e-*. * hepsi demek -->
 		<kapsam.tur>*</kapsam.tur>
 	</properties>
 	<dependencies>
