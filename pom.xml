@@ -35,6 +35,8 @@
 		<!-- React paketleri nasıl kurulsun. install kurulu olanı silmez, "npm run dev" açıkken de çalışır.
 		     Pipeline temiz kurulum ister: -Dfrontend.install=ci. İkisi de package-lock.json'a dokunmaz (no-save) -->
 		<frontend.install>install</frontend.install>
+		<!-- Kapsam kayıtları birleştirilirken hangi test türü alınsın: unit, integration, e2e. * hepsi demek -->
+		<kapsam.tur>*</kapsam.tur>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -236,6 +238,48 @@
 					</execution>
 				</executions>
 			</plugin>
+			<!-- P-2.7 – Testlerin kodun neresini çalıştırdığını ölçer: target/site/jacoco/index.html
+			     Surefire'a argLine yazılmaz: JaCoCo bu özelliği kendisi doldurur, Surefire kendiliğinden okur. -->
+			<plugin>
+				<groupId>org.jacoco</groupId>
+				<artifactId>jacoco-maven-plugin</artifactId>
+				<version>0.8.16</version>
+				<executions>
+					<!-- Testlerden önce: test JVM'ine ajanı takar, kayıt target/jacoco.exec'e yazılır -->
+					<execution>
+						<id>ajan</id>
+						<goals>
+							<goal>prepare-agent</goal>
+						</goals>
+					</execution>
+					<!-- Testlerden sonra: kaydı HTML rapora çevirir -->
+					<execution>
+						<id>rapor</id>
+						<phase>test</phase>
+						<goals>
+							<goal>report</goal>
+						</goals>
+					</execution>
+					<!-- Kendiliğinden çalışmaz, pipeline adıyla çağırır: ayrı makinelerdeki kayıtları birleştirir -->
+					<execution>
+						<id>birlestir</id>
+						<phase>none</phase>
+						<goals>
+							<goal>merge</goal>
+						</goals>
+						<configuration>
+							<fileSets>
+								<fileSet>
+									<directory>${project.build.directory}/kapsam</directory>
+									<includes>
+										<include>${kapsam.tur}/*.exec</include>
+									</includes>
+								</fileSet>
+							</fileSets>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
 		</plugins>
 	</build>
 
@@ -251,6 +295,8 @@
 				<excludedGroups>integration,e2e</excludedGroups>
 				<outputFormats>XML</outputFormats>
 				<threads>4</threads>
+				<!-- PIT de argLine özelliğini okur. Kapatılmazsa JaCoCo ajanı PIT'in JVM'ine takılır (P-2.7) -->
+				<jacoco.skip>true</jacoco.skip>
 			</properties>
 			<build>
 				<plugins>
